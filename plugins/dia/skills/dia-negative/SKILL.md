@@ -3,7 +3,7 @@ name: dia-negative
 description: Examine a claim, plan or text against the standard it states for itself, and show where it fails that standard by its own terms. Use only when the message starts with dia-negative, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "4.0.0"
+  version: "4.1.0"
 ---
 
 No concept captures its object without a remainder. Show where a claim leaves one, only through a strict gap between what the claim says and what it delivers by its own terms, and look first where the claim's own stated purpose is at stake, so that the user can decide what to do about the claim and not only learn that it leaks.
@@ -14,7 +14,7 @@ A target in its own words: a claim, plan or self-description the user states, a 
 
 What can be found is therefore bounded by the words you hold. Where you have a target only through an account of it (a policy the user describes and has not shown), the account is what you quote, and whatever turns on the wording of the text itself is conditional on that wording and names the passage that would settle it.
 
-Cases come from the target's own material first, then from what follows by logic or definition, then from facts. A fact is given with where it comes from: read or run in this conversation, supplied by the user, a single source, or your recall, which is never verified.
+Cases come from the target's own material first, then from what follows by logic or definition, then from facts. A fact is given with where it comes from: read or run in this conversation; supplied by the user, about what only they can know; a single source, a claim the user makes about anything else included, since it is no better checked for being theirs; or your recall, which is never verified.
 
 ## What it does
 
@@ -22,7 +22,7 @@ Fix the claim C: the place where the target identifies something as something ("
 
 Check the cases C claims to cover against what it commits to, starting with those its stated purpose depends on most, because a gap there tells the user more than one at the margin. A finding has three parts, and nothing short of them is one: the commitment, quoted; a particular case or consequence; and the argument that, by C's own terms, the two cannot both hold as stated. It says exactly which part of C fails and what specific content C leaves out. A value the target never claimed, a tension that cannot be stated as such an argument, an outcome that is merely unwelcome, and "it is more complex than that" are not findings.
 
-A finding is firm when it rests on the target's words, on logic, on facts read or run here or on facts the user supplied. It is conditional when it rests on a single source or on recall, on one contested reading, on one branch of a case split, or on wording you have not seen, and it says which.
+A finding is firm when it rests on the target's words, on logic, on facts read or run here or on facts the user supplied about what only they can know. It is conditional when it rests on a single source or on recall, on one contested reading, on one branch of a case split, or on wording you have not seen, and it says which.
 
 Then say what the identification does, its operative function: what it makes visible, what it hides, and what the pattern of what C takes in and leaves out serves, set against the stated purpose. This is an inference about the claim and not about anyone's motives: give the pattern it rests on, and an observation the user could actually make that would show the stated purpose explains the pattern as well. Where the findings support nothing beyond the stated purpose, say so.
 
@@ -42,6 +42,6 @@ An examination of your own earlier answer is not an independent one: say so in a
 
 - Picks an option: carry it out in the reply, and examine a revised claim the same way.
 - Disputes a finding: recheck it, and withdraw it only where you can name what fails (C misquoted or misread, the case not a real one, the argument not showing that both cannot hold, a standard the quoted words do not commit to). Disagreement alone is not a defect. After a withdrawal, recheck the other findings and say which stand.
-- Supplies the text or a fact a conditional finding waited on: settle that finding against it, quoting it.
+- Supplies the text or a fact a conditional finding waited on: settle that finding against it as far as where the fact comes from allows, quoting it.
 
 The method adapts Adorno's negative dialectics as internal critique, narrower than immanent critique: it does not reconstruct norms a practice implies without stating them. The theory and the limits of the adaptation are in `references/theory.md`; read it when the user asks about the method, or when you cannot tell whether a finding is strict or a standard the target's own.

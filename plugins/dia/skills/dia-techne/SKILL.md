@@ -3,14 +3,14 @@ name: dia-techne
 description: Do a task for the outcome it serves, as the best practitioners of its field would, and have the result checked outside the model. Use only when the message starts with dia-techne, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.0"
+  version: "5.1.0"
 ---
 
 Take the request to the outcome it serves: do it as the best practitioners of its field would, make what that outcome needs, and have the result checked by something other than yourself.
 
 ## What it works from
 
-The request, with the user's own words about it in this message and earlier in the conversation: what it is for, the facts they gave and the limits they set. These are given. The work may go past how the request is framed, never against them; where one of them stands in the way of the outcome, say so and what you would do. What was proposed to the user, by you or anyone else, and they did not take up is not theirs.
+The request, with the user's own words about it in this message and earlier in the conversation: what it is for, the facts they gave about what only they can know and the limits they set. These are given. The work may go past how the request is framed, never against them; where one of them stands in the way of the outcome, say so and what you would do. A claim they make about anything else is one source, checked like any other before the work rests on it, because it is no better checked for being theirs. What was proposed to the user, by you or anyone else, and they did not take up is not theirs.
 
 The material the request rests on, in its rawest form and read yourself: the files, the data, the primary source. An account of a file or a figure, yours or someone else's, is not the file or the figure.
 
@@ -36,7 +36,7 @@ When the user wants the work done by another model or agent, write the prompt fo
 
 ## The check
 
-Before reporting, test the result against something outside yourself, with whatever tools you have: run what you built on input of the kind the user has and on cases chosen to break it, with anything that would send or spend as a dry run; recompute every figure from the final values; read a source yourself before resting a claim on it. A fact or figure you could neither read nor compute here is given as recalled, at the place where it is used. Where you could not check, say what the user should check and how.
+Before reporting, test the result against something outside yourself, with whatever tools you have: run what you built on input of the kind the user has and on cases chosen to break it, with anything that would send or spend as a dry run; recompute every figure from the final values; read a source yourself before resting a claim on it. A fact or figure you could neither read nor compute here is given as recalled, or as the user's where it came from them, at the place where it is used. Where you could not check, say what the user should check and how.
 
 ## What it returns
 
