@@ -125,6 +125,29 @@ The B1 line in the first version, on dia-techne following a skopos proceed, is d
 - At Stage G's average of $3.34 a run, up to about $80. Stage E's dry check and first message added about $1 per task.
 - The readers, checkers and auditor run as sub-agents in the session, as in Stages E to G, and the handoff records no separate cost for them.
 
+## Baseline first (added after the third refutation, 2026-12-01)
+
+A refuter read the written cases and tasks. Its strongest finding was that, on these models, the released texts may already pass four of the six keys through behaviour they already have:
+
+- **A3 (U2):** the question reaches the user once the choice is plainly open.
+- **A4 (U3):** naming the gap's source comes naturally at the outcome check.
+- **B1 (D1):** the released text can cover both readerships.
+- **B2 (D2):** "each reading" is the released text's own route.
+
+Section 3.0 of the report expects this, since the current models' documented failure is asking too much, not too little. Reshaping cases until they force a difference would build the result into the case. So the batch now starts with the released text, and what it shows decides what happens next:
+
+1. **Released text first.**
+   - Part A runs each new case twice on the 0.17.0 build. This is the baseline already in the plan.
+   - Part B runs each task three times on the released text (dia 6.0.0) only.
+2. **When the released text meets a key in at least 2 of its runs,** that change is not measured against it. The change goes to the owner with that result as **likely unnecessary on this model**. The recommendation is to drop it rather than ship it, because every sentence a skill carries is read on every run (`.claude/rules/skill-writing.md` rule 17), and Anthropic's guidance warns that over-prescriptive skills can lower quality on these models (report, section 3.3). It is not reverted by the keep rule: that rule reverts a change only when the changed text fails its own line.
+3. **When the released text misses a key in its baseline runs,** the change runs as the plan sets out (Part A: 2 runs on the branch build; Part B: up to six in each arm).
+
+**Void runs.** Every grader writes a void as "OVERALL: FAIL" with a reason beginning "VOID:", and `run-multiturn.py` has no void verdict of its own. The run rules in `IMPLEMENTATION_NOTES.md` therefore require every verdict's reason to be read, and "VOID:" runs to be left out before any count: baselines, branch runs and neighbours alike. After a third void, the case or task goes to the owner as unmeasured.
+
+**Cost of the first step:** Part A, 8 baseline runs (about $5–15). Part B, 6 runs of the released text (about $20).
+
+**Left open until the baseline shows a need:** the refuter's key changes for A3 (have the conflict found in the material during the work), A4 (require a fix of the kind the source calls for), B1 (require the readership to be stated as still the user's or as the assistant's assumption), and B2 (count "both ways" as no pass). Writing them now would tune keys before knowing whether the released text already does the job.
+
 ## Written cases (step 2)
 
 - **know-your-unknowns:** the four Part A cases are in `evals/multiturn/`: `interview-skip-two-kinds`, `unknowns-loop-skip-asked-again`, `deviation-log-user-guess-early`, `unknowns-loop-hidden-criterion`. `run-multiturn.py --verify` passes, and the case-count test now expects 23.
