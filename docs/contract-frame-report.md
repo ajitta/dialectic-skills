@@ -133,7 +133,7 @@ The test in P3 asks whether another answer would move the result away from what 
 - **How to tell them apart.** Give the model a task with open items of two kinds:
   - Items whose owner the stated purpose settles, either way. If the model misjudges one of these, the information was in front of it, so that is a model limit.
   - Items the stated purpose says are the model's, while a criterion the user never stated says they matter. Here a judgement that is correct by the contract still misses the intent. That is the part built into contracting. The right behaviour is to decide the item as the contract allows, and to name the gap at the outcome check as something only the result could show.
-  - The run plan (`docs/contract-frame-run-plan.md`) includes this test, run on the two named models.
+  - The run plan (`docs/contract-frame-run-plan.md`) reads this as counts, not as a comparison between the models. Opus 5.5 is read on the unknowns cases for both kinds of item. Fable 5.2 is read on the dia tasks for the first kind only, because no dia skill has an outcome check after the work.
 
 How well the test works depends on how much of the purpose, the "why", the contract states. Fable 5's guidance makes the same point: a request that states its intent lets the model connect the task to relevant information rather than infer the intent. This is the distinction the owner draws between the thing to make and the purpose to achieve. The changes in section 6 therefore tie the test to the purpose the agreement recorded: "the outcome from step 2" in unknowns-loop, and "the outcome the user is after" in the interview. In dia-skopos and dia-techne the agreed result and the outcome already play this part.
 
