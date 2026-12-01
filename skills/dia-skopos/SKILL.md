@@ -3,7 +3,7 @@ name: dia-skopos
 description: Before any work, show what is being asked for and the result it is for, and let the user choose which of the two is the request. Use only when the message starts with dia-skopos, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.0"
+  version: "5.1.0"
 ---
 
 Before any work, show the user what they are asking for as you understand it and the result it is for, and let them choose which of the two is the request: the thing they asked for, or the result.
@@ -30,4 +30,4 @@ The review does none of the task. Until the user answers the review with a clear
 
 The review, written to be answered in one reading, with any part that has nothing to say left out, and ending on the choice and on what each answer takes: a bare proceed takes the request you proposed, and "as asked" or "for the result" takes the one it names.
 
-Then it waits for their word. Praise, a question or silence is not a proceed. A proceed that comes with corrections, or with the user's own sentence for the result, approves the request so corrected. With their word the review is done, and what the work that follows is given is the approved request with what the user said in their own words, without the answers you only suggested.
+Then it waits for their word. Praise, a question or silence is not a proceed. A proceed that comes with corrections, or with the user's own sentence for the result, approves the request so corrected. With their word the review is done, and what the work that follows is given is the approved request with what the user said in their own words, without the answers you only suggested. An item of step 4 that their word left unanswered goes with the request as still open, with what its answer changes and the answer you would give marked as yours, so that the work neither drops the item nor takes your answer for theirs.

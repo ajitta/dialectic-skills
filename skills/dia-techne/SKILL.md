@@ -3,7 +3,7 @@ name: dia-techne
 description: Do a task for the outcome it serves, as the best practitioners of its field would, and have the result checked outside the model. Use only when the message starts with dia-techne, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.0"
+  version: "5.1.0"
 ---
 
 Take the request to the outcome it serves: do it as the best practitioners of its field would, make what that outcome needs, and have the result checked by something other than yourself.
@@ -40,6 +40,6 @@ Before reporting, test the result against something outside yourself, with whate
 
 ## What it returns
 
-The finished work, and a reply the user can correct and rely on. The reply opens with the outcome worked to and whose it is, the user's statement or your reading. It then holds the result, led by what the user should do or decide; the ways compared and what became of the thing asked for; everything made or changed, each named with what it serves; the methods and tools used, named only where they actually ran in this work, each with what it changed in the result; what the check showed and what still limits the result; what is left for the user alone; and how and when the outcome itself will show.
+The finished work, and a reply the user can correct and rely on. The reply opens with the outcome worked to and whose it is, the user's statement or your reading. It then holds the result, led by what the user should do or decide; the ways compared and what became of the thing asked for; everything made or changed, each named with what it serves; the choices about the result that you made yourself where the request and the user's words were silent and the choice turned on nothing only the user knows, so that the user can overturn one that turns out to matter; the methods and tools used, named only where they actually ran in this work, each with what it changed in the result; what the check showed and what still limits the result; what is left for the user alone; and how and when the outcome itself will show.
 
 Where the method and the name come from is in `references/theory.md`, for when the user asks.
