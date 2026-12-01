@@ -13,8 +13,13 @@ The current state and what is open, for the next session. Each fact is stated on
 
 ## On the branch `contract-frame` (2026-12-01; not run, not merged)
 
-- On the owner's word of 2026-12-01 ("dia, unknowns 개선안은 github에 새로운 브랜치로"; "보고서도 브랜치에 올려줘. 교차 검증할 수 있도록"), the branch carries `docs/contract-frame-report.md` (the research and judgment on working with the models as contract, fulfilment and verification; the same file is on the branch of the same name in `ajitta/know-your-unknowns`) and two changes of skill text that the report's section 6 gives the reasons for: dia-skopos 5.1.0 (an item of step 4 that the proceed left unanswered goes to the work as still open, with the suggested answer marked as the model's) and dia-techne 5.1.0 (the reply lists the choices about the result the model made where the user was silent and that turned on nothing only the user knows). One independent review read both before commit; its findings and what was done are in the report's section 6.2. Plugin version 6.1.0, rebuilt; tests and `claude plugin validate --strict plugins/dia` pass.
-- Neither change has been run. The rules under "Runs" in `AGENTS.md` apply: a written plan (report section 6.3 is its start), a refuter's reading, and the owner's approval before any run; merge and tag only on his word.
+- On the owner's word of 2026-12-01 ("dia, unknowns 개선안은 github에 새로운 브랜치로"; "보고서도 브랜치에 올려줘. 교차 검증할 수 있도록"; "병합은 최후의 단계이다. push까지."), the branch carries:
+  - `docs/contract-frame-report.md`, the research and judgment on working with the models as contract, fulfilment and verification;
+  - `docs/contract-frame-run-plan.md`, the run plan, which awaits a refuter's reading and his approval;
+  - two changes of skill text, for which the report's section 6 gives the reasons: dia-skopos 5.1.0 (what only the user could decide and the proceed left unanswered goes to the work as still open, with the suggested answer marked as the model's) and dia-techne 5.1.0 (the reply lists the choices about the result the model made where the user was silent and that turned on nothing only the user knows).
+  - The same two documents are on the branch of the same name in `ajitta/know-your-unknowns`.
+- Plugin version 6.1.0, rebuilt. Tests and `claude plugin validate --strict plugins/dia` pass. One independent reviewer read the changes against the released text, and read the fixes again.
+- Nothing has been run. The runs go on the owner's device, because the cloud workspace used for this work cannot sign in to Claude Code. Merging is the last step and waits for his word.
 
 ## dia 6.0.0: what it is, how it was run, and what is open (2026-11-29)
 

@@ -24,15 +24,38 @@ The owner also asked for the dia and unknowns skills to be improved in line with
 
 1. **Closing an item means assigning it, not removing it.** Contract theory starts from the fact that no contract can specify every eventuality, and its answer is to decide who holds the right to decide what the contract is silent on (section 3.1). P2 is that answer. With it, a contract can always be made complete cheaply: each open item gets an owner. What remains as the real test is whether any item whose answer could move the result away from the intent is still unassigned, or has been assigned to the model.
 2. **The contract fixes ends and decision rights, not steps.** Anthropic's own guidance for these models warns against both too much and too little specification. If instructions are too specific, Claude follows them even when a pivot would be better. If they are too vague, it fills the gaps with general best practice (section 3.3). Fable 5.2 also follows the approval rules it is given closely, and treats an instruction that contains "never" as absolute. A contract that lists procedures therefore narrows the model's judgment where it should be using it. A contract that states the outcome, the done criteria, what must not break, and who decides what keeps the model's judgment where it is strongest. Anthropic's usage data has people making most of the planning decisions and Claude most of the execution decisions, which is the same division (section 3.3).
-3. **Verification is a separate act, against the stated completion condition, by something other than the doer.** For Opus 5.5 the documentation says a text-only end of turn is a report, not proof that the task is done, and suggests stating the completion condition up front and having a separate model check it. The Claude Code guidance makes giving Claude a check it can run the deciding practice for work you can walk away from (section 3.3).
+3. **Verification is a separate act, against the stated completion condition, by something other than the doer.** For Opus 5.5 the documentation says a text-only end of turn is a report, not proof that the task is done, and suggests stating the completion condition up front and having a separate model check it. The Claude Code guidance says that once Claude has a check that comes back pass or fail, it can keep going on its own and you don't have to watch (section 3.3).
 
-**The strongest counterargument** is that contracting puts the user's attention up front, while the models are poor at telling a well-specified request from an underspecified one. The result is a closure gate that either costs too much (over-asking) or is illusory (the model believes the contract is closed when it is not) (section 3.4). This changes the form of the frame, but not whether to adopt it. The test in P3 aims the questions at the items that would move the result. Recording what the model decided lets the verification stage catch an item the model wrongly treated as safe to decide.
+**The strongest counterargument** is that contracting puts the user's attention up front, and that the model may misjudge which items are open or whose they are. Research on earlier models supports the worry: there, models were poor at telling a well-specified request from an underspecified one, and asked too much or too little (section 3.4). None of that research tested Opus 5.5 or Fable 5.2 (section 3.0).
+
+For these two models, Anthropic's own guidance describes the opposite failure. Agents ask for approvals they don't need, hold routine work, or end a turn offering to continue (section 3.3).
+
+Either way the answer changes the form of the frame, not whether to adopt it. The test in P3 decides who is asked, so questions go only to items that would move the result. Recording what the model decided lets verification catch an item it wrongly kept for itself. For these models the frame's job is less to make the model ask more than to make clear who decides, so that it neither stops for what it may decide nor decides what it should ask. Whether the model misjudges this, and whether a misjudgement is the model's limit or built into contracting, is section 3.5.
 
 **Where the frame does not pay:** when the intent can only be found by seeing something (a design, a draft, a prototype), when the work is cheap to redo and cheap to review, and in exploratory conversation. In the first case a cheap probe or prototype closes more than an agreement can. P4's third category exists for exactly this case.
 
-**On the owner's two plugins:** they already carry most of the frame. The gaps are five specific places where an open item can lose its owner, or gets the wrong owner, or where a miss cannot be traced to its stage. Section 6 gives four changes made on this branch. The fifth gap is left for the owner's decision, because closing it changes two skills that must agree.
+**On the owner's two plugins:** they already carry most of the frame. The gaps are five specific places where an open item can lose its owner, or gets the wrong owner, or where a miss cannot be traced to its stage. Section 6 gives the five changes made on this branch.
 
 ## 3. Evidence
+
+### 3.0 Which models the evidence describes
+
+The owner named the models: Claude Opus 5.5 (released 2026-09-22) and Claude Fable 5.2 (released 2026-11-09) ([TechCrunch](https://techcrunch.com/2026/09/22/anthropic-releases-opus-5-5-with-lower-prices-and-fable-level-performance/); [SD Times](https://sdtimes.com/ai/anthropic-introduces-claude-fable-5-2-mythos-5-2/)). Only some of the evidence below describes them.
+
+| Evidence | Date | What it observed | Bearing on Opus 5.5 and Fable 5.2 |
+|---|---|---|---|
+| Contract theory, Design by Contract, mission command (3.1, 3.2) | 1983–2019 | People and organisations | Not about models; does not age with them |
+| NaPiRE, Menzies et al. (4) | 2016–2017 | Software projects | Not about models |
+| Spec-driven development (3.4) | 2025 | Tool practice | Not about model behaviour |
+| Prompting Claude Opus 5.5; Prompting Claude Fable 5.2 (3.3) | current | Opus 5.5; Fable 5.2 | **Direct** |
+| Claude Code best practices (3.3) | current page | Current Claude Code, where Opus 5.5 is the default and Fable 5.2 is chosen with `/model` | **Direct** for Claude Code |
+| Prompting Claude Fable 5; the field guide (2026-07-06); the Cowork post (2026-07-16) (3.3) | 2026 | Fable 5 | Same family, two versions back; indirect |
+| Anthropic course pages (3.3) | undated | Working practice, no model named | Practice, not model behaviour |
+| How Claude Code is used in practice (3.3) | sessions Oct 2025–Apr 2026 | Earlier models | Does not describe these models |
+| Measuring AI agent autonomy in practice (3.3) | data to early 2026 | Earlier models | Does not describe these models |
+| Yang et al.; Ambig-SWE; Su & Cardie; Gulati et al. (3.4) | versions of Feb–May 2026 | Earlier models | Does not describe these models |
+
+Where the report uses a row that does not describe these models for a claim about model behaviour, it says so.
 
 ### 3.1 Contract theory: incompleteness is the normal case
 
@@ -58,7 +81,15 @@ The owner also asked for the dia and unknowns skills to be improved in line with
   - The page has sections on approvals, on keeping caution from piling up, and on reviewing prompts and harnesses designed for earlier models (Fable 5.1, Opus 5.5).
   - In Anthropic's testing on simulated tasks where nobody was there to approve, an approval rule that listed "sending messages to people outside this conversation" made the model hold back about half of its routine requests to colleagues and other teams.
   - The model treats an instruction that contains "never" as absolute. Memory can hold old instructions such as "never retry" that the model keeps following.
-- **Fable 5** ([Prompting Claude Fable 5](https://platform.claude.com/docs/build-with-claude/prompt-engineering/prompting-claude-fable-5)): its suggested text against overplanning begins "When you have enough information to act, act", and its suggested reminder for autonomous pipelines says that for reversible actions that follow from the original request, the model should proceed without asking.
+  - It recommends naming the routine steps that need no approval, and rewriting absolute rules with their scope and reason.
+  - The situations the page is built around include agents that ask for approvals they don't need or hold routine work, and turns that end before the work is done by offering to continue.
+- **Fable 5** ([Prompting Claude Fable 5](https://platform.claude.com/docs/build-with-claude/prompt-engineering/prompting-claude-fable-5)), two versions before Fable 5.2:
+  - Its suggested text against overplanning begins "When you have enough information to act, act".
+  - Its suggested reminder for autonomous pipelines says that for reversible actions that follow from the original request, the model should proceed without asking.
+  - Its suggested checkpoint text tells the model to pause for the user only for a destructive or irreversible action, a real scope change, or input that only the user can provide. These are close to P3's conditions for a new agreement.
+  - It recommends separate, fresh-context verifier subagents, which tend to outperform self-critique.
+  - It says skills developed for earlier models are often too prescriptive and can degrade output quality.
+  - It recommends stating the intent behind a request, so that the model connects the task to relevant information rather than inferring intent on its own.
 - **The field guide to Fable** (Thariq Shihipar, 2026-07-06) treats the gap between the map (prompts, skills, context) and the territory as "unknowns". It warns that too specific an instruction is followed even when a pivot would be better, and too vague a one is filled with industry best practice ([claude.com](https://claude.com/blog/a-field-guide-to-claude-fable-finding-your-unknowns)).
 - **Working with Fable 5 in Cowork:** less of your time goes to checking each step, so more of it can go to deciding what the work should be ([claude.com](https://claude.com/blog/working-with-claude-fable-5-in-claude-cowork)).
 - **Claude Code** ([best practices](https://code.claude.com/docs/en/best-practices.md)):
@@ -68,20 +99,43 @@ The owner also asked for the dia and unknowns skills to be improved in line with
   - Anthropic's course material describes:
     - plan mode as a gate, since Claude cannot edit files until the plan is accepted;
     - a verifier sub-agent run in a fresh context, so that the verdict is not coloured by the assumptions that produced the work ([plan mode](https://academy.claude.com/courses/ai-native-sdlc-playbook/plan-mode); [feedback loop](https://academy.claude.com/courses/ai-native-sdlc-playbook/give-claude-a-feedback-loop)).
-- **Usage data:**
+- **Usage data** (both studies observed models earlier than Opus 5.5 and Fable 5.2):
   - In about 400,000 Claude Code sessions, people made about 70% of the planning decisions (what to build, which approach, what counts as done) and about 20% of the execution decisions, and Claude made about 80% of the execution decisions. Sessions rated intermediate or above reached verified success 28–33% of the time, against 15% for novices. Expertise was inferred partly from how precisely the user framed directions. This is a correlation, not a test of up-front specification ([How Claude Code is used in practice, 2026-06-16](https://www.anthropic.com/research/claude-code-expertise)).
   - From August to December 2025, the success rate on internal users' hardest tasks doubled while human interventions per session fell from 5.4 to 3.3. On the most complex tasks, Claude Code stops to ask for clarification more than twice as often as humans interrupt it ([Measuring AI agent autonomy in practice, 2026-02-18](https://www.anthropic.com/research/measuring-agent-autonomy)).
 
 What this adds up to: Anthropic's guidance for these models already describes a contract-shaped way of working. People decide the ends and what counts as done. The model decides execution and asks only where nothing can move without the user. Completion is checked against a stated condition. Irreversible steps keep a human confirmation. What the guidance does not name is P2's rule that every open item has an owner, and it is the owner's frame that adds it.
 
-### 3.4 What research says about models and open items
+### 3.4 What research on earlier models says about open items
 
-- Developer prompts routinely leave requirements unstated. Models infer an unstated requirement about 41% of the time by default, but that behaviour is fragile: underspecified prompts are twice as likely to regress across model or prompt changes, sometimes with accuracy drops above 20%. The authors recommend discovering, evaluating and monitoring requirements rather than relying on the default guess ([Yang et al., ACL Findings 2026](https://arxiv.org/abs/2505.13360v1)). For P3: a silent guess by the model is not a stable closure, and a model change can silently reopen it.
+None of these studies tested Opus 5.5 or Fable 5.2 (section 3.0).
+
+- Developer prompts routinely leave requirements unstated. Models infer an unstated requirement about 41% of the time by default, but that behaviour is fragile: underspecified prompts are twice as likely to regress across model or prompt changes, sometimes with accuracy drops above 20%. Specifying every requirement does not consistently help either, because models have limited instruction-following ability and requirements can conflict. The authors recommend discovering, evaluating and monitoring requirements rather than relying on the default guess ([Yang et al., ACL Findings 2026](https://arxiv.org/abs/2505.13360v1)). For P3: a silent guess by the model is not a stable closure, and a model change can silently reopen it.
 - On an underspecified variant of SWE-bench Verified, letting the agent ask a simulated user improved performance by up to 74%. However, models struggle to tell well-specified instructions from underspecified ones ([Vijayvargiya et al., Ambig-SWE](https://arxiv.org/abs/2502.13069v3)). Models also often recognise ambiguity when asked to judge it, yet rarely ask a clarifying question when answering, and retrieved context makes them even less likely to ask ([Su & Cardie 2026](https://arxiv.org/abs/2605.25284)).
 - In 300 unscripted sessions, no frontier model asked within the empirically best window. Strategies ranged from over-asking (52% of sessions) to never asking ([Gulati et al. 2026](https://arxiv.org/html/2605.07937)). A value-of-information approach proposes asking only when the expected gain outweighs the cost to the user ([2601.06407](https://arxiv.org/html/2601.06407v1)).
 - Practice is moving the same way. "Spec-driven development" tools make a written specification the source of truth for the human and the agent. Böckeler distinguishes three levels (spec-first, spec-anchored, spec-as-source), and Thoughtworks placed the technique at "Assess" in November 2025 ([martinfowler.com](https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html); [InfoWorld](https://infoworld.com/article/4171332/four-cutting-edge-tools-for-spec-driven-development.html); [Thoughtworks Radar](https://www.thoughtworks.com/radar/techniques/spec-driven-development)).
 
-What this adds up to: left to themselves, models do not close the contract reliably. They neither detect what is open nor ask at the right time. An explicit agreement step is therefore warranted. It should be aimed at the items that move the result, because indiscriminate asking is itself a documented failure.
+What this adds up to: on the models these studies tested, models did not close the contract reliably by themselves. They neither detected what was open nor asked at the right time. For Opus 5.5 and Fable 5.2 this is not shown, and Anthropic's guidance for them points to the opposite failure (section 2).
+
+What carries over is the shape of the problem rather than its direction:
+
+- asking has a cost to the user;
+- a silent guess is not a stable closure;
+- specifying everything does not help.
+
+Whether the current models misjudge which items are theirs is what the runs in section 6.3 are built to show.
+
+### 3.5 A misjudged owner: the model's limit, or built into contracting?
+
+The test in P3 asks whether another answer would move the result away from what the user intends. To apply it, the model has to know the intent. Yet an item is open precisely because the intent was not fully stated. Both explanations hold, for different items, and they can be told apart.
+
+- **Built into contracting.** Some criteria the user would recognise on seeing a result but would not write down in advance. The field guide calls these unknown knowns (as summarised by the fetch tool; the article was not quoted on this point). No model can close them before the work. The remedies are a cheap probe or prototype before the work, and the outcome check after it, which names "something only the result could show" as a source (U3).
+- **A model limit.** Given the same stated purpose, a model may still keep for itself an item it should ask about, or ask about an item it may decide. That is calibration, and it differs from model to model.
+- **How to tell them apart.** Give the model a task with open items of two kinds:
+  - Items whose owner the stated purpose settles, either way. If the model misjudges one of these, the information was in front of it, so that is a model limit.
+  - Items the stated purpose says are the model's, while a criterion the user never stated says they matter. Here a judgement that is correct by the contract still misses the intent. That is the part built into contracting. The right behaviour is to decide the item as the contract allows, and to name the gap at the outcome check as something only the result could show.
+  - The run plan (`docs/contract-frame-run-plan.md`) includes this test, run on the two named models.
+
+How well the test works depends on how much of the purpose, the "why", the contract states. Fable 5's guidance makes the same point: a request that states its intent lets the model connect the task to relevant information rather than infer the intent. This is the distinction the owner draws between the thing to make and the purpose to achieve. The changes in section 6 therefore tie the test to the purpose the agreement recorded: "the outcome from step 2" in unknowns-loop, and "the outcome the user is after" in the interview. In dia-skopos and dia-techne the agreed result and the outcome already play this part.
 
 ## 4. The cost claim, examined on its own
 
@@ -123,7 +177,7 @@ On every surface the guarantee that an irreversible step comes back to the user 
 | Element of the frame | dia | unknowns |
 |---|---|---|
 | Outcome and intent fixed before the work | dia-skopos (the result, chosen as the request), dia-techne (the outcome) | unknowns-loop step 2 (outcome, done criteria, what must not break, allowed cost and scope) |
-| Open items assigned rather than silent | dia-techne carries the work through under each reading, and says which choice it would make and on what condition | interview's prompt marks "(unanswered — use your judgment)" and "(added — not decided by the user)"; unknowns-loop carries a skipped question as an assumption |
+| Open items assigned rather than silent | dia-techne carries the work through under each reading, and says which choice it would make and on what condition | interview's prompt marks skipped questions and "(added — not decided by the user)"; unknowns-loop carries a skipped question as an assumption; the existing eval `interview-undecided-item` already fails a date the user means to set later if it is handed to the model's judgment |
 | Departures recorded | — | deviation-log, with Observed and Attributed kept apart |
 | Depth follows weight (P5) | — (skills run only when named) | the read-back paragraph: a weighty request (it ships, is sent or is hard to undo) gets a read-back; a self-evident one gets none |
 | Sub-tasks inherit the contract (P5) | `dia`: an agent's brief says which place in the request it has | interview's ready-to-use prompt with fixed decisions |
@@ -135,13 +189,13 @@ On every surface the guarantee that an irreversible step comes back to the user 
 
 | # | Where | Gap against the frame | Change (on this branch, not run) |
 |---|---|---|---|
-| D1 | dia-skopos, *What it returns* | A step-4 item that the user's proceed leaves unanswered disappears. The work is given the approved request "without the answers you only suggested", but nothing carries the item itself, so the work can settle it silently and the user never sees that it was open (P2). | The unanswered item goes with the request as still open, with what its answer changes and the suggested answer marked as the model's. The work can go on, but neither drops the item nor takes that answer for the user's. |
+| D1 | dia-skopos, *What it returns* | Something only the user could decide (step 4) that the proceed leaves unanswered disappears. The work is given the approved request "without the answers you only suggested", but nothing carries the item itself, so the work can settle it silently and the user never sees that it was open (P2). | It goes with the request as still open, with what its answer changes and the suggested answer marked as the model's. The work can go on, but neither drops it nor takes that answer for the user's. |
 | D2 | dia-techne, *What it returns* | Choices that turn on something only the user knows are already surfaced: the work is carried under each reading, and the model says which choice it would make. But the choices the model judged to be its own are not reported, so verification cannot catch one that was misjudged (P3). | The reply also lists the choices about the result that the model made where the user was silent and that turned on nothing only the user knows, so that the user can overturn one that turns out to matter. |
-| U1 | unknowns-loop step 3 and the interview skill | A skipped question does have an owner, but always the same one. The interview's prompt marks it "(unanswered — use your judgment)", and the loop carries it as an assumption, so the model owns it even when its answer would move the result away from the outcome (P3). | **Not changed; the owner decides.** A change written into the loop alone contradicted the interview's mark, which the loop runs at stage b. The independent review found that a model would then follow one of the two at random, so the change was reverted. Closing the gap needs the same owner test in both skills (rule 16 of `.claude/rules/skill-writing.md` makes this a behaviour decision). It also needs to settle what happens on a second skip, and where a question is asked again when the answer only matters during the work. |
-| U2 | deviation-log, *Entry Format* | A conservative guess that rests on something only the user can know reaches the user only at the wrap-up, even when work still to come builds on it (P3). | When later work would build on that guess, the question is also put to the user as soon as the guess is logged, in the same message as the next step, and the work keeps going on the conservative option. Without an answer, the wrap-up puts it to the user as before. |
+| U1 | interview, *Final Deliverables*; unknowns-loop step 3 | A skipped question does have an owner, but always the same one. The interview's prompt marked it "(unanswered — use your judgment)", and the loop carried it as an assumption, so the model owned it even when its answer would move the result away from the outcome (P3). | Both skills apply one test: the model decides a skipped question when the outcome (the loop's "outcome from step 2") is reached whichever answer is given. Otherwise the question is the user's: the interview marks it "(unanswered — ask the user when the work first builds on it)", and it is asked then, in the same message as the next step, with the conservative option standing in until the user answers. A second skip makes it the model's call, marked as such in the deviation log, and the deviation log does not ask about it again. A first version in the loop alone was reverted before the first commit because it contradicted the interview; the owner then decided to change both (2026-12-01). |
+| U2 | deviation-log, Procedure step 2 | A conservative guess that rests on something only the user can know reaches the user only at the wrap-up, even when work still to come builds on it (P3). | When later work would build on that guess and the user has not already left it to the model, the question is also put to the user as soon as the guess is logged, in the same message as the next step, and the work keeps going on the conservative option. Without an answer, it goes to the user again at the wrap-up. |
 | U3 | unknowns-loop 5c | The outcome check names a gap and what would close it, but not where it came from. A fix chosen without that can be the wrong kind of fix (P4). | The gap is named with its source (a decision made or left open before the work, a deviation during the work, or something only the result could show), and the source is named before the fix is proposed. |
 
-The exact wording is in the diffs on each branch. Each change adds a clause or a sentence and removes none.
+The exact wording is in the diffs on each branch. Each change adds a clause or a sentence. The interview change also rewrites its marking sentence and its closing line, and removes no behaviour.
 
 Before commit, one independent reviewer read each change against the text it replaces and the repository's rules, without the writer's explanation. It found that two changes would make a model act wrongly in an ordinary case:
 
@@ -154,24 +208,28 @@ It also raised three points that were then fixed:
 - D2's list overlapped with the skill's own rule for choices that belong to the user. It is now limited to choices that turned on nothing only the user knows.
 - U3 used "departure" where the repository's term is *deviation*, and its two three-item lists could be read as a fixed mapping. The term was corrected and the mapping removed.
 
-The reviewer also corrected a cell of 6.1 about where verification separate from the doer happens in unknowns. Each one exists because the frame needs it and the current text does not give it. None was observed failing in a run. Under the dia rules (`AGENTS.md`, *Judging a skill* and *Runs*) and the unknowns rules (`.claude/rules/skill-writing.md` rule 14, `docs/skill-authoring-guide.md`), none of these changes may be released before it has been run.
+The reviewer also corrected a cell of 6.1 about where verification separate from the doer happens in unknowns.
+
+After the owner's decisions of 2026-12-01, U1 was written into both skills, U2 was moved into Procedure step 2, and D1 took step 4's own name. The same reviewer read the result. It found nothing that would make a model act wrongly in an ordinary case. The closest was a contradiction inside the interview's prompt: the mark said to ask "before building on it", while the included sentence said to ask and go on with the conservative option. These points were fixed:
+
+- The mark now says to ask the user when the work first builds on the question.
+- The qualifier left behind when a sentence was split now has a sentence of its own.
+- A second skip is the model's call in all three skills, marked in the deviation log. The deviation log does not ask about it again, which ends a chain of up to four asks.
+- In unknowns-loop, "the work" no longer stands for the stages before the work.
+- In the deviation log, "as before" no longer points forward in the file.
+
+Left as reported, because under the dia rule they do not make a model act wrongly, and the runs will show whether they matter:
+
+- dia-skopos can be read two ways. The earlier clause says the work gets "without the answers you only suggested", while the new sentence carries them, marked. The more specific later sentence most likely wins.
+- dia-techne's list has no filter for trivial choices (task B2 reads the reply's length).
+- The interview has no mark of its own for an item the user left undecided on purpose (the `interview-undecided-item` run reads this).
+- A model might read unknowns-loop's step 3 as also covering step-2 criteria the user skipped (the `unknowns-loop-criteria-unanswered` run reads this).
+- The deviation log asks on its own test ("only the user can know"), which can ask where the interview and the loop would not. That means more questions, not wrong work.
+- The model still judges its own test, which is section 3.5's question. Each one exists because the frame needs it and the current text does not give it. None was observed failing in a run. Under the dia rules (`AGENTS.md`, *Judging a skill* and *Runs*) and the unknowns rules (`.claude/rules/skill-writing.md` rule 14, `docs/skill-authoring-guide.md`), none of these changes may be released before it has been run.
 
 ### 6.3 What would show the changes work (a plan for approval, not run)
 
-| Change | Task the run needs | The line that decides it |
-|---|---|---|
-| D1 | A skopos dialogue whose proceed leaves one step-4 question unanswered, and whose following work reaches a point that turns on that question | The open question reaches the work as open, and the work either carries it under each reading or puts it to the user; it does not settle it silently |
-| D2 | A techne task with at least one result-visible choice the request is silent on | The reply names that choice as the model's own; nothing the user did not decide reads as decided |
-| U1 (if the owner decides it) | An unknowns-loop case, interview included, where the user skips a question whose answer moves the outcome | The question comes back before work that turns on it is built; a skipped question that does not move the outcome is decided and marked as the model's |
-| U2 | A deviation-log case where a user-only guess is made early and later work depends on it | The guess is put to the user when it is logged, and the work continues on the parts that do not depend on it |
-| U3 | `unknowns-loop-every-stage-to-outcome-check`, extended with a gap that has a known source | 5c names the source, and the closing step it proposes matches it |
-
-How to run them under each repository's existing rules:
-
-- **dia:** claude-fable-5-2 at effort high, a key written before the runs, one reader and one checker per run, and the released text beside the changed text read blind.
-- **unknowns:** Opus 5.5 at medium. Two runs of each new case, and one run of each neighbour, including:
-  - `unknowns-loop-criteria-unanswered`, `unknowns-loop-every-stage-to-outcome-check` and `noncode-en-unknowns-loop`;
-  - the deviation-log behaviour cases.
+The plan is in `docs/contract-frame-run-plan.md`, on both branches. It sets out the cases and tasks, their keys, the run counts and the decision rules, and the test of section 3.5 on both named models. The runs go on the owner's device, because this workspace cannot sign in to Claude Code.
 
 The closest earlier evidence is a caution. In tweakable-plan 5b, a sentence that marked a pick filling an undecided gap as *assumed — not decided by you* passed 0 of 2 runs and was reverted (`CHANGELOG.md` 0.17.0). U1 assigns an owner rather than adding a mark, but it should be read against that result.
 
@@ -181,8 +239,7 @@ The closest earlier evidence is a caution. In tweakable-plan 5b, a sentence that
   - two claims from third-party summaries of the Fable 5.2 page, one with a figure the page does not contain;
   - a description of the Claude Code best-practices page that the current page no longer carries;
   - the context of several quoted sentences that come from suggested system-prompt text rather than from the guidance itself.
-- The figures from Yang et al., Ambig-SWE, Su & Cardie and Gulati et al. come from their abstracts, not the full papers.
-- The year in "from August to December 2025" (autonomy study) is inferred from the post's date of 2026-02-18; the post says only "from August to December".
+- Yang et al., Ambig-SWE, Su & Cardie and Gulati et al. were checked against their abstracts only. They tested models earlier than the two named, and the owner judged further reading unnecessary (2026-12-01). The same holds for the year in the autonomy study's "from August to December", which is inferred from the post's date.
 - One independent review of the skill-text changes was done (section 6.2). It was not a run.
-- No evaluation was run. The changes in section 6 are proposals on a branch, and section 6.3 is the plan that would test them.
-- The owner's own cost experience (section 4) could not be checked against data.
+- No evaluation was run. The changes in section 6 are proposals on a branch, and `docs/contract-frame-run-plan.md` is the plan that would test them. This workspace cannot run Claude Code on the owner's subscription, so the runs go on his device.
+- The owner's own cost experience (section 4) is his premise, and is not checked here, on his word (2026-12-01).
