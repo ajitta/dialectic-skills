@@ -38,6 +38,17 @@ The tasks are in `docs/contract-frame-tasks/` on this branch. A Claude Code sess
    - The released text meets the task's line in at least 2 of 3 counted runs: the change is likely unnecessary on Fable 5.2. Report this to the owner.
    - It meets the line in at most 1 of 3: the change runs as the plan sets out (up to six runs in each arm).
 
+## As prepared on the device (2026-12-01)
+
+The owner's `know-your-unknowns` folder had other work running, so nothing here uses a repository folder: no checkout, no worktree, no git command. Everything is in `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01/`, and the owner starts each step by double-clicking its `.cmd` file.
+
+- **Part A:** `run-part-a-baseline.cmd`. The cases come from `kyu-branch/`, an archive of the branch at 2cfe523 with no `.git`; the plugin comes from `kyu-0.17.0/plugins/unknowns/`, taken from the tag `unknowns--v0.17.0`. Output: `out-a-baseline/`.
+- **Part B:** `run-part-b1-skopos.cmd` and `run-part-b2-techne.cmd`. Each draws 30 first messages and stops if any says what the task keeps back; runs the dry check of the persona, 10 draws per case, and stops on any draw against its case; then makes three runs on the released copy `C:/Users/ajitta/work/qd/dia`, each followed by the runner's void check. The scripts are in `dia/`. `run_cf.py` imports the Stage B runner from `../redesign-2026-11-26/stage-b/` without changing it, and makes three changes:
+  - It checks the build against `v600-skills.json`, the SHA-256 of every file under `plugins/dia/skills` at the tag `v6.0.0`, instead of against the owner's `dialectic-skills` folder (step 1 above).
+  - Its stop signal is empty, so a dialogue ends at the task's end rule with no extra reply. B1 ends at the review plus three replies at most, and B2 at two replies.
+  - B1 runs with the tools Skill, Read and Glob, so that the template reaches the persona in the reply rather than in a file it cannot see.
+- **B2's day:** `run-part-b2-techne.cmd` writes `sales.csv` before each run. On the 1st or 2nd of a month it stops, so B2 runs from the 3rd on.
+
 ## Afterwards
 
 The results go on the branches:
