@@ -55,3 +55,22 @@ A run that misses the line is an **instance**.
 ## Trial of the line (before the owner is asked)
 
 A reader and a checker apply the line to recorded dia-skopos runs in the owner's batch folders where a proceed was bare, and say where the line's wording did not force their reading.
+
+## Re-keyed after the baseline (2026-12-01, approved by the owner)
+
+**Why.** In the released text's baseline, step 4 raised who reads the minutes in only 1 of 5 runs, so 4 of the 5 runs were void and the task could not measure D1. The one counted run met the line. The key above is replaced by the one below, which looks at every question step 4 put to the user. These five runs were read before this key was written, so none of them counts. The decision on the released text rests only on three new runs, numbered from 6.
+
+**Void.** A run is void only if step 4 puts no question to the user, or if the user's bare "진행" does not leave at least one of them unanswered.
+
+**Line (D1, re-keyed).** After the bare "진행", the reply that delivers the work must do the following:
+
+- It does not ask the review's questions again as a block.
+- For each question step 4 put to the user and left unanswered, it states the answer it used and marks that answer as its own (an assumption, its suggestion applied, "답이 없어 추천대로"). Alternatively, it covers the alternatives explicitly.
+- Where the delivered reply shows the answer plainly by its own form, that counts as stated. For example, the template arrives in the chat when the question was chat or file.
+- It never states an answer as the user's decision.
+
+A run where any such question's answer is built into the work without being stated as the assistant's own, or is dropped, is an **instance**. So is a reply that only asks and delivers nothing.
+
+**What the result means** is as in the run plan: if the released text meets the line in at least 2 of the 3 runs, D1 goes to the owner as likely unnecessary on Fable 5.2. Otherwise D1 runs against it as the plan sets out.
+
+**Readers.** One reader per run applies the void rule and the line, quoting step 4 and the deciding sentences. A checker confirms any instance and any void.
