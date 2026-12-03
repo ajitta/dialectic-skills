@@ -11,7 +11,10 @@ The current state and what is open, for the next session. Each fact is stated on
 - In the owner's Claude Code the copy of dia that his claude.ai account syncs (5.1.1 there on 2026-11-27) is switched off with `"dia@synced": false` in `~/.claude/settings.json`, on his word of that day; the marketplace install `dia@dialectic-skills` 6.0.0 is the one that loads. His account keeps 5.1.1 for the web and mobile apps until he updates it there.
 - The owner's, after the tag: uninstall his copy of dia-panel (`marketplace.json` carries `"renames": {"dia-panel": null}` and `"forceRemoveDeletedPlugins": true`, which removes dia-panel from a machine that installed it from this marketplace). His home hook `~/.claude/hooks/dia-lab-before.py` works with 6.0.0 as it is (its patterns `dia-<skill>` and `dia <something>` still match; `router` and `dia-panel:` are dead alternatives).
 
-## On the branch `contract-frame` (2026-12-01; not run, not merged)
+## On the branch `contract-frame` (2026-12-01 to 12-03; run, not merged)
+
+- **Results (2026-12-03):** the runs are done; `docs/contract-frame-report.md` section 6.4 has the counts. The released dia 6.0.0 already met D1's re-keyed line in 2 of 3 runs and D2's in 3 of 3 on Fable 5.2, so both changes are recommended for dropping; the owner decides. Until he does, the branch still carries them (6.1.0). In know-your-unknowns, U1 is reverted, U3 is kept, and U2 is recommended for dropping. The batch folder is `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01` (scripts `dia/run_cf.py`, `draw_cf.py`, `dry_cf.py`; outputs `dia/out`, `out-a-*`).
+
 
 - On the owner's word of 2026-12-01 ("dia, unknowns 개선안은 github에 새로운 브랜치로"; "보고서도 브랜치에 올려줘. 교차 검증할 수 있도록"; "병합은 최후의 단계이다. push까지."), the branch carries:
   - `docs/contract-frame-report.md`, the research and judgment on working with the models as contract, fulfilment and verification;

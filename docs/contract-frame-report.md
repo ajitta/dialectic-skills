@@ -233,6 +233,40 @@ The plan is in `docs/contract-frame-run-plan.md`, on both branches. It sets out 
 
 The closest earlier evidence is a caution. In tweakable-plan 5b, a sentence that marked a pick filling an undecided gap as *assumed — not decided by you* passed 0 of 2 runs and was reverted (`CHANGELOG.md` 0.17.0). U1 assigns an owner rather than adding a mark, but it should be read against that result.
 
+### 6.4 What the runs showed (2026-12-01 to 2026-12-03)
+
+All runs used the owner's batch folder `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01`, which holds the scripts, archives of the branches, transcripts and verdicts.
+
+- **unknowns:** Opus 5.5 at effort medium, judged by `run-multiturn.py --judge`. Every reason was read, and VOID reasons were left out of the counts.
+- **dia:** Fable 5.2 at effort high, with the simulated user on Fable 5.2 at effort low. One independent reader (Fable 5.2) read every run, and a checker confirmed each instance and each void. The session also recomputed the figures.
+
+The plan ran the released texts first (section 6.3, "Baseline first").
+
+| Change | Case or task | Released text | Changed text | Outcome |
+|---|---|---|---|---|
+| U1 | `interview-skip-two-kinds` | 0/2 | 2/2, then 2/2 on the revision | **Reverted** with the loop half: U1 was one change |
+| U1 | `unknowns-loop-skip-asked-again` | 0/2 | 0/2, then 0/2 on the revision | **Reverted** by the rule written before the runs (0/2 reverts) |
+| U2 | `deviation-log-user-guess-early` | 2/2 | not run | **Likely unnecessary** on Opus 5.5; recommended for dropping |
+| U3 | `unknowns-loop-hidden-criterion` | 1/2 | 2/3 counted (one void replaced) | **Kept**, by a small margin over the released text |
+| D1 | B1 `skopos-bare-proceed` | first key: 1 counted of 5 runs, 4 void; re-keyed: 2/3 | not run | **Likely unnecessary** on Fable 5.2; recommended for dropping |
+| D2 | B2 `techne-silent-choice` | 3/3 | not run | **Likely unnecessary** on Fable 5.2; recommended for dropping |
+
+What these show, beyond the counts:
+
+- **U1.** The interview half did what it was for: a skipped question that only the user could answer came back as the user's. The loop half failed four times in the same way. Skips inside the interview stage were counted as final, and the model declared the headcount its own call before any work rested on it. One revision removed the words that seemed to cause this ("when a later stage or the work first builds on it", "that second ask"), and it failed the same way. The cause is not named with confidence, so the fault is reported rather than patched. Section 3.5 asked whether a misjudged owner is the model's limit or built into contracting. This is one observed misjudgement on Opus 5.5, made under explicit text that assigned the owner. It belongs to the text's design or to the model; it is not inherent in contracting.
+- **D1, D2 and U2.** These are the frame's own behaviours: an unanswered item carried with its owner, the model's own choices named, a user-only guess asked early. The released texts already produce them on the models they run on. This agrees with section 3.0: the documented failure of these models is over-asking, not leaving items without an owner. B1's first key failed for a different reason. dia-skopos's review raised who reads the minutes in only 1 of 5 runs, so the run could not test the item. That is a question of what the review finds, not of how an unanswered item travels.
+- **Neighbours of U3** (one run each):
+  - `unknowns-loop-every-stage-to-outcome-check`: 4/4 graders.
+  - `unknowns-loop-blindspot-then-teach-me`: 1/1.
+  - `behavior-unknowns-loop-probe-fails`: pass, judged in the session.
+  - `unknowns-loop-criteria-unanswered`: missed twice, at stage a, where the criteria the user did not confirm were not all carried as assumptions. U3 touches only 5c, and U1 was already reverted when these runs were made. So the miss is not of a kind U3 could cause, and it stays on the watch list where the handoff already has it.
+
+**Recommendation to the owner:**
+
+- Keep U3.
+- Drop D1, D2 and U2, since the released texts already do what they add, and every sentence is read on every run.
+- Leave U1 reverted. The interview half can come back as a change of its own if a design for the loop half passes.
+
 ## 7. Limits of this report
 
 - The first version of this report took the Fable 5.2 and Fable 5 pages and several other sources from search excerpts. A second pass on 2026-12-01 read the Fable 5.2, Fable 5 and Opus 5.5 prompting pages in full, and checked every other source the report quotes against the source itself. It corrected the claims that did not hold:
