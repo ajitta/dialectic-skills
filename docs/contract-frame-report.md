@@ -268,6 +268,8 @@ What these show, beyond the counts:
 - Leave U1 reverted. The interview half can come back as a change of its own if a design for the loop half passes.
 - What the branch then contributes is this report and the six new cases and tasks, which can test a later design.
 
+**Decision (owner, 2026-12-03, "권고대로"):** D1, D2, U2 and U3 are dropped, and U1 stays reverted. Neither branch now changes a shipped skill. Section 6.2 describes the changes as they were proposed and run.
+
 ## 7. Limits of this report
 
 - The first version of this report took the Fable 5.2 and Fable 5 pages and several other sources from search excerpts. A second pass on 2026-12-01 read the Fable 5.2, Fable 5 and Opus 5.5 prompting pages in full, and checked every other source the report quotes against the source itself. It corrected the claims that did not hold:

@@ -13,16 +13,19 @@ The current state and what is open, for the next session. Each fact is stated on
 
 ## On the branch `contract-frame` (2026-12-01 to 12-03; run, not merged)
 
-- **Results (2026-12-03):** the runs are done; `docs/contract-frame-report.md` section 6.4 has the counts. The released dia 6.0.0 already met D1's re-keyed line in 2 of 3 runs and D2's in 3 of 3 on Fable 5.2, so both changes are recommended for dropping; the owner decides. Until he does, the branch still carries them (6.1.0). In know-your-unknowns, U1 is reverted, and U2 and U3 are recommended for dropping. U3's branch runs were made by mistake: under the Part A rule, the released build's 1 of 2 already settled it. The batch folder is `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01` (scripts `dia/run_cf.py`, `draw_cf.py`, `dry_cf.py`; outputs `dia/out`, `out-a-*`).
-
-
-- On the owner's word of 2026-12-01 ("dia, unknowns 개선안은 github에 새로운 브랜치로"; "보고서도 브랜치에 올려줘. 교차 검증할 수 있도록"; "병합은 최후의 단계이다. push까지."), the branch carries:
-  - `docs/contract-frame-report.md`, the research and judgment on working with the models as contract, fulfilment and verification;
-  - `docs/contract-frame-run-plan.md`, the run plan, which awaits a refuter's reading and his approval;
-  - two changes of skill text, for which the report's section 6 gives the reasons: dia-skopos 5.1.0 (what only the user could decide and the proceed left unanswered goes to the work as still open, with the suggested answer marked as the model's) and dia-techne 5.1.0 (the reply lists the choices about the result the model made where the user was silent and that turned on nothing only the user knows).
-  - The same two documents are on the branch of the same name in `ajitta/know-your-unknowns`.
-- Plugin version 6.1.0, rebuilt. Tests and `claude plugin validate --strict plugins/dia` pass. One independent reviewer read the changes against the released text, and read the fixes again.
-- Nothing has been run. The runs go on the owner's device, because the cloud workspace used for this work cannot sign in to Claude Code. Merging is the last step and waits for his word.
+- **Results (2026-12-03):** `docs/contract-frame-report.md` section 6.4 has the counts.
+  - On Fable 5.2, the released dia 6.0.0 already met D1's re-keyed line in 2 of 3 runs and D2's line in 3 of 3.
+  - On the owner's word of 2026-12-03 ("권고대로"), both changes are dropped. dia-skopos, dia-techne, the manifest and the generated output are back to `main` (6.0.0). The branch now changes no shipped file.
+  - In know-your-unknowns, U1 was reverted by its rule, and U2 and U3 are dropped on the same word. U3's branch runs were made by mistake: under the Part A rule, the released build's 1 of 2 already settled it.
+- **What the branch carries:**
+  - `docs/contract-frame-report.md`: the research and judgment on working with the models as contract, fulfilment and verification. Its section 6.4 has what the runs showed.
+  - `docs/contract-frame-run-plan.md` and `docs/contract-frame-runbook.md`.
+  - `docs/contract-frame-tasks/` (B1 re-keyed, B2, `make_sales.py`): tasks that can test a later design.
+  - The same report is on the branch of the same name in `ajitta/know-your-unknowns`, with the four multi-turn cases.
+- **Batch folder:** `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01`.
+  - Scripts: `dia/run_cf.py`, `draw_cf.py`, `dry_cf.py`. `run_cf.py` imports the Stage B runner unchanged and checks the build against the v6.0.0 hashes.
+  - Outputs: `dia/out` and `out-a-*`.
+- **Merging** is the last step and waits for his word.
 
 ## dia 6.0.0: what it is, how it was run, and what is open (2026-11-29)
 
