@@ -13,7 +13,7 @@ The current state and what is open, for the next session. Each fact is stated on
 
 ## On the branch `contract-frame` (2026-12-01 to 12-03; run, not merged)
 
-- **Results (2026-12-03):** the runs are done; `docs/contract-frame-report.md` section 6.4 has the counts. The released dia 6.0.0 already met D1's re-keyed line in 2 of 3 runs and D2's in 3 of 3 on Fable 5.2, so both changes are recommended for dropping; the owner decides. Until he does, the branch still carries them (6.1.0). In know-your-unknowns, U1 is reverted, U3 is kept, and U2 is recommended for dropping. The batch folder is `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01` (scripts `dia/run_cf.py`, `draw_cf.py`, `dry_cf.py`; outputs `dia/out`, `out-a-*`).
+- **Results (2026-12-03):** the runs are done; `docs/contract-frame-report.md` section 6.4 has the counts. The released dia 6.0.0 already met D1's re-keyed line in 2 of 3 runs and D2's in 3 of 3 on Fable 5.2, so both changes are recommended for dropping; the owner decides. Until he does, the branch still carries them (6.1.0). In know-your-unknowns, U1 is reverted, and U2 and U3 are recommended for dropping. U3's branch runs were made by mistake: under the Part A rule, the released build's 1 of 2 already settled it. The batch folder is `C:/Users/ajitta/work/dia-probes/contract-frame-2026-12-01` (scripts `dia/run_cf.py`, `draw_cf.py`, `dry_cf.py`; outputs `dia/out`, `out-a-*`).
 
 
 - On the owner's word of 2026-12-01 ("dia, unknowns 개선안은 github에 새로운 브랜치로"; "보고서도 브랜치에 올려줘. 교차 검증할 수 있도록"; "병합은 최후의 단계이다. push까지."), the branch carries:

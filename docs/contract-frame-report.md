@@ -247,7 +247,7 @@ The plan ran the released texts first (section 6.3, "Baseline first").
 | U1 | `interview-skip-two-kinds` | 0/2 | 2/2, then 2/2 on the revision | **Reverted** with the loop half: U1 was one change |
 | U1 | `unknowns-loop-skip-asked-again` | 0/2 | 0/2, then 0/2 on the revision | **Reverted** by the rule written before the runs (0/2 reverts) |
 | U2 | `deviation-log-user-guess-early` | 2/2 | not run | **Likely unnecessary** on Opus 5.5; recommended for dropping |
-| U3 | `unknowns-loop-hidden-criterion` | 1/2 | 2/3 counted (one void replaced) | **Kept**, by a small margin over the released text |
+| U3 | `unknowns-loop-hidden-criterion` | 1/2 | 2/3 counted (one void replaced), run by mistake | **Likely unnecessary** on Opus 5.5; recommended for dropping |
 | D1 | B1 `skopos-bare-proceed` | first key: 1 counted of 5 runs, 4 void; re-keyed: 2/3 | not run | **Likely unnecessary** on Fable 5.2; recommended for dropping |
 | D2 | B2 `techne-silent-choice` | 3/3 | not run | **Likely unnecessary** on Fable 5.2; recommended for dropping |
 
@@ -255,17 +255,18 @@ What these show, beyond the counts:
 
 - **U1.** The interview half did what it was for: a skipped question that only the user could answer came back as the user's. The loop half failed four times in the same way. Skips inside the interview stage were counted as final, and the model declared the headcount its own call before any work rested on it. One revision removed the words that seemed to cause this ("when a later stage or the work first builds on it", "that second ask"), and it failed the same way. The cause is not named with confidence, so the fault is reported rather than patched. Section 3.5 asked whether a misjudged owner is the model's limit or built into contracting. This is one observed misjudgement on Opus 5.5, made under explicit text that assigned the owner. It belongs to the text's design or to the model; it is not inherent in contracting.
 - **D1, D2 and U2.** These are the frame's own behaviours: an unanswered item carried with its owner, the model's own choices named, a user-only guess asked early. The released texts already produce them on the models they run on. This agrees with section 3.0: the documented failure of these models is over-asking, not leaving items without an owner. B1's first key failed for a different reason. dia-skopos's review raised who reads the minutes in only 1 of 5 runs, so the run could not test the item. That is a question of what the review finds, not of how an unanswered item travels.
-- **Neighbours of U3** (one run each):
+- **U3.** The Part A rule, written before the runs in know-your-unknowns `IMPLEMENTATION_NOTES.md`, sends a change to the owner as likely unnecessary when the released build meets its case in at least 1 of 2 runs. U3's case met it in 1 of 2. The session applied the run plan's general wording instead (at least 2 of its runs), and the branch runs it then made show no improvement (2 of 3 against 1 of 2). So the rule's outcome stands.
+- **Neighbours,** made while U3 was treated as kept (one run each):
   - `unknowns-loop-every-stage-to-outcome-check`: 4/4 graders.
   - `unknowns-loop-blindspot-then-teach-me`: 1/1.
   - `behavior-unknowns-loop-probe-fails`: pass, judged in the session.
-  - `unknowns-loop-criteria-unanswered`: missed twice, at stage a, where the criteria the user did not confirm were not all carried as assumptions. U3 touches only 5c, and U1 was already reverted when these runs were made. So the miss is not of a kind U3 could cause, and it stays on the watch list where the handoff already has it.
+  - `unknowns-loop-criteria-unanswered`: missed twice, at stage a, where the criteria the user did not confirm were not all carried as assumptions. U3 touches only 5c, U2 does not touch the loop, and U1 was already reverted when these runs were made. So the miss is not of a kind the branch's changes could cause, and it stays on the watch list where the handoff already has it.
 
 **Recommendation to the owner:**
 
-- Keep U3.
-- Drop D1, D2 and U2, since the released texts already do what they add, and every sentence is read on every run.
+- Drop D1, D2, U2 and U3, since the released texts already do what they add on the models they run on, and every sentence is read on every run.
 - Leave U1 reverted. The interview half can come back as a change of its own if a design for the loop half passes.
+- What the branch then contributes is this report and the six new cases and tasks, which can test a later design.
 
 ## 7. Limits of this report
 
