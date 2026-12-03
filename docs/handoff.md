@@ -6,6 +6,7 @@ How this file is kept:
 
 - It holds only what is true now and what a session needs before its first act. A fact is stated once; when it changes, its line is replaced, and when an item closes, its line is deleted.
 - A batch's account (what was run, the counts, the readings, the limits) is the batch's own `REPORT.md`, outside the repository. Here it gets one line: what is open, and the path. No narrative of a finished batch is written here.
+- `tests/test_package.py` fails when this file is over 20,000 bytes. When it does, shorten the file; do not raise the limit.
 - The long form this file had up to 2026-12-03 is in git at commit `af7b606`. It is history, not instructions.
 
 ## Released (2026-11-27)

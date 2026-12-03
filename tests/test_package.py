@@ -261,6 +261,20 @@ class TestReadmeTranslations(unittest.TestCase):
                 self.assertIn(anchor, anchors, f"{path.name}: dead anchor #{anchor}")
 
 
+class TestHandoff(unittest.TestCase):
+    """docs/handoff.md is read first by every session, so it holds the current state only."""
+
+    LIMIT = 20000
+
+    def test_handoff_stays_short(self):
+        size = len((ROOT / "docs" / "handoff.md").read_bytes())
+        self.assertLessEqual(
+            size, self.LIMIT,
+            "docs/handoff.md is %d bytes (limit %d). Replace a fact that changed and delete the line of an item "
+            "that closed; a finished batch's account belongs in its REPORT.md outside the repository, not here."
+            % (size, self.LIMIT))
+
+
 class TestDirectoryPackages(unittest.TestCase):
     """What a directory listing needs of the two packages."""
 
