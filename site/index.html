@@ -90,7 +90,7 @@
     <div class="facts">
       <p class="fact" data-reveal style="--i:1"><strong class="fact__title">Instructions only.</strong> The package is Markdown, YAML and JSON, with no scripts. The skills use the tools your session already has. You need no background in philosophy to use it.</p>
       <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message, and none of them knows the others.</p>
-      <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> <code>dia</code> with a target has it criticised by three independent agents and judged by a fourth. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
+      <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to three critics and has a fourth agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
     </div>
   </div>
 </section>
@@ -487,7 +487,7 @@ Only touch files the task needs.
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-techne</span></h3>
       <p class="lead" data-reveal style="--i:2">Do a task the way the field’s best would.</p>
-      <p data-reveal style="--i:3">Named after <i lang="grc-Latn">technē</i>, the Greek word for craft. A request is often narrower than what it is for. The assistant first says what it takes the request to be for, then treats the thing you asked for as one way of getting there: it sets it beside at least one other way, compares them by the result’s own measure, and takes the one that comes out best. It does the work as a top practitioner of the field would, makes now what can be made now, and has the result checked by something other than itself. It never changes your data or a limit you set, and stops before anything it could not take back, such as sending, publishing or spending.</p>
+      <p data-reveal style="--i:3">Named after <i lang="grc-Latn">technē</i>, the Greek word for craft. A request is often narrower than what it is for. The assistant first says what it takes the request to be for, then treats the thing you asked for as one way of getting there: it sets it beside at least one other way, compares them by the result’s own measure, and takes the one that comes out best. It does the work as a top practitioner of the field would and checks the result with the tools and sources available in the session. It flags checks it could not make.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-techne</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-techne</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -604,7 +604,7 @@ Only touch files the task needs.
       <ul class="rows">
         <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">What each skill needs and returns, and the rules for handing work to an agent</span><span class="rows__value"><code>dia</code></span></li>
         <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">A request for work that one skill’s row describes: it runs that skill and says which</span><span class="rows__value"><code>dia &lt;request&gt;</code></span></li>
-        <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">A target and no skill asked for: criticised by three independent agents and judged by a fourth</span><span class="rows__value"><code>dia docs/plan.md</code></span></li>
+        <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">With independent agents available: give a target to three critics and a fourth agent for judgment</span><span class="rows__value"><code>dia docs/plan.md</code></span></li>
         <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">The same, with the critics you name</span><span class="rows__value"><code>dia docs/plan.md with dia-counterplan, dia-warrant and a security reviewer</code></span></li>
       </ul>
 
@@ -648,7 +648,7 @@ Only touch files the task needs.
     <div class="faq__list">
       <details class="tile" name="faq" data-reveal style="--i:0">
         <summary><span>What does <code>dia</code> with a target do?</span></summary>
-        <div class="tile__body"><p>The session gathers the target, the sources it points to and what you said about it, picks three critics by the kinds of fault this target could have, and starts each as an independent agent. Their whole reports then go to <code>dia-adjudicate</code> in an agent of its own, and you get the judge’s reply as the judge gave it. Where agents cannot be started, it says so.</p></div>
+        <div class="tile__body"><p>In a session that supports independent agents, the assistant gathers the target, the sources it points to and what you said about it. It picks three critics by the kinds of fault the target could have and starts each as an independent agent. Their whole reports then go to <code>dia-adjudicate</code> in an agent of its own, and you get the judge’s reply as the judge gave it. Where agents cannot be started, it says so.</p></div>
       </details>
       <details class="tile" name="faq" data-reveal style="--i:5">
         <summary><span>“Repository not found” when I add the marketplace</span></summary>
@@ -693,6 +693,8 @@ Only touch files the task needs.
         <li><a class="link" href="https://github.com/ajitta/dialectic-skills/releases/latest">Latest release</a></li>
         <li><a class="link" href="https://github.com/ajitta/dialectic-skills#troubleshooting">Troubleshooting</a></li>
         <li><a class="link" href="https://github.com/ajitta/dialectic-skills/blob/main/LICENSE">MIT License</a></li>
+        <li><a class="link" href="privacy/">Privacy policy</a></li>
+        <li><a class="link" href="terms/">Terms of use</a></li>
       </ul>
       <ul class="footer__links" aria-label="Downloads">
         <li><a class="link" href="https://github.com/ajitta/dialectic-skills/releases/latest/download/dialectic-skills.zip">dialectic-skills.zip (Claude)</a></li>
