@@ -86,6 +86,12 @@ strong { font-weight: 600; }
 .wrap { padding-inline: var(--margin); }
 .field-sand { --bg: var(--sand); --tone: var(--sand-tone); --pair-b: var(--sky); background: var(--sand); }
 
+.policy { max-width: 68ch; margin-inline: auto; padding-block: var(--pad); }
+.policy h1 { margin-block: 1rem 2rem; }
+.policy h2 { margin-block: 1.5rem 0.5rem; font-size: var(--step-body); }
+.policy p + p { margin-top: 1rem; }
+.policy nav { margin-top: 2rem; }
+
 /* ---------- controls ---------- */
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: 0 1.6rem; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-family: var(--font-display); font-weight: 700; font-size: var(--step-body); letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, color var(--t-hover) ease; }
 .button:active { transform: scale(0.96); }
