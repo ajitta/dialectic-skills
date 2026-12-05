@@ -62,6 +62,7 @@ One line an item; the account named holds the evidence. Paths that begin with `s
 - **Not shown:** that a 6.0.0 text is better than its 5.4.2 text, for any skill. Side-by-side runs exist for dia-techne, dia-negative and dia-elenchus only; for the ten others there are passing runs of the new text.
 - **Not run:** what 6.0.0 dropped; a dialogue skill in an agent with the user as the respondent; any skill but dia-warrant on a second task; a user who answers none of the questions; an agent not told that nobody will answer; a skill other than dia-reductio standing against an appeal to authority; dia-techne started through `dia`.
 - **Reference files:** dia-quaestio's "Optional lenses" section and the lines of dia-regula's `references/evidence.md` on "an approved goal review" were left when the references were edited to name no other skill.
+- **dia-regula's `references/evidence.md` has no contents list** (167 lines; the public authoring guidance asks for one in a reference file over 100). No fault is seen: the engine's read returns the file whole, and the one recorded run read it whole. Not added by itself (a plan was refuted on 2026-12-06: no improvement can be shown, and a merge delivers it); look at it with the next change of dia-regula's text.
 - **The site (`site/`)** shows no recorded sessions; those on it were of 5.x texts and were taken out.
 
 ## Before building or reusing a task
