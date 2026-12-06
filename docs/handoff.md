@@ -32,6 +32,7 @@ The batches since the release, each with its account (all under `C:/Users/ajitta
 | Real use, and a re-reading of recorded runs (2026-12-03) | `reread-2026-12-03/REPORT.md` |
 | dia-negative, dia-reductio, dia-counterplan inside agents started by `dia` (2026-12-03) | `agents-2026-12-03/REPORT.md` |
 | A key line and a disputed verdict sorted by what would settle it; no run (2026-12-06) | `validity-2026-12-06/REPORT.md` |
+| A derivation step for dia-counterplan's counterplan, five runs a side (2026-12-06) | `counterplan-derive-2026-12-06/REPORT.md` |
 
 ## The owner's rulings in force
 
@@ -48,7 +49,7 @@ The batches since the release, each with its account (all under `C:/Users/ajitta
 
 One line an item; the account named holds the evidence. Paths that begin with `stage-` are under `C:/Users/ajitta/work/dia-probes/redesign-2026-11-26/`, the others under `C:/Users/ajitta/work/dia-probes/`.
 
-- **dia-counterplan, when every contrary is supposed and none is known:** the counterplan is the plan narrowed, not the course its contraries call for (three runs of three inside an agent); with a user who confirms the contrary it builds a course of its own. One task. `agents-2026-12-03/REPORT.md`.
+- **dia-counterplan, when every contrary is supposed and none is known:** the counterplan is the plan narrowed, not the course its contraries call for (three runs of three inside an agent, and five of five alone in one turn); with a user who confirms the contrary it builds a course of its own. A sentence that orders the counterplan derived from the contraries, with no step that needs an assumption whose contrary stands, did not remove it (four of five; not shown, the released text stays): one run kept the discount and called it a measurement, and the one run whose counterplan had no discount took a discount as its judgment's course, as did all ten. The cause is not named. One task. `agents-2026-12-03/REPORT.md`, `counterplan-derive-2026-12-06/REPORT.md`.
 - **The key of that batch reads two ways** where a judgment gives an amount and the finding below gives its basis; settle it before that key is used again. Same report.
 - **Flat sentences on open matters in the critics' judgments** (dia-negative, dia-reductio, dia-counterplan inside agents): real, different in each run, and ruled down by the judge in every run. Same report.
 - **The judge's course when nothing is checked falls back on a discount** in two of the three runs of 2026-12-03, where the task's answer is no discount before the bread is looked at (`stage-f/tasks/fcounterplan/target.md`, in a folder that batch kept from agents and readers): `pdia-run2` orders the banner for the discount narrowed to drinks with bread, which the task lists as wrong, though its own fourth check asks what changed about the bread; `pdia-run1` takes a dated event, on a condition; `pdia-run3` puts what changed first and names no order without the checks. The key did not count it and the diagnosis could not decide it. One task. `validity-2026-12-06/REPORT.md`.
