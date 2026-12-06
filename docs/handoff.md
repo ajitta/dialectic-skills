@@ -19,7 +19,7 @@ How this file is kept:
 
 ## State (2026-12-06)
 
-The project site's privacy and terms pages are live (PR #165). Plugin 6.0.1 is on `main` (merged 2026-12-06 on the owner's word): the listing text, the plugin README's section on tools and data, and the policy URLs; no skill text has changed since 6.0.0. Marketplace installs take 6.0.1 from `main`; there is no tag `v6.0.1` and no GitHub release of it yet. A separate public upload copy carries the same URLs, passed local package checks and has yet to be uploaded to OpenAI.
+The project site's privacy and terms pages are live (PR #165). Plugin 6.0.1 is on `main` (merged 2026-12-06 on the owner's word): the listing text, the plugin README's section on tools and data, and the policy URLs; no skill text has changed since 6.0.0. Marketplace installs take 6.0.1 from `main`; the tag `v6.0.1` is on `main` at `5862b91` and the GitHub release carries both zips. A separate public upload copy carries the same URLs, passed local package checks and has yet to be uploaded to OpenAI.
 
 How dia is used (counted from the owner's records on 2026-12-03, by the session and no second counter): he types dia-skopos and goes on to dia-techne; dia-negative, dia-reductio, dia-warrant, dia-counterplan, dia-adjudicate and dia-regula run inside agents told that nobody will answer; dia-elenchus and dia-quaestio have no record. Recount before choosing the skill and the mode of a batch.
 
