@@ -22,11 +22,11 @@ Thirteen reasoning-and-review skills, and `dia`, the one skill that calls them. 
 
 Start a message with a skill's name: `dia-negative our company is flat, so anyone can speak up freely`. A request that only sounds like a skill starts none.
 
-`dia` is the skill that calls the others. Alone, it loads the table above and the rules for handing work to an agent: the agent gets the sources themselves and your own words, never a summary, and its report comes back whole. With a skill's name, or a request for work that one row describes, it runs that skill and says which. With a target and no skill asked for (`dia docs/plan.md`, or `dia` and a pasted claim), it has the target criticised by three independent agents, each looking for a different kind of fault, and has `dia-adjudicate` rule on their reports in a fourth; you may name the critics.
+`dia` is the skill that calls the others. Alone, it loads the table above and the rules for handing work to an agent: the agent gets the sources themselves and your own words, never a summary, and its report comes back whole. With a skill's name, or a request for work that one row describes, it runs that skill and says which. In a session that supports independent agents, give `dia` a target without naming a skill (`dia docs/plan.md`, or `dia` and a pasted claim). It gives the target and relevant sources to three critics, each looking for a different kind of fault, and has `dia-adjudicate` rule on their reports in a fourth agent. You may name the critics.
 
-## What the plugin does and does not do
+## Tools and data
 
-The plugin contains only Markdown, YAML and JSON files. It has no scripts, hooks, MCP servers or binaries, and it does not run, send or fetch anything by itself. It does not read or store personal data. The skills tell the assistant to use the tools your session already has (a search, a shell, the files you point to) to check a fact, a figure or a result; what could not be checked is said to be unchecked. `dia-techne` carries out the request you give it with those tools.
+The skills and manifests are Markdown, YAML and JSON. The publisher does not separately receive or store conversations, attachments or records of plugin use. The host processes the inputs you provide. The skills use the tools and permissions available in your session to check a fact, a figure or a result, and report what could not be checked. `dia-techne` carries out your request with those tools.
 
 ## Install
 
