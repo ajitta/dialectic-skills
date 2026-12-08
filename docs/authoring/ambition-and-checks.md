@@ -2,6 +2,8 @@
 
 Source: Addy Osmani, essay posted on X on 2026-12-02 (`x.com/addyosmani/article/2128026328871952420`). The page itself could not be fetched; it was read on 2026-12-08 from a third-party copy that carries the text and not the tables or lists set as images (the multiplier ladder, the three kinds of answer to "why not tomorrow", the backlog grid, the table of what stops work at 10x and 100x, the prompts at the end). Where the text describes one of those, it is used; nothing is reconstructed from a missing table. Restated, not quoted.
 
+**Where it is used (2026-12-09).** The section "Before it is returned" of dia-adjudicate 6.0.0 and of `frame.md` is this essay's definition of done and check, kept to conditions that reading the reply can settle. B2 and B5 are answered by the rewrite kind of release in `AGENTS.md`. The lines marked Refuted are in `refuted.md` with their findings; the lines marked Lead (A6, A8, A9) and B1 and B4 are untouched.
+
 ## 1. The core
 
 1. **The task you give is the ceiling of what you learn about the model.** Asked only for small things, a model looks good only at small things.
@@ -20,7 +22,7 @@ Source: Addy Osmani, essay posted on X on 2026-12-02 (`x.com/addyosmani/article/
 
 ## 2. What applies to the skills
 
-Each line names where the insight lands. "Has it" means the released text already does this. "Refuted" means the session proposed a change and an independent review on 2026-12-08 showed it runs against the text's own recorded reasons (`docs/authoring/proposal.md` §1). "Lead" means noted and not proposed.
+Each line names where the insight lands. "Has it" means the released text already does this. "Refuted" means the session proposed a change and an independent review on 2026-12-08 showed it runs against the text's own recorded reasons (`docs/authoring/refuted.md` §1). "Lead" means noted and not proposed.
 
 | # | Insight | Lands in | State |
 |---|---|---|---|
@@ -46,7 +48,7 @@ Each line names where the insight lands. "Has it" means the released text alread
 | B2 | Let checks carry the routine changes so that judgment goes to the few that need it | Every change to a shipped file, a contents list included, needs the owner's choice among blind pairs or a count; an edit that changes no behaviour cannot be released at all | Refuted: a single review is recorded as unreliable here, and a loss would seldom be seen in use |
 | B3 | Watch the revert rate; reach further only as fast as checks keep up | No release since 6.0.0 has been reverted. One text since then was shown better on a count (`dia` 1.1.0); the thirteen others are the 6.0.0 texts. What limits change here is deciding, and the essay's second signal (time from evidence to decision) is the one to watch | Recorded |
 | B4 | Keep the list of what failed and run it again | `docs/handoff.md`, "Open", is that list in prose, each item with its account. It has no task, first message and check that could be run again | With B1 |
-| B5 | Divide the estimate by thirty | A rewrite of fourteen skills under the current release rule is 84 runs and 42 pairs for the owner to read. What really constrains it is the reading and deciding, not the writing | Used in the proposal |
+| B5 | Divide the estimate by thirty | A rewrite of fourteen skills under the current release rule is 84 runs and 42 pairs for the owner to read. What really constrains it is the reading and deciding, not the writing | Answered by the rewrite kind of release (`AGENTS.md`) |
 | B6 | Give a thing built to learn from a date and a threshold | A candidate text that is not released stays outside the repository with no date | No change needed: nothing unreleased ships |
 
 ## 4. What does not apply

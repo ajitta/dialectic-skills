@@ -2,6 +2,8 @@
 
 Source: Anthropic, "Skill authoring best practices", https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices, read whole on 2026-12-08. Audited: plugin `dia` 6.1.0 (`skills/`, fourteen skills, eleven reference files). Restated, not quoted.
 
+**Where it is used (2026-12-09).** The audit is of plugin 6.1.0 and was not made again for 6.2.0. Nothing in it has changed a shipped file yet. Its two misses stand: the contents list of `skills/dia-regula/references/evidence.md`, to be added when dia-regula is written anew, and evaluations with a baseline, which wait on where tasks and keys are kept (`frame.md`, "Not yet decided"). A session writing a skill anew holds the draft against the checklist of §2.
+
 ## 1. The core
 
 1. **The context window is shared.** Only the name and description of every skill are always loaded; the body loads when the skill starts and other files when read. Write only what the model does not already know, and make each paragraph earn its place.
@@ -66,6 +68,6 @@ Verdicts: **meets**, **differs by decision** (a recorded choice of this reposito
 
 ## 3. What follows
 
-Two misses against the guide remain: the contents list (11) and evaluations with a baseline (22, 23). Two differences are kept on their reasons (4, 6). Item 21 is a candidate change, not a miss. An independent review of the first plan for these (2026-12-08) left little standing: the contents list goes in with the next change of dia-regula, as the handoff already says, and where evaluations are kept is for the owner to decide, since the repository is public (`docs/authoring/proposal.md`).
+Two misses against the guide remain: the contents list (11) and evaluations with a baseline (22, 23). Two differences are kept on their reasons (4, 6). Item 21 is a candidate change, not a miss. An independent review of the first plan for these (2026-12-08) left little standing: the contents list goes in with the next change of dia-regula, as the handoff already says, and where evaluations are kept is for the owner to decide, since the repository is public (`frame.md`, "Not yet decided"; what was refuted is in `refuted.md`).
 
 One statement in the guide bears on dia-regula: models write the skill format without help, so a skill is not needed to teach the format. dia-regula's worth is in what the format does not give (where a condition sits, how wide a scope word reads, a reason per instruction, one name per thing). A list of format limits belongs in a short reference, opened when the text under review is a skill, and not in its rules.
