@@ -4,6 +4,8 @@ The vocabulary this repository writes its skills, references and rules in, and h
 
 Status of the source, by its own account: the split of the five result terms, the four tests, the tags, the eight-step procedure, the report's six parts and the placement of terms in a skill are its author's reasoning. What it read in public guidance is narrower: explain an instruction's reason; name the specific action that needs approval; say which routine steps need none; a report is written for someone who did not watch the work; a description says what a skill does and when to use it; one term per thing. Nothing in it was measured. It says a label has no shown force of its own: a label helps the writer see an empty slot.
 
+**Where it is used (2026-12-09).** In dia-adjudicate 6.0.0: the goal of a run is quoted where the user said it and given as the engine's interpretation where they did not, and the reply separates what is the engine's own from what was judged. In `AGENTS.md`: an evaluation and an expected behaviour are defined. In `frame.md`: the opening paragraph as purpose, the check before return. Not used: the map of §5 changes no shipped word by itself (`refuted.md`), and the other thirteen skills take a term only when each is written anew.
+
 ## 1. The core
 
 A model told only what to make stops when the thing has the right form. So a task text keeps five things apart, because each is settled by someone different at a different time.
@@ -96,7 +98,7 @@ Each restriction carries its **rationale**, because a model carries a rule to un
 
 ## 5. The words in use here, mapped
 
-Counts are occurrences in `skills/*/SKILL.md` at plugin 6.1.0. The first version of this table said "rename" on most rows. An independent review showed that the words are not interchangeable in the texts as they stand (`proposal.md` §1), so the last column now says what the difference is and when a term may be taken up. No shipped skill changes a word for this table alone.
+Counts are occurrences in `skills/*/SKILL.md` at plugin 6.1.0. The first version of this table said "rename" on most rows. An independent review showed that the words are not interchangeable in the texts as they stand (`refuted.md`), so the last column now says what the difference is and when a term may be taken up. No shipped skill changes a word for this table alone.
 
 | In use | Where | Nearest term | What the review and the texts show |
 |---|---|---|---|

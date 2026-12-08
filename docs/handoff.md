@@ -11,7 +11,7 @@ Keeping this file:
 
 ## Next
 
-The other thirteen skills are to be written anew in the frame of `docs/authoring/proposal.md` §3 and in the engine's own words, one at a time, each by the rewrite rule of `AGENTS.md` (a review beside the released text, a blind reading, runs of each text with no gross loss); dia-adjudicate 6.0.0 was the first (`C:/Users/ajitta/work/dia-probes/restate-2026-12-08/REPORT.md`, with its plan, key, runner and reviews). Not yet decided with the owner: which skill is next, how many runs a side the later ones get (the first got three in each of two cells, $18.19), where tasks and keys live (R3 of the proposal), and how dia-regula comes to hold what the rewrites teach. No branch is open.
+The other thirteen skills are to be written anew by `docs/authoring/frame.md` (the frame, the conditions the first rewrite taught, how one is checked), one at a time, each by the rewrite rule of `AGENTS.md` (a review beside the released text, a blind reading, runs of each text with no gross loss); dia-adjudicate 6.0.0 was the first (`C:/Users/ajitta/work/dia-probes/restate-2026-12-08/REPORT.md`, with its plan, key, runner and reviews). What is not yet decided with the owner is listed at the end of that file; the first rewrite cost $18.19 in runs. No branch is open.
 
 ## Released
 

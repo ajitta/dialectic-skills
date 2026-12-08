@@ -12,6 +12,7 @@ What is true, in this order:
 2. `plugin-manifest.json`, `packaging/`, `tools/package.py` and `tests/` define the package and what is enforced.
 3. `docs/handoff.md` (top section) holds the current state and the open items.
 4. `docs/spec.md` holds the design in force (§3) and the package rules (§4 names, §6 language, §7 package format, §8 layout; read the section before changing descriptions, references or packaging). Where the spec disagrees with 1 or 2, the skill or the code holds and the spec is corrected.
+5. `docs/authoring/frame.md` holds how a skill text is written anew: the frame, the conditions every rewrite keeps, and how one is checked. Read it before drafting a skill text.
 
 The reason for a change goes in its commit and pull request. Evidence from runs stays in the batch folder of the run, outside the repository. The records up to plugin 5.4.2 (decision rows, probe records, research) are in git at the tag `v5.4.2`; they describe texts that no longer exist and are not instructions.
 
