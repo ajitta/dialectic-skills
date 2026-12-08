@@ -22,7 +22,7 @@ Thirteen reasoning-and-review skills, and `dia`, the one skill that calls them. 
 
 Start a message with a skill's name: `dia-negative our company is flat, so anyone can speak up freely`. A request that only sounds like a skill starts none.
 
-`dia` is the skill that calls the others. Alone, it loads the table above and the rules for handing work to an agent: the agent gets the sources themselves and your own words, never a summary, and its report comes back whole. With a skill's name, or a request for work that one row describes, it runs that skill and says which. In a session that supports independent agents, give `dia` a target without naming a skill (`dia docs/plan.md`, or `dia` and a pasted claim). It gives the target and relevant sources to three critics, each looking for a different kind of fault, and has `dia-adjudicate` rule on their reports in a fourth agent. You may name the critics.
+`dia` is the skill that calls the others. Alone, it loads the table above and the rules for handing work to an agent: the agent gets the sources themselves and your own words, never a summary, and its report comes back whole. With a skill's name, or a request for work that one row describes, it runs that skill and says which. In a session that supports independent agents, give `dia` a target without naming a skill (`dia docs/plan.md`, or `dia` and a pasted claim). It gives the target and relevant sources to three critics, each looking for a different kind of fault, and has `dia-adjudicate` rule on their reports in a fourth agent. Where you can reply, you answer the judge's questions: what you say goes to it whole, and its next reply comes to you as it gave it. You may name the critics.
 
 ## Tools and data
 
