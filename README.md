@@ -93,7 +93,7 @@ What follows the name is what the skill works from: the claim, the plan, the dra
 
 - **`dia` alone** loads the table above and the rules for handing work to an agent. They hold for the rest of the conversation.
 - **`dia` with a skill's name, or with a request for work that one skill's row describes,** runs that skill and says in a line which and why.
-- **`dia` with a target and no skill asked for** (`dia docs/plan.md`, or `dia` and a pasted claim) has the target criticised by three independent agents and judged by a fourth. The session gathers the target, the sources it points to and everything you said about it; picks three critics by the kinds of fault this target could have (a dia skill where one fits, or an agent briefed for the occasion); starts them apart from each other; then hands the target, the sources, your words and the three reports whole to `dia-adjudicate` in its own agent. You get the judge's reply as the judge gave it.
+- **`dia` with a target and no skill asked for** (`dia docs/plan.md`, or `dia` and a pasted claim) has the target criticised by three independent agents and judged by a fourth. The session gathers the target, the sources it points to and everything you said about it; picks three critics by the kinds of fault this target could have (a dia skill where one fits, or an agent briefed for the occasion); starts them apart from each other; then hands the target, the sources, your words and the three reports whole to `dia-adjudicate` in its own agent. You get the judge's reply as the judge gave it. Where you can reply, the judge's questions are yours to answer: what you say next goes to the judge whole, and its next reply comes to you as it gave it.
 - **You may name the critics:** `dia docs/plan.md with dia-counterplan, dia-warrant and a security reviewer`.
 
 Where agents cannot be started, `dia` says so: criticisms made inside one conversation are not independent of each other.
@@ -106,7 +106,7 @@ An agent sees nothing of your conversation. What it is not handed it fills with 
 - What only the conversation holds goes in word for word and marked as whose it is: what the target is for, a fact you stated, a limit you set. If your words also ask for what the session itself is doing (several critics, a verdict), the brief says which place in it the agent has.
 - Give it none of the session's own view of the target.
 - Begin its brief with the skill's name alone on the first line, and ask for the skill's whole reply as its last message.
-- Tell it that nobody will answer its questions, so that what it would have asked comes back listed as open. A skill that holds a dialogue is the exception: its answers are passed to it one at a time, by continuing its agent or by starting it again with the exchange so far.
+- Tell it that nobody will answer its questions when nobody will, so that what it would have asked comes back listed as open. Where someone will answer (a skill that holds a dialogue, or the judge of a `dia` run when you can reply), it is not told that: each reply is passed to it whole as it comes, by continuing its agent or by starting it again with the exchange so far.
 - Pass its report on whole.
 
 ## Troubleshooting

@@ -3,7 +3,7 @@ name: dia
 description: Call the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent; with a target, it has the target criticised by three independent agents and judged by a fourth. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 The thirteen dia skills are functions: each has one purpose, works from what it is handed and returns one thing. None of them knows the others. This skill is the one that calls them: it holds what each needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised and judged.
@@ -22,7 +22,7 @@ An agent sees nothing of this conversation. What it is not handed it fills with 
 - What only this conversation holds goes in word for word and marked as whose it is: what the user said the target is for, a fact they stated, a limit they set, an earlier answer that is itself the target. Put nothing in the user's name that they did not say. Where their words also hold the request you are carrying out, say in the brief which place in that request this agent has and that the other places are yours and filled, because an agent takes a request it is handed as its own to carry out.
 - Give it none of your own view: not what you think of the target, not what you expect it to find.
 - To have it run a dia skill, begin its brief with the skill's name, alone on the first line, and ask for that skill's reply entire as its last message. Do not list in the brief what to return: the skill says that itself, and your list would take its place. An agent made for the occasion is told what you need back.
-- Tell an agent that nobody will answer its questions, so that what it would have asked comes back listed as open. A skill that needs someone to answer is the exception: give it the answers one at a time, by continuing its agent or by starting it again with the exchange so far and the new answer, and let them be the respondent's own, the user's, or yours where it is your thinking that is examined.
+- Tell an agent that nobody will answer its questions when nobody will, so that what it would have asked comes back listed as open. Where someone will answer (a skill that needs a respondent, or the judge in the procedure below), it is not told that nobody will: give it each reply whole as it comes, by continuing its agent or by starting it again with the exchange so far and the new reply, and let them be the respondent's own, the user's, or yours where it is your thinking that is examined.
 - Whatever you pass on, to the user or to an agent that works from it, goes whole. A reading of your own goes after the report and is marked as yours.
 
 ## A target criticised and judged
@@ -32,8 +32,8 @@ With a target after `dia` (a document, a plan, a claim, an answer) and no one sk
 1. Gather what the agents will work from: the target, the sources it points to, and everything the user has said about it. What no file holds goes to every critic and to the judge in the user's words.
 2. Where the user names the critics, those are the critics. Otherwise choose three by the kinds of fault this target could have, each looking for a different kind. A critic is a dia skill where one fits (dia-negative, dia-reductio, dia-warrant, dia-conjecture, dia-counterplan), or an agent briefed for the occasion with the kind of fault it looks for and what it must return. Such an agent has no tested method behind it, so its report is only as good as its brief. dia-regula is not chosen as a critic: holding text a model follows against rules is a different job.
 3. Start the three as independent agents, together where that is possible, each under the rules above. No critic is shown another's report.
-4. When all three reports are in, start one agent with dia-adjudicate and give it the target, the sources, the user's words and the three reports whole, each under its critic's name.
-5. Give the user the judge's reply as the judge gave it, and say which critics ran and what kind of fault each looked for. The critics' reports follow whole when the user asks for them.
+4. When all three reports are in, start one agent with dia-adjudicate and give it the target, the sources, the user's words and the three reports whole, each under its critic's name. Where the user can reply in this conversation, they answer the judge's questions and it is not told that nobody will answer. Where they cannot (your reply is the last thing they get, or they said not to ask), it is told.
+5. Give the user the judge's reply as the judge gave it, and say which critics ran and what kind of fault each looked for. The judge's respondent is the user: what they then say to its reply (an answer, "I do not know", an objection to a ruling, a request for what it held back) goes to the judge whole and word for word, and its next reply goes to them as it gave it. Where what they say asks for what it held back and answers none of its questions, tell the judge with it, as your own words, that nobody will answer them. What the judge holds back until they have replied is the judge's to give, not yours. Where the judge cannot be continued, start one again with everything step 4 names, its earlier reply whole, and what the user said. The critics' reports follow whole when the user asks for them.
 
 Where agents cannot be started, say so; criticisms made inside one conversation are not independent of each other or of you, and are not given as if they were.
 
