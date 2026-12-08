@@ -1,7 +1,7 @@
 {
   "name": "dia",
   "displayName": "Dialectic Skills",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "description": "Thirteen reasoning-and-review skills, each a function with one purpose, and dia, the one skill that calls them: dia-skopos shows what is asked and the result it is for before work, dia-techne does a task for the outcome it serves and checks it with available tools and sources, dia-emend reviews a draft once, dia-ratchet revises in rounds that move only on outside evidence, dia-regula writes or reviews text a model follows by four rules, dia-negative holds a claim to its own standard, dia-reductio holds a position against its own commitments, dia-warrant tests the step that carries a conclusion, dia-conjecture tests a claim about every case by counterexamples, dia-counterplan builds the plan the opposite assumptions give, dia-adjudicate rules on reports about a target by the evidence, and dia-elenchus and dia-quaestio question an idea in a dialogue. Start a message with a skill's name to run it. In sessions that support independent agents, dia gives the target and relevant sources to three critics and has a fourth agent judge their reports.",
   "author": {
     "name": "ajitta",
