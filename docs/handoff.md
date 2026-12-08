@@ -19,7 +19,7 @@ How this file is kept:
 
 ## State (2026-12-08)
 
-The project site's privacy and terms pages are live (PR #165). Plugin 6.0.1 (tag `v6.0.1` at `5862b91`) changed the listing text, the plugin README's section on tools and data, and the policy URLs, and no skill text. Plugin 6.1.0 (released 2026-12-08 on the owner's word) changes one skill text, `dia` 1.0.0 to 1.1.0: in a `dia` run the judge is not told that nobody will answer where the user can reply, and what the user then says goes to the judge whole; the plugin README says the same. The twelve others are as in 6.0.0. Marketplace installs take the plugin from `main`. A separate public upload copy carries the 6.0.1 URLs, passed local package checks and has yet to be uploaded to OpenAI; it holds the 6.0.1 texts.
+The project site's privacy and terms pages are live (PR #165). Plugin 6.0.1 (tag `v6.0.1` at `5862b91`) changed the listing text, the plugin README's section on tools and data, and the policy URLs, and no skill text. Plugin 6.1.0 (released 2026-12-08 on the owner's word) changes one skill text, `dia` 1.0.0 to 1.1.0: in a `dia` run the judge is not told that nobody will answer where the user can reply, and what the user then says goes to the judge whole; the plugin README says the same. The twelve others are as in 6.0.0. Marketplace installs take the plugin from `main`; the tag `v6.1.0` is on `main` at `438eaf8` and the GitHub release carries both zips. A separate public upload copy carries the 6.0.1 URLs, passed local package checks and has yet to be uploaded to OpenAI; it holds the 6.0.1 texts.
 
 How dia is used (counted from the owner's records on 2026-12-03, by the session and no second counter): he types dia-skopos and goes on to dia-techne; dia-negative, dia-reductio, dia-warrant, dia-counterplan, dia-adjudicate and dia-regula run inside agents told that nobody will answer; dia-elenchus and dia-quaestio have no record. Recount before choosing the skill and the mode of a batch.
 
@@ -93,7 +93,7 @@ One line an item; the account named holds the evidence. Paths that begin with `s
 - `claude plugin eval` was read for as a runner on 2026-12-03 and does not fit (documentation only, not tried): no setting of effort, no grader that runs a script, no simulated user, no comparison of two versions of a plugin.
 - A run started in the background stops when the computer sleeps or the session's time limit is reached; keep the computer awake and start it with the longest limit.
 - After editing a skill on an unreleased branch: delete `plugin-release.json`, run `python tools/package.py`, and confirm the new text is in `plugins/dia/` before copying it.
-- The copy of the released 6.0.0 text that runs load: `C:/Users/ajitta/work/qd/dia`. Make a copy again from the branch after any change, and do not touch a copy while a batch runs.
+- Copies that runs loaded: `C:/Users/ajitta/work/qd/dia` (6.0.0), `C:/Users/ajitta/work/qf/dia` (6.0.1), `C:/Users/ajitta/work/qe/dia` (the skills of 6.1.0, built before its plugin README changed). For the released text make a copy of `plugins/dia` from `main`; make one again from the branch after any change, and do not touch a copy while a batch runs.
 - Where each batch's files and tools lie: `C:/Users/ajitta/work/dia-probes/INDEX.md`.
 
 ## Install surfaces (owner's observations, 2026-10-20)
