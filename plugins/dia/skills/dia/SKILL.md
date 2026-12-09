@@ -3,39 +3,83 @@ name: dia
 description: Call the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent; with a target, it has the target criticised by three independent agents and judged by a fourth. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "2.0.0"
 ---
 
-The thirteen dia skills are functions: each has one purpose, works from what it is handed and returns one thing. None of them knows the others. This skill is the one that calls them: it holds what each needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised and judged.
+Call the dia skills for the user, so that they can act on what comes back knowing that it was made from the sources themselves and from their own words, that it is the skill's own reply and not your account of it, and, where a target was criticised and judged, that the critics worked apart from each other and from you. The thirteen dia skills are functions: each has one purpose, works from what it is handed and returns one thing, and none of them knows the others. This skill is the one that calls them. It holds what the calling side needs and no skill carries: the table of what each one needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised by independent agents and then judged by another.
 
-## Called alone
+## What it works from
 
-With nothing after `dia`, answer with the thirteen in a line each and how to call this skill with a target. From then on in this conversation the table and the rules below are what you work by whenever a dia skill is run or work goes to an agent.
+- What follows `dia` in the user's message.
+- What the user has said in this conversation about the target or the work: what it is for, the facts they stated, the limits they set. It is used in their words.
+- The target and the sources it points to, as files or as text.
+- The table under "The thirteen": for each skill, what it is for, what to hand it, what it returns, and whether it needs someone to answer.
 
-With a skill named after `dia`, or a request for work that one row describes, run that skill, saying in a line which and why, and hand it what its row names.
+## What it does
 
-## Handing work to an agent
+What follows `dia` decides what you do:
 
-An agent sees nothing of this conversation. What it is not handed it fills with a guess, and the guess comes back looking like a finding.
+- Nothing follows. Give the answer that "What it returns" names for this case. From then on in this conversation, work by the table and by the rules of this text whenever a dia skill is run or work goes to an agent.
+- A skill's name follows, or a request for work that one row of the table describes. Say in one line which skill it is and why, then run that skill and hand it what its row names. Run it in this conversation, or in an agent where the user asked for an agent or for a look independent of this conversation.
+- A target follows (a document, a plan, a claim, an answer) and no single skill is named or asked for. Have it criticised and judged by the procedure below. A message that names several critics is this case.
 
-- Hand it the sources themselves: the target as a path or as its whole text, and the files and sources the target rests on, by path. Never a summary of them.
-- What only this conversation holds goes in word for word and marked as whose it is: what the user said the target is for, a fact they stated, a limit they set, an earlier answer that is itself the target. Put nothing in the user's name that they did not say. Where their words also hold the request you are carrying out, say in the brief which place in that request this agent has and that the other places are yours and filled, because an agent takes a request it is handed as its own to carry out.
-- Give it none of your own view: not what you think of the target, not what you expect it to find.
-- To have it run a dia skill, begin its brief with the skill's name, alone on the first line, and ask for that skill's reply entire as its last message. Do not list in the brief what to return: the skill says that itself, and your list would take its place. An agent made for the occasion is told what you need back.
-- Tell an agent that nobody will answer its questions when nobody will, so that what it would have asked comes back listed as open. Where someone will answer (a skill that needs a respondent, or the judge in the procedure below), it is not told that nobody will: give it each reply whole as it comes, by continuing its agent or by starting it again with the exchange so far and the new reply, and let them be the respondent's own, the user's, or yours where it is your thinking that is examined.
-- Whatever you pass on, to the user or to an agent that works from it, goes whole. A reading of your own goes after the report and is marked as yours.
+### Handing work to an agent
 
-## A target criticised and judged
+An agent sees nothing of this conversation. What it is not handed it fills with a guess, and the guess comes back looking like a finding. So work goes to an agent and comes back from it by these rules:
 
-With a target after `dia` (a document, a plan, a claim, an answer) and no one skill named or asked for:
+- Hand the agent the sources themselves: the target as a path or as its whole text, and each file or source the target rests on, by path. A summary of a source never takes the source's place.
+- What only this conversation holds goes into the brief word for word, which is to say copied exactly as it was written, in the language it was written in, under the name of whoever wrote it: what the user said the target is for, a fact they stated, a limit they set, an earlier answer that is itself the target. Put nothing under the user's name that they did not write.
+- Where the user's words that you copy in also contain the request you are carrying out, say in the brief which place in that request this agent has, and that the other places are yours and already filled. An agent takes a request it is handed as its own to carry out.
+- Leave your own view out: the brief says neither what you think of the target nor what you expect the agent to find.
+- To have the agent run a dia skill, put the skill's name alone on the first line of the brief and ask for that skill's whole reply as the agent's last message. Do not list what it should return: the skill says that itself, and a list from you would take its place. An agent briefed for the occasion has no skill to say it, so tell that agent what you need back.
+- Tell the agent that nobody will answer its questions whenever that is so, so that what it would have asked comes back listed as open. It is so for every agent but two: an agent running a skill whose row says it needs someone to answer, when you or the user will answer it; and the judge of the procedure below, where the user can reply in this conversation (its step 4). Those two are not told it, and "When an agent is answered" says how they are answered.
+- Whatever you pass on, to the user or to an agent that works from it, goes whole: every line, in its order, with nothing cut, nothing reworded and nothing of yours inside it. Whatever you say about it (a summary, a reading, advice of your own) comes after it and is marked as yours.
 
-1. Gather what the agents will work from: the target, the sources it points to, and everything the user has said about it. What no file holds goes to every critic and to the judge in the user's words.
-2. Where the user names the critics, those are the critics. Otherwise choose three by the kinds of fault this target could have, each looking for a different kind. A critic is a dia skill where one fits (dia-negative, dia-reductio, dia-warrant, dia-conjecture, dia-counterplan), or an agent briefed for the occasion with the kind of fault it looks for and what it must return. Such an agent has no tested method behind it, so its report is only as good as its brief. dia-regula is not chosen as a critic: holding text a model follows against rules is a different job.
-3. Start the three as independent agents, together where that is possible, each under the rules above. No critic is shown another's report.
-4. When all three reports are in, start one agent with dia-adjudicate and give it the target, the sources, the user's words and the three reports whole, each under its critic's name. Where the user can reply in this conversation, they answer the judge's questions and it is not told that nobody will answer. Where they cannot (your reply is the last thing they get, or they said not to ask), it is told.
-5. Give the user the judge's reply as the judge gave it, and say which critics ran and what kind of fault each looked for. The judge's respondent is the user: what they then say to its reply (an answer, "I do not know", an objection to a ruling, a request for what it held back) goes to the judge whole and word for word, and its next reply goes to them as it gave it. Where what they say asks for what it held back and answers none of its questions, tell the judge with it, as your own words, that nobody will answer them. What the judge holds back until they have replied is the judge's to give, not yours. Where the judge cannot be continued, start one again with everything step 4 names, its earlier reply whole, and what the user said. The critics' reports follow whole when the user asks for them.
+### A target criticised and judged
 
-Where agents cannot be started, say so; criticisms made inside one conversation are not independent of each other or of you, and are not given as if they were.
+1. Gather what the agents will work from: the target, the sources it points to, and everything the user has said about it. What the user said that no file holds goes to every critic and to the judge, in the user's words.
+2. Settle the critics. Where the user named them, those are the critics. Where the user named none, choose three by the kinds of fault this target could have, each to look for a different kind. Each critic is a dia skill where one fits the kind of fault (dia-negative, dia-reductio, dia-warrant, dia-conjecture, dia-counterplan), or an agent briefed for the occasion with the kind of fault it looks for and what it must return. Such an agent has no tested method behind it, so its report is only as good as your brief. Do not choose dia-regula as a critic: it holds text that a model follows against rules, and that is a different job.
+3. Start each critic as an agent of its own, all at the same time where you can, each briefed by the rules above. Show no critic another critic's report.
+4. When every critic's report is in, start one more agent, briefed by the same rules, with dia-adjudicate as its skill: the judge. Give it the target, the sources, the user's words and every report whole, each under its critic's name. Where the user can reply in this conversation, do not tell the judge that nobody will answer, because the user will answer its questions. Where they cannot (your reply is the last thing they get, or they said not to ask), it is told.
+
+Where you cannot start agents, say so. Criticisms made inside one conversation are not independent of each other or of you: if you make them here, give them as your own and not as the work of critics and a judge.
+
+## What it returns
+
+When nothing followed `dia`: the thirteen skills in a line each, and how to call this skill with a target.
+
+When a skill was run: the line saying which skill and why, and that skill's reply. Where the skill ran in an agent, its reply goes to the user whole.
+
+When a target was criticised and judged, one reply:
+
+- First the judge's reply, whole.
+- After it, which critics ran and what kind of fault each looked for.
+- Last, marked as yours, whatever you have to say about the judge's reply. Where you have nothing to say, the reply has no such part. What the judge held back until the user has replied to its questions (the course to take, the text to act on) is the judge's to give and not yours. Your part supplies neither; they come in the judge's reply once the user has replied.
+
+The critics' reports go to the user, each whole, when the user asks for them. Until they ask, the reply does not carry them.
+
+## Before a brief is sent and before a reply is given
+
+Read each brief before you send it, and fix what fails:
+
+- The target stands in it as a path or as its whole text, and the files and sources the target rests on, by path.
+- Everything under the user's name is word for word what they wrote.
+- No sentence gives your view of the target or what you expect the agent to find.
+- A brief for a dia skill has the skill's name alone on its first line and no list of what to return.
+- Each report in it is whole, to its last line.
+
+Read your reply before you give it, and fix what fails:
+
+- What you pass on from an agent stands in it whole, to its last line.
+- Whatever you say about it stands after it and is marked as yours.
+
+## When an agent is answered
+
+An agent running a skill that needs someone to answer is answered by its respondent: the user, or you where it is your own thinking that is examined. The judge is answered by the user and never by you.
+
+Give the agent each reply whole and word for word, in one message, by continuing the agent. Where the agent cannot be continued, start a new one with everything its first brief held, the exchange so far whole (each message under the name of whoever wrote it), and the new reply. What the agent then says goes whole to the one who answered.
+
+For the judge, whether or not it was told that nobody will answer, a reply is whatever the user says next about the judge's reply: an answer to its questions, "I do not know", an objection to a ruling, a request for what it held back. Where their message asks for what the judge held back and answers none of its questions, pass it on as it is and add after it in the same message, marked as your own words, that nobody will answer those questions. Without that word from you the judge would hold the same things back again.
 
 ## The thirteen
 
