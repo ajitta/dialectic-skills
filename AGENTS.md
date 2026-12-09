@@ -77,7 +77,7 @@ Readers of one model agree with each other on what they see and on what they mis
 ## Runs
 
 - No run without the owner's approval of a written plan: the runs and their total, the task, the key, and the decision it informs. Propose the smallest batch that decides, read results while it runs, and stop once the answer is clear.
-- The engine is claude-fable-5-2 at effort high on Claude Code, every skill started by its name as the first word. The simulated user runs on claude-fable-5-2 at effort low; readers, reviewers and auditors on claude-fable-5-2 at effort high. No other model is run.
+- The engine is claude-opus-5-5 at effort high on Claude Code, every skill started by its name as the first word (owner, 2026-12-09). The simulated user runs on claude-opus-5-5 at effort low; readers, reviewers and auditors on claude-opus-5-5 at effort high. No other model is run.
 - The simulated user writes every first message where the task has a persona, and answers in a dialogue; the session gives it the persona and does not write the request itself. In a comparison, the rule that ends a dialogue is fixed before the runs and is the same in every arm.
 - A run uses a fresh configuration folder and a copy of the built plugin at a neutral path, never the home configuration; `docs/handoff.md` has the runner's facts.
 - Each new or changed skill text gets one independent review before its run, by a sub-agent that is given the text it replaces and asked two things: what would harm the user or defeat the skill's purpose, and which behaviour of the replaced text that the purpose needs the new text no longer produces. A fix of a finding is read again by the same reviewer.
