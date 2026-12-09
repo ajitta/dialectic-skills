@@ -11,7 +11,7 @@ How this file is kept:
 
 ## Now
 
-Plugin 7.0.0 is released and no skill branch is open. dia-conjecture's loss was measured on 2026-12-09; two changes for it were refuted before any run, and none is planned (Open).
+Plugin 7.0.0 is released; no change waits. dia-conjecture's loss and dia-adjudicate's flat message are open, no cause named (Open). Next (unapproved): `next-2026-12-10/PLAN.md`.
 
 ## Released
 
