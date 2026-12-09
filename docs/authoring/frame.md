@@ -1,6 +1,6 @@
 # Writing a skill anew: the frame and what the first one taught
 
-For the session that writes the next skill. The owner's instruction (2026-12-08): every sentence a model reads is written in the wording the engine, claude-fable-5-2, understands and acts on most surely, taking up the terms of `terms.md`, the public guide (`skill-guide-audit.md`) and the essay (`ambition-and-checks.md`). That is why a text is written anew and not patched. The rule it is released by is "A rewrite" in `AGENTS.md`. dia-adjudicate 6.0.0 is the first, and the only example so far: read it beside this file.
+For the session that writes the next skill. The owner's instruction (2026-12-08): every sentence a model reads is written in the wording the engine (`AGENTS.md`, "Runs") understands and acts on most surely, taking up the terms of `terms.md`, the public guide (`skill-guide-audit.md`) and the essay (`ambition-and-checks.md`). That is why a text is written anew and not patched. The rule it is released by is "A rewrite" in `AGENTS.md`. dia-adjudicate 6.0.0 was the first, and every text of plugin 7.0.0 is one: read one beside this file.
 
 ## The frame
 
