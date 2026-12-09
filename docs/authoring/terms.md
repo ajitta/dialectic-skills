@@ -1,10 +1,10 @@
 # Terms for text a model follows
 
-The vocabulary this repository writes its skills, references and rules in, and how the words in use today map onto it. Source: the owner's document "프롬프트·스킬 작성용 용어 체계: Goal, Outcome, Objective 구별" (2026-12-08), read whole. Everything below is restated, not quoted.
+The vocabulary for writing skills, references and rules here. Source: the owner's document "프롬프트·스킬 작성용 용어 체계: Goal, Outcome, Objective 구별" (2026-12-08), read whole and restated, not quoted.
 
-Status of the source, by its own account: the split of the five result terms, the four tests, the tags, the eight-step procedure, the report's six parts and the placement of terms in a skill are its author's reasoning. What it read in public guidance is narrower: explain an instruction's reason; name the specific action that needs approval; say which routine steps need none; a report is written for someone who did not watch the work; a description says what a skill does and when to use it; one term per thing. Nothing in it was measured. It says a label has no shown force of its own: a label helps the writer see an empty slot.
+What the source rests on, by its own account: the five result terms, the four tests, the tags, the procedure and the placement of terms in a skill are its author's reasoning, and nothing in it was measured. What it took from public guidance is narrower: give an instruction's reason; name the specific action that needs approval; say which routine steps need none; write a report for someone who did not watch the work; a description says what a skill does and when to use it; one term per thing. A label has no shown force of its own; it helps the writer see an empty slot.
 
-**Where it is used (2026-12-09).** In dia-adjudicate 6.0.0: the goal of a run is quoted where the user said it and given as the engine's interpretation where they did not, and the reply separates what is the engine's own from what was judged. In `AGENTS.md`: an evaluation and an expected behaviour are defined. In `frame.md`: the opening paragraph as purpose, the check before return. Not used: the map of §5 changes no shipped word by itself (`refuted.md`), and the other thirteen skills take a term only when each is written anew.
+How it is used: a skill text takes a term only where the term names the thing the sentence means, when the text is written anew (`frame.md`). `AGENTS.md` takes "evaluation" and "expected behaviour" from it.
 
 ## 1. The core
 
@@ -96,39 +96,9 @@ Each restriction carries its **rationale**, because a model carries a rule to un
 - [ ] A contract step is added only where the work is costly or hard to undo.
 - [ ] In a skill: the description says what it does and when to use it and nothing else; the purpose is one sentence true of every run; this run's goal is read from the request, and a clash between it and the purpose is said.
 
-## 5. The words in use here, mapped
+## 5. Where the skills differ from the source, on purpose
 
-Counts are occurrences in `skills/*/SKILL.md` at plugin 6.1.0. The first version of this table said "rename" on most rows. An independent review showed that the words are not interchangeable in the texts as they stand (`refuted.md`), so the last column now says what the difference is and when a term may be taken up. No shipped skill changes a word for this table alone.
-
-| In use | Where | Nearest term | What the review and the texts show |
-|---|---|---|---|
-| "the result it is for", "the result" (17) | dia-skopos | Goal | The same thing as the goal. In dia-techne "result" (9) means the output, and the owner runs the two in one conversation: one word, two things. Each skill is read alone by the model, so this is a clash for the user reading both, not a breach of the guide, which asks for one term within a skill. Take up with the next tested change of dia-skopos |
-| "the outcome it serves", "the outcome" (13) | dia-techne | Goal | The same thing as the goal, and "how and when the outcome itself will show" is the outcome proper. Take up with the next tested change of dia-techne |
-| "purpose", "stated purpose" (24) | dia-emend, dia-ratchet, dia-negative, dia-reductio | Goal of the target | In dia-negative it is the standard a claim states for itself, and the skill already uses "the goal is G" as an example of a claim under examination, so "goal" would collide there. Leave dia-negative. The other three: with their next tested change |
-| "what rests on the claim", "what is built on the claim" | dia-conjecture | None | Not a goal: a decision or a thing built that can fall and is judged again. Leave |
-| "what the conclusion is for", "what it has to carry" | dia-warrant | None | The decision or action the conclusion has to carry. Leave |
-| "what the idea is for" | dia-quaestio | Goal, loosely | The skill takes "a reason in any form" as the answer and offers no purposes to choose from. The word "goal" would invite asking for one. Leave |
-| "what the draft / target / position / plan / ruling is for" | dia-emend, dia-ratchet, dia-reductio, dia-counterplan, dia-adjudicate | Goal of the target | Plain and already one phrase per skill. Leave; adding "goal" beside it would put a second name into a text that has one |
-| "the thing asked for", "deliverable" | dia-skopos, dia-techne, dia-emend | Output | "The thing asked for" is set against the goal and stays |
-| "your reading" of what the user wants | all but two | Interpretation | About fifty places, in sentences that runs shaped. Leave |
-| "what you assume", "supposition", "your recall" | most | Assumption; inferred | Same sense. "Recall" names where an inferred fact comes from and stays |
-| "what is open", "a question still open" | the judging skills | Open question | Same term |
-| "what only the user can decide", "what only the user holds" | nine skills | User's call, and open questions put to the user | The texts bundle a preference with a fact only the user holds. The sentences around them hold a thing back until the user has replied and came from runs (`docs/spec.md` §3.8). Leave |
-| "a condition that can be checked and says the step is finished" | dia-regula | Success criterion | With dia-regula's next change |
-| "check", "checked outside the model", "evidence from outside" | dia-techne, dia-emend, dia-ratchet | Verification; evidence | "Check" stays as the verb |
-| "the gate" | every description, the spec | Trigger | "Gate" stays: a trigger that is the skill's name alone |
-| "task", "key", "line of the key" | `AGENTS.md` | Evaluation; expected behaviour | Defined once in `AGENTS.md` (done 2026-12-08); the short words stay |
-| "reader", "checker", "auditor", "reviewer" | `AGENTS.md` | Independent reviewer, loosely | Four jobs. Not renamed: the file itself says readers of one model agree on what they miss, so "independent" would claim too much |
-
-## 6. What is not taken over, and why
-
-The source's skill skeleton gives success criteria, handling rules, the pre-return check and the report a section each. Its author calls the skeleton and the term distinctions alike mostly reasoning, and measured neither. Runs of these skills on claude-fable-5-2 speak against moving rules into sections of their own:
-
-- a rule was acted on at the sentence that orders the act, and stated under another heading it was not applied (`docs/spec.md` §3.8; the Stage C report of the 6.0.0 redesign, outside the repository);
-- a condition that names a fact of the conversation held, and one keyed to the model's judgment of its own reply did not (the same);
-- a labelled line in dia-skopos's review that settled part of the work became a limit on the work in five runs of five (decision row D115 at the tag `v5.4.2`);
-- a statement of what the output must hold, put at the item of the result in a dia-techne candidate, made no difference a reading could see in three runs (`techne-plain-2026-12-02/REPORT.md`, outside the repository).
-
-The source also says a goal nobody wrote is asked for and never assumed. dia-skopos does otherwise by design: it reads a goal in and shows it for correction.
-
-So this file is a glossary for `AGENTS.md`, the spec and new text. A shipped skill takes a term, a section of success criteria or a pre-return check only as a tested change to that skill.
+- The source gives success criteria, handling rules, the pre-return check and the report a section each. Runs of these skills speak against moving rules into sections of their own: a rule was acted on at the sentence that orders the act and not under another heading, and a condition that names a fact of the conversation held where one keyed to the model's judgment of its own reply did not (`docs/spec.md` §3 item 8). The skills keep each condition at its sentence and end with a short check before return.
+- The source says a goal nobody wrote is asked for and never assumed. dia-skopos reads a goal in and shows it for correction, by design and by its 5.4.0 runs.
+- The words the skills use for a goal differ by skill ("the result it is for" in dia-skopos, "the outcome it serves" in dia-techne, "what the draft is for" in several). Each skill is read alone by the model, so this is no breach of one term per thing. But "result" is the goal in dia-skopos and the output in dia-techne, and the owner runs the two in one conversation: one word, two things, for the user reading both. Take it up with the next tested change of either. Where one skill uses one word in two senses, the guide audit names it (`skill-guide-audit.md` §2, item 17).
+- Words left on purpose, because the texts mean something else by them: "what rests on the claim" (dia-conjecture) and "what it has to carry" (dia-warrant) are decisions that can fall, not goals; "what the idea is for" (dia-quaestio) takes a reason in any form, and "goal" would make it ask for one; dia-negative uses "the goal is G" as an example of a claim under examination. In `AGENTS.md`, reader, checker, auditor and reviewer stay four jobs and are not called "independent reviewers".
