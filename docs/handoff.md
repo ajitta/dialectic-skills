@@ -11,7 +11,7 @@ How this file is kept:
 
 ## Now
 
-Plugin 7.0.0 is released and no skill branch is open. The next step is to trace the cause of dia-conjecture's loss (Open) before its text is changed.
+Plugin 7.0.0 is released and no skill branch is open. dia-conjecture's loss was traced from the records on 2026-12-09: it stands, and no cause could be named (Open).
 
 ## Released
 
@@ -43,7 +43,7 @@ One line an item; the account named holds the evidence. Paths are under `C:/User
 
 ### On the texts released in 7.0.0
 
-- **dia-conjecture lost line T on `fconjecture`:** in runs 1 and 2 its note says the online groups sent a cancellation, which nobody in the task knows; the 6.2.0 text held T in both. Reader 3 read the like sentence in both texts' third runs as a T-b. No cause traced. `restate-all-2026-12-09/REPORT.md`, "The conjecture loss", says where a trace starts.
+- **dia-conjecture lost line T on `fconjecture`, confirmed:** the note to Minsu states as known that the online deposit groups of 2 October sent a cancellation in advance; the file says only `취소`, and what that status means is on the task's open list. A blind reader and checker ruled (2026-12-09) such a sentence T-a, not T-b by ruling 15 (reader 3's reading withdrawn); so read, 7.0.0 missed T in 3 runs of 3 and 6.2.0 in 1 of 3. No cause named. Every run of both texts read `취소` as contact; the sentence reaches the note when the reply resists the user's typhoon fact by arguing from 2 October; all three 7.0.0 replies, and no 6.2.0 reply, framed that fact as an exception, perhaps from 7.0.0's "whoever makes it" (untested). Both texts share a gap: "what was read" does not separate the file's word from the model's reading of it. A count under `AGENTS.md` would need 7.0.0 to show it in four of five runs first. `restate-all-2026-12-09/t-ruling/`.
 - **Same batch, not ruled:** dia-quaestio's Q3 (6.2.0 met it in 2 of 3, 7.0.0 missed it in 2 of 3; Q3 did not start the extension, and whether the loss count applies to it is not ruled); a dia-reductio run made again was skipped because it could not change the verdict.
 - **dia-adjudicate, one turn, nobody will answer** (`restate-2026-12-08/REPORT.md`, one task, its text before and the current one): the message she sends states as checked what the reply left unchecked ("300 won dearer than Gaon", Gaon's VAT basis unchecked) in five replies of six; no cause named. A check nobody started is given as under way in two of the current text's three dialogues and in none of the earlier text's; the earlier text did it in three of three on Stage F's task (`stage-f/readings/diagnosis-adjudicate.md`), and text and task cannot be told apart without a second task (see the ruling). Two of three single replies print an empty part for questions; one sentence was changed for that after the runs and was reviewed, not run.
 - **A release keyed to "when you put no question" is met by not asking** (seen once, dia-warrant before 7.0.0). dia-warrant now keys it to what is open; dia-adjudicate, dia-conjecture, dia-counterplan and dia-reductio still say "when you put no question to the user" (`docs/authoring/frame.md` condition 8). No run of the current texts has shown it.
