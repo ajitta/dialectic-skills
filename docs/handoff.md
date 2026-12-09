@@ -11,7 +11,7 @@ Keeping this file:
 
 ## Next
 
-Plugin 7.0.0 is released (PR #183, `c7161eb`, tag `v7.0.0`). Batch: `restate-all-2026-12-09/REPORT.md` (under `C:/Users/ajitta/work/dia-probes/`). Next: ask him whether `AGENTS.md`'s rewrite rule and `docs/authoring/frame.md`'s engine follow the 2026-12-09 rulings; trace the cause of dia-conjecture's loss (Open) before changing it. No branch is open.
+Plugin 7.0.0 is released (PR #183, `c7161eb`, tag `v7.0.0`). Batch: `restate-all-2026-12-09/REPORT.md` (under `C:/Users/ajitta/work/dia-probes/`). Next: trace the cause of dia-conjecture's loss (Open) before changing it. No branch is open.
 
 ## Released
 
@@ -44,8 +44,8 @@ All under `C:/Users/ajitta/work/dia-probes/`; its `INDEX.md` says where each bat
 ## The owner's rulings in force
 
 - **Release bar** (2026-11-24; method 2026-12-06): a change goes out when it improves on the released text. Removing a fault is shown by a count, five runs a side and no more; anything else goes out on his choice among three blind pairs; never with a gross loss. `AGENTS.md`, "Releasing a change to a skill text".
-- **Engine** (2026-12-09, replacing those of 2026-11-26 and 12-03): every run, reader, reviewer and simulated user is claude-opus-5-5 ("앞으로 OPUS 계속 진행하겠다"). Runs before it were on claude-fable-5-2, the engine `docs/authoring/frame.md` still writes for.
-- **A rewritten set goes out whole** (2026-12-09): the thirteen rewrites are released together, dia-conjecture's gross loss included; a loss is fixed forward, never by keeping single released texts ("스킬들 전체를 누더기로 만드는 지름길"). `AGENTS.md`'s rewrite rule still says "no gross loss"; its wording waits for his word.
+- **Engine** (2026-12-09, replacing those of 2026-11-26 and 12-03): every run, reader, reviewer and simulated user is claude-opus-5-5 ("앞으로 OPUS 계속 진행하겠다"). Runs before it were on claude-fable-5-2.
+- **A rewritten set goes out whole** (2026-12-09): the thirteen rewrites are released together, dia-conjecture's gross loss included; a loss is fixed forward, never by keeping single released texts ("스킬들 전체를 누더기로 만드는 지름길"). `AGENTS.md`, "A rewrite".
 - **7.0.0 blind-reading forks** (2026-12-09): all forty stay (`restate-all-2026-12-09/FORKS.md`); none to be proposed again without new evidence.
 - **dia-techne** (2026-12-03): asked to know about a thing with no outcome stated, it returns a measured study and omits the field's settled advice it did not test. He accepts that; the text stays.
 - **dia-warrant** (2026-11-27): stating the target's account of its own evidence as fact in a first reply is no fault when a question that tests the figure that does not fit stands beside it. Without the question, or in a thing made for a third party, it is the fault.
