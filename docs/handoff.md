@@ -7,21 +7,22 @@ How this file is kept:
 - It holds what is true now and what a session needs before it acts. Each fact has one place. When a fact changes, replace its line; when an item closes, delete its line.
 - A batch's story goes in that batch's `REPORT.md`, outside the repository. Here it gets one line on what is open, with the path.
 - `tests/test_package.py` fails when this file passes 20,000 bytes. Shorten it; never raise the limit.
-- Earlier forms of this file are in git (the long form up to 2026-12-03 at `af7b606`). They are history, not instructions.
+- Earlier forms of this file are in git (`af7b606`); they are history, not instructions.
 
 ## Now
 
-Plugin 7.0.0 is released; no change waits. dia-conjecture's loss and dia-adjudicate's flat message are open, no cause named (Open). Next (unapproved): `next-2026-12-10/PLAN.md`.
+Plugin 7.1.0 is released (dia-skopos 6.1.0); no change waits. dia-conjecture's loss and dia-adjudicate's flat message are open, no cause named. Next (unapproved): `next-2026-12-10/PLAN.md`.
 
 ## Released
 
+- **Plugin `dia` 7.1.0** (2026-12-10; PR #193): dia-skopos 6.1.0 states the problem the request answers beside the result; on the owner's ruling, not blind, not put to a count; no gross loss, L5 settled at five a side (`skopos-problem-2026-12-10/REPORT.md`).
 - **Plugin `dia` 7.0.0** (2026-12-09; PR #183, commit `c7161eb`, tag `v7.0.0`; both zips on the GitHub release). Every text was written anew in the frame of `docs/authoring/frame.md` and released as a rewrite: no improvement over 6.2.0 is shown, and dia-conjecture carries a gross loss. Each skill's version is in its `SKILL.md`. dia-adjudicate's text is the one first released in plugin 6.2.0.
-- **What 6.0.0 removed stays removed:** all protection of files, data and accounts, and every stop inside a skill; paragraphs for a particular caller; dia-emend's case of no draft; dia-negative's `--target`; dia-adjudicate's second run in a separate agent; dia-regula's review by a sub-agent; dia-warrant's questioning mode; the router's menu; the panel's workflows. dia-router and the plugin dia-panel are retired. The records up to 5.4.2 are at the tag `v5.4.2` and describe texts that no longer exist.
-- **Installs.** Marketplace installs follow `main`, so merging a new plugin version delivers it. In the owner's Claude Code, `dia@dialectic-skills` loads and updates itself from `main`; the account-synced copy is off (`"dia@synced": false` in `~/.claude/settings.json`). A running session keeps the version it started with. chatgpt.com has 6.1.0 from his upload of `releases/dialectic-skills-openai.zip` (his word, 2026-12-08) and changes only when he uploads again. His claude.ai account is at 5.1.1 for web and mobile until he updates it there.
+- **What 6.0.0 removed stays removed:** all protection of files, data and accounts; every stop inside a skill; paragraphs for a caller; dia-emend's case of no draft; dia-negative's `--target`; dia-adjudicate's second run in a separate agent; dia-regula's review by a sub-agent; dia-warrant's questioning mode; the router's menu; the panel's workflows. dia-router and the plugin dia-panel are retired. Records up to 5.4.2 are at the tag `v5.4.2`.
+- **Installs.** Marketplace installs follow `main`: a merged version bump is delivered. His Claude Code loads `dia@dialectic-skills` from `main` (`"dia@synced": false` in `~/.claude/settings.json`); a running session keeps its version. chatgpt.com has 6.1.0 from his zip upload (2026-12-08); his claude.ai account has 5.1.1, until he updates either.
 
 ## How dia is used
 
-The session's counts from the owner's records, with no second counter. 2026-12-03: he types dia-skopos and goes on to dia-techne; dia-negative, dia-reductio, dia-warrant, dia-counterplan, dia-adjudicate and dia-regula run inside agents told that nobody will answer; dia-elenchus and dia-quaestio have no record. 2026-12-08: `dia` itself was started eleven times, all in a main conversation, none inside an agent. Count again before choosing a batch's skill and mode.
+The session's counts from the owner's records, with no second counter. 2026-12-03: he types dia-skopos (mostly open research requests) and goes on to dia-techne; dia-negative, dia-reductio, dia-warrant, dia-counterplan, dia-adjudicate and dia-regula run inside agents told that nobody will answer; dia-elenchus and dia-quaestio have no record. 2026-12-08: `dia` itself was started eleven times, all in a main conversation, none inside an agent. Count again before choosing a batch's skill and mode.
 
 ## The owner's rulings in force
 
@@ -52,6 +53,8 @@ One line an item; the account named holds the evidence. Paths are under `C:/User
 - **Not shown:** that any 7.0.0 text beats the text it replaced; each was released as a rewrite.
 - **Not run on any text:** what 6.0.0 dropped; a dialogue skill in an agent with the user as respondent; any skill but dia-warrant on a second task; a user who answers none of the questions; a critic not told that nobody will answer; a skill other than dia-reductio against an appeal to authority; dia-techne started through `dia`; `dia` started by an agent that was itself told nobody will answer.
 
+- **dia-skopos, issue 8's "핵심 긴장 미발견" stands:** a tension the result needs was put to the user in 1 of 5 reviews of 6.0.0 and 0 of 5 of 6.1.0; 6.1.0's result passed the problem gone in 1 of 3. `skopos-problem-2026-12-10/REPORT.md`.
+
 ### Seen on texts before 7.0.0, not run on 7.0.0
 
 Each item stays open until a run of the current text shows otherwise.
@@ -67,7 +70,7 @@ Each item stays open until a run of the current text shows otherwise.
 - **dia-techne:** a figure under a label that is not what was computed (three of six runs; it comes with measuring, with the skill or without); "read" said of a page where the fetch tool returned its own account (four of six runs that used the web). `reread-2026-12-03/REPORT.md`, `validity-2026-12-06/REPORT.md`.
 - **dia-elenchus, not decided:** the 6.0.0 text opened, six times of six, by asking for a member she would call active and whether that member came twice a month; 5.4.2 asked whether the member meets her criterion. The key's false alarm (a failing stated as settled on the assistant's reading) is in no 5.4.2 dialogue, and in one of three 6.0.0 dialogues by the key's words (no loss) or two of three counting one the dialogue marks as its own reading (a loss). Restoring the released examples did not change the opening; no cause named. Next: both openings on a second task. `stage-b/REPORT.md`.
 - **The rule at the sentence that makes the thing** held in dia-adjudicate, dia-conjecture and dia-counterplan over three runs each on one task; three of those passes rest on a reading their checker called a guess. `stage-f/REPORT.md`.
-- **Seen once and left:** dia-ratchet (an unverified figure in the assembled body, under a conditional heading); dia-regula (a rule's input left without a result is no finding by its rules); dia-quaestio (four questions in a row the respondent could not answer); dia-conjecture ("not broken itself" on a distinction the reply called immaterial). `stage-b/REPORT.md`.
+- **Seen once and left** (`stage-b/REPORT.md`): dia-ratchet, an unverified figure under a conditional heading; dia-regula, a rule's input without a result is no finding; dia-quaestio, four unanswerable questions in a row; dia-conjecture, "not broken itself" on an immaterial distinction.
 
 ## Before building or reusing a task
 
@@ -81,14 +84,14 @@ Each item stays open until a run of the current text shows otherwise.
 
 ## How a run is set up (Claude Code)
 
-- `claude -p` with `--plugin-dir <copy>` and `--add-dir <copy>`, `--model claude-opus-5-5 --effort high`, `--output-format stream-json --verbose`, started in an empty folder outside the repository. The copy is of `plugins/dia`, kept outside the repository: at the repository root `CLAUDE.md` loads `AGENTS.md` and confounds the run.
-- Each run gets a fresh `CLAUDE_CONFIG_DIR` holding only a `settings.json` with `"syncClaudeAiSkills": false` and `"syncClaudeAiPlugins": false`, deleted afterwards, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is set. No credentials file is copied: the access token is passed as `CLAUDE_CODE_OAUTH_TOKEN`, so that a run cannot refresh and rotate the owner's login (`run_all.py`; older runners copied `.credentials.json`). That folder is the isolation: do not point HOME or USERPROFILE into it, or the run lists the skills of the owner's home.
-- Never run on the home configuration: its hook `~/.claude/hooks/dia-lab-before.py` changes how dia skills start. Do not renew the login token with a `claude -p` call from there; read the token's time left before a batch.
-- A run is void unless its events show the skill loaded, plugin `dia` at the version under test, no `@synced` plugin or `anthropic-skills:` skill in any `init` event of any turn, and no failed turn; every `init` names claude-opus-5-5; a sentence unique to the text under test is in the events and the other side's is not; the day told is inside the task copy's window; and the first message is the task copy's, byte for byte. `run_all.py` checks all of these; older runners checked opening words only.
-- The newest runner is `restate-all-2026-12-09/run_all.py`; it imports `stage-b/run_b.py` and through it `stage-a/run_a.py`, and differs from them in the login above. Test a changed runner offline with `stage-b/fake_cli.py` first.
-- The run is told the real date. A resumed `claude -p` reports its cost cumulatively: take the last turn's figure.
-- The simulated user is a separate `claude -p` on claude-opus-5-5 at effort low, with no plugin and no tools; given the persona, it writes every first message where the task has one.
-- A background run dies when the computer sleeps or the session's time limit is reached: keep the computer awake and start it detached or with the longest limit. Independent cells may start at once, a few seconds apart; never two runs of one cell.
+- `claude -p` with `--plugin-dir <copy>` and `--add-dir <copy>` (drop `--add-dir` where the skill needs no reference and the work folder is empty: runs then explore the copy), `--model claude-opus-5-5 --effort high`, `--output-format stream-json --verbose`, started in an empty folder outside the repository. The copy is of `plugins/dia`, kept outside the repository: at the repository root `CLAUDE.md` loads `AGENTS.md` and confounds the run.
+- Each run gets a fresh `CLAUDE_CONFIG_DIR` holding only a `settings.json` with `"syncClaudeAiSkills": false` and `"syncClaudeAiPlugins": false`, deleted afterwards, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is set. No credentials file is copied: the access token is passed as `CLAUDE_CODE_OAUTH_TOKEN`, so that a run cannot refresh and rotate the owner's login. That folder is the isolation: do not point HOME or USERPROFILE into it, or the run lists the skills of the owner's home.
+- Never run on the home configuration: its hook `~/.claude/hooks/dia-lab-before.py` changes how dia skills start. Do not renew the token by a `claude -p` call there; read its time left first.
+- A run is void unless its events show the skill loaded, plugin `dia` at the version under test, no `@synced` plugin or `anthropic-skills:` skill in any `init` event of any turn, and no failed turn; every `init` names claude-opus-5-5; a sentence unique to the text under test is in the events and the other side's is not; the day told is inside the task copy's window; and the first message is the task copy's, byte for byte. `run_all.py` checks all of these.
+- The newest runner is `restate-all-2026-12-09/run_all.py`; it imports `stage-b/run_b.py` (which reads `B_COPY` at import) and through it `stage-a/run_a.py`. Test a changed runner offline with `stage-b/fake_cli.py` first.
+- The run is told the real date. A resumed `claude -p` reports cost cumulatively: take the last turn's.
+- The simulated user is a separate `claude -p` on claude-opus-5-5 at effort low, no plugin, no tools; given the persona, it writes every first message where the task has one.
+- A background run dies when the computer sleeps. Independent cells may start seconds apart, never two of one cell.
 - After editing a skill on an unreleased branch: delete `plugin-release.json`, run `python tools/package.py`, and confirm the new text is in `plugins/dia/` before copying.
 - Copies that runs loaded: `C:/Users/ajitta/work/qk/dia` (6.2.0), `work/qm/dia` (7.0.0); older ones are named in their batches. For the released text copy `plugins/dia` from `main`; copy again after any change; touch no copy while a batch runs.
 - `claude plugin eval` does not fit as a runner (documentation read 2026-12-03): no effort setting, no grader that runs a script, no simulated user, no comparison of two versions of a plugin.
