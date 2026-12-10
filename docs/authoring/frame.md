@@ -40,7 +40,7 @@ An independent review on 2026-12-08 refuted these from the run records; the full
 - dia-regula widening Rule 2 to restrictions (the fault is recorded as absent), or making a goal that names the output a new kind of breach (it would report every dia skill).
 - Restating the ban on protections as a scoped rule: it swaps a checkable ban for two judgments.
 - Writing `AGENTS.md` wholly in this vocabulary: calling reader, checker and auditor each "an independent reviewer" contradicts its own sentence that readers of one model miss the same things.
-- Narrowing the ban on fixed labels and lists of cases was refuted too; the owner has asked whether it can be dropped, so it is an open item in `docs/handoff.md`.
+- The ban on fixed labels and lists of cases was dropped as a rule about a text (owner, 2026-12-10). The refutation of narrowing it rested on a misread record: D115 named sentences that settled the work, not labels. No run has shown a label doing harm or good. A form is judged by conditions 7 and 9, and a case added for a symptom by `AGENTS.md`. `labels-2026-12-10/PROPOSAL.md`.
 
 ## Leads, not proposed
 
