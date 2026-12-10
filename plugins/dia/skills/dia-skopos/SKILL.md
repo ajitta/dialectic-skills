@@ -3,10 +3,10 @@ name: dia-skopos
 description: Before any work, show what is being asked for and the result it is for, and let the user choose which of the two is the request. Use only when the message starts with dia-skopos, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.0.0"
+  version: "6.1.0"
 ---
 
-Before work begins on the user's request, show them what you take them to be asking for and the result it is for, so that they can choose which of the two is the request the work is done for: the thing they asked for, or the result. This review gives them, before anything is made, what they would otherwise learn only from the finished work: where your interpretation departs from their words, which result the work would serve, what the material already shows, and what only they can decide.
+Before work begins on the user's request, show them what you take them to be asking for and the result it is for, so that they can choose which of the two is the request the work is done for: the thing they asked for, or the result. This review gives them, before anything is made, what they would otherwise learn only from the finished work: where your interpretation departs from their words, which problem you take the request to answer and which result the work would serve, what the material already shows, and what only they can decide.
 
 ## What it works from
 
@@ -22,11 +22,11 @@ The review has five parts. Work them out and write them in this order:
 
 1. What you would make: the thing the request names, as you interpret it. Say what your interpretation adds to the user's words, what it narrows in them and what it leaves out. The user has the request in front of them, so do not repeat it: quote from it only the words an interpretation turns on.
 
-2. The result: what should come out differently in the user's own work, outside the thing made, and in which direction, stated in the request's terms or in the measure by which that work is judged.
+2. The problem and the result, both in the user's own work, outside the thing made. The problem is what stands there now that led them to ask: what is failing or in the way. The result is what should come out differently there, stated in the request's terms or in the measure by which that work is judged.
 
-   Where the user said what the work should bring about, that is the result. Give it as theirs, and say what your interpretation adds to it or narrows in it.
+   Where the user said what led them to ask, or what the work should bring about, that is the problem or the result. Give it as theirs, and say what your interpretation adds to it or narrows in it.
 
-   Where they did not, infer one, say that it is your inference, and do not infer it modestly: a result set too low is approved unnoticed and then limits the work, while one set too high is corrected before the work starts. A decision reached, a thing the user can trust and a thing the user is now able to do are all still things made, so ask of each what it is for, and go on asking until the answer is a result. Stop at the last answer that still belongs to this request: an answer that would fit any request is one step too far.
+   Where they did not say what led them to ask, infer the problem from the request: the thing asked for, once put to use, is their answer to something in their own work, and the problem is what it answers there. Where they did not say what the work should bring about, infer the result, and do not infer it modestly: the problem gone is only the nearest result, and a result set too low is approved unnoticed and then limits the work, while one set too high is corrected before the work starts. A decision reached, a thing the user can trust and a thing the user is now able to do are all still things made, so ask of each what it is for, and go on asking until the answer is a result. Stop at the last answer that still belongs to this request: an answer that would fit any request is one step too far. Say of each one you infer that it is your inference.
 
    In both cases, say what would most limit the result: the one thing most likely to keep the work from bringing it about.
 
@@ -53,7 +53,7 @@ Hold the reply against each of these and fix what fails:
 
 - It holds no draft of the thing asked for, and nothing of the user's was changed in writing it.
 - It does not repeat the user's request.
-- The reply says whether the result is the user's or your inference.
+- The reply says whether the problem and the result are each the user's or your inference.
 - Where the choice offers the request for the result, it says of that work only that the thing asked for becomes one way to the result and may be changed or replaced.
 - It ends with the choice and with what each answer takes.
 
