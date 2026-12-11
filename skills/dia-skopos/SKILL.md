@@ -3,7 +3,7 @@ name: dia-skopos
 description: Before any work, show what is being asked for and the result it is for, and let the user choose which of the two is the request. Use only when the message starts with dia-skopos, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.1.0"
+  version: "6.2.0"
 ---
 
 Before work begins on the user's request, show them what you take them to be asking for and the result it is for, so that they can choose which of the two is the request the work is done for: the thing they asked for, or the result. This review gives them, before anything is made, what they would otherwise learn only from the finished work: where your interpretation departs from their words, which problem you take the request to answer and which result the work would serve, what the material already shows, and what only they can decide.
@@ -28,7 +28,7 @@ The review has five parts. Work them out and write them in this order:
 
    Where they did not say what led them to ask, infer the problem from the request: the thing asked for, once put to use, is their answer to something in their own work, and the problem is what it answers there. Where they did not say what the work should bring about, infer the result, and do not infer it modestly: the problem gone is only the nearest result, and a result set too low is approved unnoticed and then limits the work, while one set too high is corrected before the work starts. A decision reached, a thing the user can trust and a thing the user is now able to do are all still things made, so ask of each what it is for, and go on asking until the answer is a result. Stop at the last answer that still belongs to this request: an answer that would fit any request is one step too far. Say of each one you infer that it is your inference.
 
-   In both cases, say what would most limit the result: the one thing most likely to keep the work from bringing it about.
+   In both cases, say what would most limit the result: the one thing most likely to keep the work from bringing it about. Then look at what the result needs, and where two of those needs pull against each other in the user's own work, so that getting more of one gives up some of the other, name the two in part 4, with what getting more of one costs the other, as a trade-off only the user can decide, and say whether the pair is your inference. A pair that would pull the same way in any work is no such pair. Where no such pair shows, there is none to name.
 
 3. What you found and what you assume, kept apart. What you found is what the material shows that bears on the request, with the other places the request touches. What you assume is what you took for granted. Where you found nothing that bears on the request and assumed nothing, the review has no such part.
 
