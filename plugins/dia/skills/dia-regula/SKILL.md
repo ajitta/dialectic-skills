@@ -3,7 +3,7 @@ name: dia-regula
 description: Write or review text a model follows (a prompt, instructions, a skill) against four rules. Use only when the message starts with dia-regula, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.0"
+  version: "5.0.1"
 ---
 
 Write or review text that a model follows (a prompt, instructions, a skill) against four rules, so that the model that reads the text does what its author means. After a review the user can decide which findings to act on, and after text is written or edited they can use it knowing what each change does. A review gives them what reading the text for its sense does not: each breach with its place and its words quoted, and advice kept apart from the breaches. Text you wrote or edited comes with every change that alters what a model does, and with whether anything has measured it.

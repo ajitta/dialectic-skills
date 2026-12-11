@@ -38,7 +38,7 @@ Verdicts: **meets**, **differs by decision** (a recorded choice of this reposito
 | 8 | Detail that only some paths need is in separate files | Meets | Theory, patterns, question bank, verification methods, evidence |
 | 9 | File references one level deep | Meets | Every reference is named from its `SKILL.md`; no reference points to another |
 | 10 | A pointer says when to open the file | Meets | "for when the user asks about the method", "before your first premise question", "open that file before you call any change measured" |
-| 11 | Reference files over 100 lines open with a contents list | Misses | `skills/dia-regula/references/evidence.md`, 167 lines, has none; the other ten are under 100. The 6.1.0 audit set it for when dia-regula was written anew; dia-regula 5.0.0 (plugin 7.0.0) was, and the list was not added |
+| 11 | Reference files over 100 lines open with a contents list | Meets (plugin 7.1.1) | `skills/dia-regula/references/evidence.md`, 167 lines, has none; the other ten are under 100. The 6.1.0 audit set it for when dia-regula was written anew; dia-regula 5.0.0 (plugin 7.0.0) was, and the list was not added |
 | 12 | Files named for their content, forward slashes | Meets | No backslash path in `skills/` |
 | 13 | Scripts, packages, qualified tool names | Not applicable | The package is instructions only |
 
@@ -49,7 +49,7 @@ Verdicts: **meets**, **differs by decision** (a recorded choice of this reposito
 | 14 | Only what the model does not already know | Meets in the main | Bodies hold method and conditions; theory sits in references. Not audited sentence by sentence |
 | 15 | Freedom matched to fragility | Meets | High freedom throughout; numbered steps where the order is fixed |
 | 16 | No time-sensitive information | Meets in bodies | `evidence.md` names models beside its measurements. That is a record of what was measured and does not steer the model |
-| 17 | One term per thing, within a skill | Misses in one skill | dia-techne: its description says "for the outcome it serves" (the goal), its body names the goal "goal" and uses "outcome" (line 46) for what does happen. The `dia` table, `packaging/plugin-README.md` and `README.md` use "outcome" for the goal as well. Across skills (not a guide item): "result" is the goal in dia-skopos and the output in dia-techne (`terms.md` §5) |
+| 17 | One term per thing, within a skill | Meets (plugin 7.1.1); was a miss in one skill | dia-techne: its description says "for the outcome it serves" (the goal), its body names the goal "goal" and uses "outcome" (line 46) for what does happen. The `dia` table, `packaging/plugin-README.md` and `README.md` use "outcome" for the goal as well. Across skills (not a guide item): "result" is the goal in dia-skopos and the output in dia-techne (`terms.md` §5) |
 | 18 | Examples concrete | Meets | Where one stands it is a worked one (dia-counterplan's contrary, dia-warrant's trial, dia-elenchus's retrospective). Most rules carry none by design: one example narrows a rule whose method the model should work out (dia-regula's Lead) |
 | 19 | A default with a way out, not a list of options | Meets | |
 | 20 | Workflows have clear steps | Meets | Numbered where order matters, prose where it does not |
@@ -82,11 +82,7 @@ The owner's instruction (2026-12-08; `frame.md`): every sentence is written in t
 
 ## 4. What follows
 
-Approved by the owner on 2026-12-09: nothing is changed now. A form-only edit is not released by itself (`AGENTS.md`), and none of the items above has shown a wrong act. Each goes in with the next tested change of its skill:
-
-- dia-regula: the contents list of `references/evidence.md` (item 11).
-- dia-techne: "goal" for the goal in its description, with the `dia` table, `packaging/plugin-README.md`, `README.md` and `README.ko.md` (item 17; §3 item 2).
-- `dia`, dia-adjudicate, dia-quaestio, dia-emend: §3 items 1, 3 and 4, read again when the skill is next written.
+Made on 2026-12-11 at the owner's request ("지금 했으면 좋겠어"), in plugin 7.1.1, as edits of form checked by one independent review instead of a run: item 11 (the contents list), item 17 and §3 item 2 (dia-techne's "goal", with the `dia` table, `packaging/plugin-README.md`, both READMEs, the manifest and the OpenAI interface), §3 item 1 (`dia`'s second wording now points to step 4), §3 item 4 (dia-quaestio's sentence, dia-emend's three cases as sub-items). §3 item 3 (dia-adjudicate's part 3 with no absence clause) is not form: it goes with the change to dia-adjudicate's empty parts (handoff). Released in 7.1.1 on the owner's ruling ("지금 병합"), against the rule that a form-only edit is not released by itself (`AGENTS.md`).
 
 Evaluations with a baseline (items 22, 23) wait on where tasks and keys are kept (`frame.md`, "Not yet decided"), which is the owner's to decide.
 

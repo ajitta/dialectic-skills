@@ -9,7 +9,7 @@ Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill tha
 | Skill | What it is for | Hand it | It returns | Someone to answer |
 |---|---|---|---|---|
 | `dia-skopos` | Before any work, show what is being asked for and the result it is for, and let you choose which of the two is the request | The request in your words; the project or material it points to | A review: what would be made, the result it is for, what was found and what is assumed, what only you can decide, and the choice. It does none of the work | Yes: it stops for your word |
-| `dia-techne` | Do a task for the outcome it serves, as the field's best practitioners would, checked outside the model | The request; your words on what it is for, your facts and limits; the files and data. `--aim=request` keeps to the thing asked for | The finished work, with the outcome worked to, the ways compared, what was made or changed, the methods that ran and what the check showed | No |
+| `dia-techne` | Do a task for the goal it serves, as the field's best practitioners would, checked outside the model | The request; your words on what it is for, your facts and limits; the files and data. `--aim=request` keeps to the thing asked for | The finished work, with the goal worked to, the ways compared, what was made or changed, the methods that ran and what the check showed | No |
 | `dia-emend` | Review a draft once and return one revision that fixes what is confirmed and marks what is only suspected | The draft itself (text or file), the criteria, what the draft is for, any reference to check it against | The defects found and the one revision; a file is edited in place | No |
 | `dia-ratchet` | Revise in rounds that move only on evidence from outside the model, so that you know which claims were checked | The target (text or file), the criteria, what it is for, your own sources. `--max N` caps the rounds | The changes, what each round locked, why it stopped and what stays unverified. No verdict on the target | No |
 | `dia-regula` | Write or review text a model follows (a prompt, instructions, a skill) against four rules | The text itself, and the old text where it was edited; your words on what it has to make a model do | A report of each breach, quoted, with the rule it breaks; or the written or revised text with any change of meaning reported | No |
@@ -81,7 +81,7 @@ A skill can also be selected the way each surface selects one:
 
 What follows the name is what the skill works from: the claim, the plan, the draft, a path to a file, your words on what it is for. The table at the top says what each skill needs. A few skills read an option from the request:
 
-- `--aim=request` (`dia-techne`): keep to the thing asked for instead of working for the outcome behind it.
+- `--aim=request` (`dia-techne`): keep to the thing asked for instead of working for the goal behind it.
 - `--max N` (`dia-ratchet`): the round cap, three where none is given.
 - `stress`, `quick`, `deep` (`dia-quaestio`): test the idea harder, or set the length of the dialogue.
 

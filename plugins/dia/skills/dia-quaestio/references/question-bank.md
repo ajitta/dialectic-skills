@@ -18,6 +18,7 @@ Shapes, not scripts. Adapt each to the respondent's own words and the last answe
 - "What have you actually seen that supports this?"
 - "How many cases is that? One vivid case is a lead, not proof."
 - "What would you expect to see if this were false?"
+- "What's the first test that would tell you it works?"
 
 **Viewpoints**
 - "How would someone happy with the status quo describe your idea?"
@@ -28,6 +29,8 @@ Shapes, not scripts. Adapt each to the respondent's own words and the last answe
 - "If this works exactly as hoped, what does it displace or break?"
 - "What happens at ten times the scale?"
 - "What's hard to undo once you start?"
+- "It's a year later and this failed. What's the most likely story?"
+- "What breaks first under stress?"
 
 **The question itself**
 - "Is 'which option' the real question, or 'whether at all'?"
@@ -42,18 +45,6 @@ Shapes, not scripts. Adapt each to the respondent's own words and the last answe
 - Definition pressure: "You've used 'X' two ways. Pick one meaning for now?"
 - Falsification pull: "What would you need to see to drop this? A number or an event?"
 - Necessity check: "What breaks if we leave this out?"
-
-## Optional lenses
-
-- **Premortem** (risky or irreversible bets): "It's a year later and this failed. What's the most likely story?"
-- **Expert lens**, asked as a question in that person's spirit:
-  - Peter Drucker: "What does the customer consider value?"
-  - Clayton Christensen: "What job is this hired to do?"
-  - Nassim Taleb: "What breaks first under stress?"
-  - Michael Nygard: "What happens when this fails at 3 a.m.?"
-  - Rich Hickey: "What's left after removing the incidental complexity?"
-  - Kent Beck: "What's the first test that would tell you it works?"
-- **SCAMPER** (product or feature ideas, when asking for options): substitute, combine, adapt, modify, put to other use, eliminate, reverse. Ask about one letter at a time.
 
 ## When answers stop moving the thesis
 
