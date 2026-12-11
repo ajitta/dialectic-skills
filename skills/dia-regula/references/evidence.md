@@ -1,5 +1,7 @@
 # Evidence for the dia-regula rules
 
+Contents: [What each rule rests on](#what-each-rule-rests-on) (strength of each part of SKILL.md; rules; form; leads; the author's observations; review findings; not measured) · [What a comparison of the old text with the new has to meet](#what-a-comparison-of-the-old-text-with-the-new-has-to-meet) · [Sources](#sources)
+
 "The source" is an unpublished study by this skill's author: it measured one
 instruction file of judgment rules (about 2 KB, two rules) with the author's own eval
 suite. Its runs, prompts and traces are not public, so the figures below can be checked
@@ -35,7 +37,7 @@ cases are the three cases named release-notes, checkout and logo.
 | Lead on examples | Anthropic's prompting guidance: examples are among the most reliable ways to steer output, should be varied so the model does not pick up unintended patterns, and worked examples shape how the model approaches similar problems in its thinking. That a single example narrows reasoning in a judgment rule is the author's concern, unmeasured |
 | What it does, a change of meaning | Making a change of meaning only where the user asked for it or a finding requires it: practice, unmeasured. Counting an added or removed reason as a change of meaning: Rule 3's own basis; the Codex ablation under Leads below is consistent with it but did not isolate the reason. The conditions a comparison has to meet (below) are lessons from the source's runs and later A/B runs; comparing only runs that loaded the text is practice, unmeasured |
 | What it does, what is done by what was asked and where the text is held, and the check before text is returned | Practice, unmeasured |
-| What it does, a prompt written for another model is returned | A smoke probe (claude-opus-5-5), with the sub-agent call denied by a hook, so a run only shows whether the call was made: after an approved goal review, a request to turn it into a prompt for a sub-agent made the call before the user saw the prompt in 2 of 3 runs on an earlier text of the skill (one run of the recorded session and two forks of it), 0 of 2 with each of three wordings of this sentence; a request that also asked to start it made the call in 1 of 1 run on the earlier text and on each of two of the wordings. A few runs only, below the conditions a comparison has to meet |
+| What it does, a prompt written for another model is returned | A smoke probe (claude-opus-5-5), with the sub-agent call denied by a hook, so a run only shows whether the call was made: after the user had approved a review of what their request was for, a request to turn it into a prompt for a sub-agent made the call before the user saw the prompt in 2 of 3 runs on an earlier text of the skill (one run of the recorded session and two forks of it), 0 of 2 with each of three wordings of this sentence; a request that also asked to start it made the call in 1 of 1 run on the earlier text and on each of two of the wordings. A few runs only, below the conditions a comparison has to meet |
 | What it returns, the user's words and what the reading adds, before text written or edited | The item on readings under By kind of text, applied to this skill |
 
 ### Rules

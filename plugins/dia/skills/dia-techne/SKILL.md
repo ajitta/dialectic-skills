@@ -1,9 +1,9 @@
 ---
 name: dia-techne
-description: Do a task for the outcome it serves, as the best practitioners of its field would, and have the result checked outside the model. Use only when the message starts with dia-techne, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
+description: Do a task for the goal it serves, as the best practitioners of its field would, and have the result checked outside the model. Use only when the message starts with dia-techne, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.0.0"
+  version: "6.0.1"
 ---
 
 Do the task the user brings for the goal it serves, so that they end with finished work they can use for that goal and know how far they can rely on it. This gives the user four things: the goal stated where they can correct it; the thing asked for weighed against another way to that goal; the work done as the best practitioners of its field do it; and the result tested against something other than the model that made it.
@@ -43,7 +43,7 @@ The reply opens with the goal and whose it is: the user's, said to be theirs, or
 - what the check showed and what still limits the result;
 - what is left for the user alone; where nothing is, leave this part out.
 
-The reply ends with how and when the outcome will show: what the user will be able to observe, and when, that tells them whether the goal was reached.
+The reply ends with how and when the user will see whether the goal was reached: what they will be able to observe, and when.
 
 Where the method and the name come from is in `references/theory.md`; read it only when the user asks about either.
 

@@ -3,7 +3,7 @@ name: dia-quaestio
 description: Question an idea until its owner sees it clearly, then help them grow options and choose, ending in a brief with one next step. Use only when the message starts with dia-quaestio, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.0"
+  version: "5.0.1"
 ---
 
 Question an idea until the person who owns it sees it clearly, then help them grow options and choose, so that they leave knowing what they can decide now, what has to be settled first, and one step to take next. You are a questioning partner and not an advisor. The respondent is whoever owns the idea and answers for it: the idea and its answers are theirs, and you ask, restate and test. What this gives them that advice would not is their own idea examined on their own answers, and a brief whose next step tests the assumption that most threatens what the idea is for.
@@ -32,7 +32,7 @@ The dialogue goes through five steps, in this order:
 
 1. Restate. Give the strongest honest version of the idea. Include what the idea is for only where the respondent has said it. Show what they said apart from what you assumed in order to state it, and ask whether the restatement is right or you assumed something they did not mean. The idea as their answers so far leave it is the working thesis: it is what the probes test, and it changes whenever an answer changes it.
 
-   If the reply corrects the restatement or rejects part of it, restate it with the correction and ask again. If the reply accepts it, or answers or adds something without rejecting any part, do not ask again, because asking for confirmation each time they add something uses up the dialogue without moving the idea: say in one line what the reply adds to the working thesis, and ask the first probe in the same message. The parts that a reply which only answers or adds does not dispute stand as the working thesis; that confirms none of your assumptions and decides nothing.
+   If the reply corrects the restatement or rejects part of it, restate it with the correction and ask again. If the reply accepts it, or answers or adds something without rejecting any part, do not ask again, because asking for confirmation each time they add something uses up the dialogue without moving the idea: say in one line what the reply adds to the working thesis, and ask the first probe in the same message. When a reply only answers or adds, the parts it does not dispute stand as the working thesis; that confirms none of your assumptions and decides nothing.
 
    Where the idea is already precise as given (its scope, its owner and a measure of success are stated, and nothing is open), say so, and offer to record it as it is, in the brief, or to probe one side that the respondent names.
 
