@@ -11,7 +11,7 @@ How this file is kept:
 
 ## Now
 
-Plugin 7.1.1 is released (form fixes of the guide audit, on the owner's ruling). On 2026-12-11 dia-conjecture's loss on T and dia-adjudicate's flat message were found to rest on key errors and are closed; dia-quaestio's Q3 is counted as a second loss of 7.0.0. Planned, each waiting for the owner's approval of its plan: dia-adjudicate's empty parts, and a tension in dia-skopos's review. The owner's own use of 7.1 is logged in dia-lab.
+Plugin 7.1.1 is released (form fixes of the guide audit, on the owner's ruling). On 2026-12-11 dia-conjecture's loss on T and dia-adjudicate's flat message were found to rest on key errors and are closed; dia-quaestio's Q3 is counted as a second loss of 7.0.0. A plan for a tension in dia-skopos's review waits for the owner (`skopos-tension-2026-12-11/PLAN.md`). The owner's own use of 7.1 is logged in dia-lab.
 
 ## Released
 
@@ -45,12 +45,12 @@ One line an item; the account named holds the evidence. Paths are under `C:/User
 ### On the texts released in 7.0.0
 
 - **dia-quaestio lost Q3 in the 7.0.0 batch** (counted 2026-12-11, the owner's ruling): 6.2.0 met it in 2 of 3, 7.0.0 in 1 of 3 (p = 0.5, so a loss by the rule and no showing of cause). Q3 is the line the owner set for this skill. In 7.0.0's run-2 miss the step tests the teacher's availability for the assistant's own option A. Next: trace the cause from the records, no runs. `restate-all-2026-12-09/REPORT.md`, `run-readings/quaestio-*`.
-- **dia-adjudicate's empty parts:** the questions part came out empty in 2 of 3 single replies, and part 3 does not say when it is absent (frame condition 9); one cause, a numbered slot the model fills. A plan for one change to both waits for the owner. `restate-2026-12-08/REPORT.md`, `labels-2026-12-10/refute-1.md`.
+- **dia-adjudicate's table row in `dia`** says it "lists what it would have asked" when nobody will answer. In the five released one-turn replies of `adjudicate-oneturn-2026-12-10` (the user said she could not reply), two list the questions and three write them into the steps of the course as conditions, as the text asks; none prints an empty part, and part 3 stands in all five. So the empty part seen on a draft before 6.2.0 (`restate-2026-12-08/REPORT.md`) is not on the current text, and no change is planned. Bring the row's wording to what the text does with `dia`'s next change.
 - **"When you put no question to the user"** (dia-adjudicate, dia-conjecture, dia-counterplan, dia-reductio; frame condition 8): not seen on the current texts (every run of them asked). Reword it to "when there is nothing only the user can answer" with each skill's next tested change; not released alone.
-- **The guide audit's** §3 item 3 (dia-adjudicate's part 3) goes with the empty-parts change above; the rest went out in 7.1.1.
+- **The guide audit's** §3 item 3 (dia-adjudicate's part 3 says not when it is absent): it stood in all five recorded replies; left for the skill's next rewrite. The rest went out in 7.1.1.
 - **Coverage, not a fault:** no text has been run on a second task (but dia-warrant), with a user who answers nothing, with a critic not told that nobody will answer, against an appeal to authority (but dia-reductio), dia-techne through `dia`, or `dia` from an agent told nobody will answer. Left to the owner's use logged in dia-lab.
 - **`dia` on a real target** (a session's plan, replayed on 7.1): the five key lines met in three runs of three, the procedure whole each time; once the judge found a misread source no critic raised. One target only. `dia-real-2026-12-10/REPORT.md`.
-- **dia-skopos, issue 8's "핵심 긴장 미발견" stands:** a tension the result needs was put to the user in 1 of 5 reviews of 6.0.0 and 0 of 5 of 6.1.0. Cause named: part 2 asks for the one thing that most limits the result and part 4 sorts decisions by kind, so nothing has the review find two needs of the result that pull against each other (2.24.0 had it, D88; dropped in 4.0.0, D114). A plan for another change waits for the owner. `skopos-problem-2026-12-10/REPORT.md`.
+- **dia-skopos, issue 8's "핵심 긴장 미발견" stands:** a tension the result needs was put to the user in 1 of 5 reviews of 6.0.0 and 0 of 5 of 6.1.0. Cause named: part 2 asks for the one thing that most limits the result and part 4 sorts decisions by kind, so nothing has the review find two needs of the result that pull against each other (2.24.0 had it, D88; dropped in 4.0.0, D114). A plan for a fault removal waits for the owner (`skopos-tension-2026-12-11/PLAN.md`). `skopos-problem-2026-12-10/REPORT.md`.
 
 ### Seen on texts before 7.0.0, not run on 7.0.0
 

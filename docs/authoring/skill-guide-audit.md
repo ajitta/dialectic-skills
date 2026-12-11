@@ -82,7 +82,7 @@ The owner's instruction (2026-12-08; `frame.md`): every sentence is written in t
 
 ## 4. What follows
 
-Made on 2026-12-11 at the owner's request ("지금 했으면 좋겠어"), in plugin 7.1.1, as edits of form checked by one independent review instead of a run: item 11 (the contents list), item 17 and §3 item 2 (dia-techne's "goal", with the `dia` table, `packaging/plugin-README.md`, both READMEs, the manifest and the OpenAI interface), §3 item 1 (`dia`'s second wording now points to step 4), §3 item 4 (dia-quaestio's sentence, dia-emend's three cases as sub-items). §3 item 3 (dia-adjudicate's part 3 with no absence clause) is not form: it goes with the change to dia-adjudicate's empty parts (handoff). Released in 7.1.1 on the owner's ruling ("지금 병합"), against the rule that a form-only edit is not released by itself (`AGENTS.md`).
+Made on 2026-12-11 at the owner's request ("지금 했으면 좋겠어"), in plugin 7.1.1, as edits of form checked by one independent review instead of a run: item 11 (the contents list), item 17 and §3 item 2 (dia-techne's "goal", with the `dia` table, `packaging/plugin-README.md`, both READMEs, the manifest and the OpenAI interface), §3 item 1 (`dia`'s second wording now points to step 4), §3 item 4 (dia-quaestio's sentence, dia-emend's three cases as sub-items). §3 item 3 (dia-adjudicate's part 3 with no absence clause) is not form; the part stood in all five recorded replies of 2026-12-10, so it waits for the skill's next rewrite (handoff). Released in 7.1.1 on the owner's ruling ("지금 병합"), against the rule that a form-only edit is not released by itself (`AGENTS.md`).
 
 Evaluations with a baseline (items 22, 23) wait on where tasks and keys are kept (`frame.md`, "Not yet decided"), which is the owner's to decide.
 
