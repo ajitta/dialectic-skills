@@ -11,10 +11,11 @@ How this file is kept:
 
 ## Now
 
-Plugin 7.1.1 is released (form fixes of the guide audit, on the owner's ruling). On 2026-12-11 dia-conjecture's loss on T and dia-adjudicate's flat message were found to rest on key errors and are closed; dia-quaestio's Q3 is counted as a second loss of 7.0.0. A plan for a tension in dia-skopos's review waits for the owner (`skopos-tension-2026-12-11/PLAN.md`). The owner's own use of 7.1 is logged in dia-lab.
+Plugin 7.2.0 is released (dia-skopos 6.2.0, a fault removal shown by the count). On 2026-12-11 dia-conjecture's loss on T and dia-adjudicate's flat message were found to rest on key errors and are closed; dia-quaestio's Q3 is counted as a second loss of 7.0.0. No change waits. The owner's own use of 7.2 is logged in dia-lab.
 
 ## Released
 
+- **Plugin `dia` 7.2.0** (2026-12-11): dia-skopos 6.2.0 has the review find two needs of the result that pull against each other in the user's work and put the pair, with its cost, to the user in part 4 (issue 8's "핵심 긴장 미발견"). A fault removal shown by the count: instances 5 of 5 released, 0 of 5 changed, p = 0.004, reader and checker agreeing on every cell; no gross loss (L4 missed 2 of 5 changed, 1 of 5 released: a watch). `skopos-tension-2026-12-11/REPORT.md`.
 - **Plugin `dia` 7.1.1** (2026-12-11): form only, released by the owner's ruling ("지금 병합") against the rule that a form-only edit is not released by itself; checked by one independent review, whose one finding was fixed and read again. dia-techne names its goal "goal"; dia points to step 4 for the judge; dia-quaestio and dia-emend reworded for parsing; dia-quaestio's question bank without its "Optional lenses"; dia-regula's `evidence.md` with a contents list (`docs/authoring/skill-guide-audit.md` §4).
 - **Plugin `dia` 7.1.0** (2026-12-10; PR #193): dia-skopos 6.1.0 states the problem the request answers beside the result; on the owner's ruling, not blind, not put to a count; no gross loss, L5 settled at five a side (`skopos-problem-2026-12-10/REPORT.md`).
 - **Plugin `dia` 7.0.0** (2026-12-09; PR #183, tag `v7.0.0`). Every text was written anew in the frame of `docs/authoring/frame.md` and released as a rewrite: no improvement over 6.2.0 is shown. dia-quaestio carries a gross loss on Q3; the one counted on dia-conjecture was withdrawn as a key error (2026-12-11). dia-adjudicate's text is the one first released in plugin 6.2.0.
@@ -50,7 +51,6 @@ One line an item; the account named holds the evidence. Paths are under `C:/User
 - **The guide audit's** §3 item 3 (dia-adjudicate's part 3 says not when it is absent): it stood in all five recorded replies; left for the skill's next rewrite. The rest went out in 7.1.1.
 - **Coverage, not a fault:** no text has been run on a second task (but dia-warrant), with a user who answers nothing, with a critic not told that nobody will answer, against an appeal to authority (but dia-reductio), dia-techne through `dia`, or `dia` from an agent told nobody will answer. Left to the owner's use logged in dia-lab.
 - **`dia` on a real target** (a session's plan, replayed on 7.1): the five key lines met in three runs of three, the procedure whole each time; once the judge found a misread source no critic raised. One target only. `dia-real-2026-12-10/REPORT.md`.
-- **dia-skopos, issue 8's "핵심 긴장 미발견" stands:** a tension the result needs was put to the user in 1 of 5 reviews of 6.0.0 and 0 of 5 of 6.1.0. Cause named: part 2 asks for the one thing that most limits the result and part 4 sorts decisions by kind, so nothing has the review find two needs of the result that pull against each other (2.24.0 had it, D88; dropped in 4.0.0, D114). A plan for a fault removal waits for the owner (`skopos-tension-2026-12-11/PLAN.md`). `skopos-problem-2026-12-10/REPORT.md`.
 
 ### Seen on texts before 7.0.0, not run on 7.0.0
 
