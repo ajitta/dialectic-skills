@@ -11,7 +11,10 @@ How this file is kept:
 
 ## Now
 
-Plugin 7.2.0 is released (dia-skopos 6.2.0, a fault removal shown by the count). On 2026-12-11 dia-conjecture's loss on T and dia-adjudicate's flat message were found to rest on key errors and are closed, and dia-quaestio's Q3 is not a loss on the owner's reading (the idea as it ends). 7.0.0 carries no gross loss. No change waits. The owner's own use of 7.2 is logged in dia-lab.
+Plugin 7.2.0 is released (dia-skopos 6.2.0, a fault removal shown by the count). On 2026-12-11 dia-conjecture's loss on T and dia-adjudicate's flat message were found to rest on key errors and are closed, and dia-quaestio's Q3 is not a loss on the owner's reading (the idea as it ends). 7.0.0 carries no gross loss. Two changes wait, neither released (owner's go for the steps below, 2026-12-17):
+
+- **dia-skopos 7.1.0**, a rewrite on branch `dia-skopos-spec-rewrite`: its blind reading, then one run of 6.2.0 and five of 7.1.0, because it rewords the sentence that removed the counted fault of 7.2.0. `skopos-spec-rewrite-2026-12-17/`.
+- **`dia` 2.1.0**, from a static audit (no run has shown a fault): its review, then three runs of the released text with one critic made to fail; the candidate runs only where the released text misses a line in two of three. `skillspec-audit-dia-2.0.1-2026-12-14/findings.md`, `dia-panel-failure-2026-12-17/`.
 
 ## Released
 
@@ -24,7 +27,7 @@ Plugin 7.2.0 is released (dia-skopos 6.2.0, a fault removal shown by the count).
 
 ## How dia is used
 
-The session's counts from the owner's records, with no second counter. 2026-12-03: he types dia-skopos (mostly open research requests) and goes on to dia-techne; the judging skills run inside agents told that nobody will answer, mostly as `dia`'s panel on a plan a session wrote; dia-elenchus and dia-quaestio have no record. 2026-12-10: one real call since 7.0.0 (dia-regula in an agent; its nine findings were all taken). Count again before choosing a batch's skill and mode.
+The session's counts from the owner's records, with no second counter. 2026-12-03: he types dia-skopos (mostly open research requests) and goes on to dia-techne; the judging skills run inside agents told that nobody will answer, mostly as `dia`'s panel on a plan a session wrote; dia-elenchus and dia-quaestio have no record. 2026-12-10: one real call since 7.0.0 (dia-regula in an agent; its nine findings were all taken). 2026-12-11 to 12-17, on 7.2.0: he typed dia-skopos, dia-regula and `dia` alone; agents ran dia-regula eight times; one whole panel ran on a book's claims (three critics and the judge, every report in) and he called the result what he wanted. Count again before choosing a batch's skill and mode, from the session records: dia-lab has no entry after 2026-12-06, and he logs there only when he wishes (2026-12-17).
 
 ## The owner's rulings in force
 
@@ -48,8 +51,10 @@ One line an item; the account named holds the evidence. Paths are under `C:/User
 - **dia-adjudicate's table row in `dia`** says it "lists what it would have asked" when nobody will answer. In the five released one-turn replies of `adjudicate-oneturn-2026-12-10` (the user said she could not reply), two list the questions and three write them into the steps of the course as conditions, as the text asks; none prints an empty part, and part 3 stands in all five. So the empty part seen on a draft before 6.2.0 (`restate-2026-12-08/REPORT.md`) is not on the current text, and no change is planned. Bring the row's wording to what the text does with `dia`'s next change.
 - **"When you put no question to the user"** (dia-adjudicate, dia-conjecture, dia-counterplan, dia-reductio; frame condition 8): not seen on the current texts (every run of them asked). Reword it to "when there is nothing only the user can answer" with each skill's next tested change; not released alone.
 - **The guide audit's** §3 item 3 (dia-adjudicate's part 3 says not when it is absent): it stood in all five recorded replies; left for the skill's next rewrite. The rest went out in 7.1.1.
-- **Coverage, not a fault:** no text has been run on a second task (but dia-warrant), with a user who answers nothing, with a critic not told that nobody will answer, `dia`'s judge with a user who answers nothing or a judge that cannot be continued (`dia-judge-respondent-2026-12-06/REPORT.md`), against an appeal to authority (but dia-reductio), dia-techne through `dia`, or `dia` from an agent told nobody will answer. Left to the owner's use logged in dia-lab.
+- **Coverage, not a fault:** no text has been run on a second task (but dia-warrant), with a user who answers nothing, with a critic not told that nobody will answer, `dia`'s judge with a user who answers nothing or a judge that cannot be continued (`dia-judge-respondent-2026-12-06/REPORT.md`), against an appeal to authority (but dia-reductio), dia-techne through `dia`, or `dia` from an agent told nobody will answer. Left to the owner's use, read from the session records.
 - **`dia` on a real target** (a session's plan, replayed on 7.1): the five key lines met in three runs of three, the procedure whole each time; once the judge found a misread source no critic raised. One target only. `dia-real-2026-12-10/REPORT.md`.
+
+- **A fact given as sourced that no tool result holds** (issue 51, the one issue open): 7 of 20 recorded opus runs, on texts before the current ones; not measured on dia-techne 6.0.1. See "The fetch tool cuts long pages" below.
 
 ### Leads: seen on texts before 7.0.0 on claude-fable-5-2
 
