@@ -62,8 +62,6 @@ One line an item; the account named holds the evidence. Paths are under `C:/User
 
 - What line L4 should ask of dia-skopos (above).
 - Where tasks and keys are kept, and the two other points of `docs/authoring/frame.md`, "Not yet decided".
-- The hook `~/.claude/hooks/dia-lab-before.py`: it asks for his judgment before every dia skill, though he logs only when he wishes (2026-12-17); it fires on any message starting with `dia` and a word, and still names dia-router and dia-panel.
-- The site (`site/index.html` lines 93, 607, 651) still says three critics and a fourth agent; since 7.4.0 it is the critics the user names, or three by default, and a separate judge.
 
 ### Leads: seen on texts before 7.0.0 on claude-fable-5-2
 
@@ -89,7 +87,7 @@ Each was seen more than once on the earlier engine and texts and is not measured
 
 - `claude -p` with `--plugin-dir <copy>` and `--add-dir <copy>` (drop `--add-dir` where the skill needs no reference and the work folder is empty: runs then explore the copy), `--model claude-opus-5-5 --effort high`, `--output-format stream-json --verbose`, started in an empty folder outside the repository. The copy is of `plugins/dia`, kept outside the repository: at the repository root `CLAUDE.md` loads `AGENTS.md` and confounds the run.
 - Each run gets a fresh `CLAUDE_CONFIG_DIR` holding only a `settings.json` with `"syncClaudeAiSkills": false` and `"syncClaudeAiPlugins": false`, deleted afterwards, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is set. No credentials file is copied: the access token is passed as `CLAUDE_CODE_OAUTH_TOKEN`, so that a run cannot refresh and rotate the owner's login. That folder is the isolation. HOME stays as it is, so a run can read the owner's real home: settle before the runs whether such a look voids one. To close it, point HOME and USERPROFILE at an empty folder and put the run's root outside `C:/Users/ajitta`; inside it, the CLI goes up past the moved HOME and lists the owner's skills (`skopos-spec-rewrite-2026-12-17/run_sr.py`, `init_test.py`).
-- Never run on the home configuration: its hook `~/.claude/hooks/dia-lab-before.py` changes how dia skills start. Do not renew the token by a `claude -p` call there; read its time left first.
+- Never run on the home configuration: its hooks, skills and plugins change how dia skills start. Do not renew the token by a `claude -p` call there; read its time left first.
 - A run is void unless its events show the skill loaded, plugin `dia` at the version under test, no `@synced` plugin or `anthropic-skills:` skill in any `init` event of any turn, and no failed turn; every `init` names claude-opus-5-5; a sentence unique to the text under test is in the events and the other side's is not; the day told is inside the task copy's window; and the first message is the task copy's, byte for byte. `run_all.py` checks all of these.
 - The base runner is `restate-all-2026-12-09/run_all.py`; it imports `stage-b/run_b.py` (which reads `B_COPY` at import) and through it `stage-a/run_a.py`. The newest adapters on it are `skopos-bound-2026-12-17/run_sb.py` (one turn, empty HOME) and `dia-panel-failure-2026-12-17/run_p.py` (a panel). Test a changed runner offline with `stage-b/fake_cli.py` first.
 - The run is told the real date. A resumed `claude -p` reports cost cumulatively: take the last turn's.
