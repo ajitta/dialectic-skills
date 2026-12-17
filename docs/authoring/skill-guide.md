@@ -1,6 +1,6 @@
 # The public skill-authoring guide, in short
 
-Source: Anthropic, "Skill authoring best practices", https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices, read whole on 2026-12-09 and restated here, not quoted. Hold a draft against it, together with the conditions of `frame.md`. The audit of plugin 7.0.0 against it is finished and is in git (`bef26f6:docs/authoring/skill-guide-audit.md`); its verdicts describe texts since changed.
+Source: Anthropic, "Skill authoring best practices", https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices, read whole on 2026-12-09 and restated here, not quoted. Hold a draft against it, together with the conditions of `frame.md`.
 
 1. **The context window is shared.** Only the name and description of every skill are always loaded; the body loads when the skill starts, other files when read. Write only what the model does not already know.
 2. **Match freedom to fragility.** Prose where several approaches work; a pattern with parameters where one is preferred; an exact script where a step is fragile or its order fixed.
@@ -15,6 +15,6 @@ Source: Anthropic, "Skill authoring best practices", https://platform.claude.com
 
 - **Descriptions** say "use only when the message starts with the name": a dialogue skill started by a request that only sounds like it takes the conversation over (`docs/spec.md` §3).
 - **Names** are `dia-` and a term of art, not a gerund: a first word starts a skill, so it must not be a word of ordinary requests.
-- **One engine**, claude-opus-5-5, though the package is public and also ships for OpenAI surfaces. No run has been made on another model since 7.0.0.
+- **One engine**, claude-opus-5-5, though the package is public and also ships for OpenAI surfaces.
 - **Few examples** in rules: one example narrows a rule whose method the model should work out.
-- **The baseline is the released text** (`AGENTS.md`), not the model without the skill; that was measured for dia-techne only (2026-12-02). Evaluations with a baseline wait on where tasks and keys are kept (`frame.md`, "Not yet decided").
+- **The baseline is the released text** (`judging.md`), not the model without the skill.
