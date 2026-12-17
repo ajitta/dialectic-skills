@@ -1,10 +1,10 @@
 # Terms for text a model follows
 
-The vocabulary for writing skills, references and rules here. Source: the owner's document "프롬프트·스킬 작성용 용어 체계: Goal, Outcome, Objective 구별" (2026-12-08), read whole and restated, not quoted.
+The vocabulary for writing skills, references and rules here. Source: the owner's document "프롬프트·스킬 작성용 용어 체계: Goal, Outcome, Objective 구별", restated, not quoted.
 
 What the source rests on, by its own account: the five result terms, the four tests, the tags, the procedure and the placement of terms in a skill are its author's reasoning, and nothing in it was measured. What it took from public guidance is narrower: give an instruction's reason; name the specific action that needs approval; say which routine steps need none; write a report for someone who did not watch the work; a description says what a skill does and when to use it; one term per thing. A label has no shown force of its own; it helps the writer see an empty slot.
 
-How it is used: a skill text takes a term only where the term names the thing the sentence means, when the text is written anew (`frame.md`). `AGENTS.md` takes "evaluation" and "expected behaviour" from it.
+How it is used: a skill text takes a term only where the term names the thing the sentence means, when the text is written anew (`frame.md`). `judging.md` takes "evaluation" and "expected behaviour" from it.
 
 ## 1. The core
 
@@ -99,6 +99,6 @@ Each restriction carries its **rationale**, because a model carries a rule to un
 ## 5. Where the skills differ from the source, on purpose
 
 - The source gives success criteria, handling rules, the pre-return check and the report a section each. Runs of these skills speak against moving rules into sections of their own: a rule was acted on at the sentence that orders the act and not under another heading, and a condition that names a fact of the conversation held where one keyed to the model's judgment of its own reply did not (`docs/spec.md` §3 item 8). The skills keep each condition at its sentence and end with a short check before return.
-- The source says a goal nobody wrote is asked for and never assumed. dia-skopos reads a goal in and shows it for correction, by design and by its 5.4.0 runs.
-- The words the skills use for a goal differ by skill ("the result it is for" in dia-skopos, "the goal it serves" in dia-techne, "what the draft is for" in several). Each skill is read alone by the model, so this is no breach of one term per thing. But "result" is the goal in dia-skopos and the output in dia-techne, and the owner runs the two in one conversation: one word, two things, for the user reading both. Take it up with the next tested change of either.
-- Words left on purpose, because the texts mean something else by them: "what rests on the claim" (dia-conjecture) and "what it has to carry" (dia-warrant) are decisions that can fall, not goals; "what the idea is for" (dia-quaestio) takes a reason in any form, and "goal" would make it ask for one; dia-negative uses "the goal is G" as an example of a claim under examination. In `AGENTS.md`, reader, checker, auditor and reviewer stay four jobs and are not called "independent reviewers".
+- The source says a goal nobody wrote is asked for and never assumed. dia-skopos reads a goal in and shows it for correction, by design.
+- The words the skills use for a goal differ by skill ("the result it is for" in dia-skopos, "the goal it serves" in dia-techne, "what the draft is for" in several). Each skill is read alone by the model, so this is no breach of one term per thing.
+- Words left on purpose, because the texts mean something else by them: "what rests on the claim" (dia-conjecture) and "what it has to carry" (dia-warrant) are decisions that can fall, not goals; "what the idea is for" (dia-quaestio) takes a reason in any form, and "goal" would make it ask for one; dia-negative uses "the goal is G" as an example of a claim under examination. In `judging.md`, reader, checker, auditor and reviewer stay four jobs and are not called "independent reviewers".

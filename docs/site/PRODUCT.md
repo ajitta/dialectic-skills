@@ -74,8 +74,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 
 ## Evidence on Hand
 
-- No session recorded on the current skill texts is on the page: the sessions recorded on earlier
-  texts were taken out with 6.0.0.
+- No recorded session is on the page now; only one recorded on the current texts may go on it.
 - Public-domain pictures and footage with credits in `site/assets/img/credits.json`.
 - Absent, and not to be fabricated: users, testimonials, quotes, ratings, star or download counts,
   customer logos, statistics.

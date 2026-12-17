@@ -274,7 +274,7 @@ Display-face labels with a small dot before them: tone dot, scaled to 0.75, when
 A full-width field with the diagonal pair and a caption on one side and, on the other: headline skill name, lead promise, body paragraph, the start line (with a pill code chip and a muted note), a prompt panel, an ink and a tone button, then the session toggle with the real shortened session or output folded behind it. Below 900px the same order follows the picture.
 
 ### Session toggle
-Not on the page now: the sessions recorded on earlier skill texts were taken out with plugin 6.0.0. The component and its styles stay for sessions recorded on the current texts.
+Not on the page now. The component and its styles stay for sessions recorded on the current texts.
 
 A native `<details class="session">` after the plate's buttons, closed on load, so a plate reads in one screen and the copy button sits right under its prompt. The summary is a tone pill in the display face, "See the session" over a transcript or "See what you get" over a structured output, with the CSS plus/minus at its right end; hover inverts it to paper on ink, open turns it amber with ink text, and the press scales it like a button. It is a real disclosure: it opens without JavaScript, by keyboard (Enter or Space) and is announced as a group with its expanded state; the transcript or output inside keeps its own `aria-label` ("A real session, shortened"). A closed session is `display: none`, not only unpainted: Chrome's native closed state still lays the hidden text out over the next plate, where layout probes read it as covered or as an eyebrow. The price is that find-in-page no longer opens a session on its own. Printing opens every session (site.js, on `beforeprint`) and closes them again afterwards.
 

@@ -262,9 +262,9 @@ class TestReadmeTranslations(unittest.TestCase):
 
 
 class TestHandoff(unittest.TestCase):
-    """docs/handoff.md is read first by every session, so it holds the current state only."""
+    """docs/handoff.md holds the current state only, so it stays short."""
 
-    LIMIT = 20000
+    LIMIT = 10000
 
     def test_handoff_stays_short(self):
         size = len((ROOT / "docs" / "handoff.md").read_bytes())
