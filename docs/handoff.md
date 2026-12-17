@@ -11,12 +11,11 @@ How this file is kept:
 
 ## Now
 
-Plugin 7.4.0 is released (`dia` 2.1.0, on the owner's ruling; 7.3.0 was never released, its number is on the branch below). 7.0.0 carries no gross loss: two were withdrawn as key errors, and dia-quaestio's Q3 is none on the owner's reading (2026-12-11). One change waits:
-
-- **dia-skopos 7.1.0** (plugin 7.3.0), a rewrite, held (1e9f205, local branch `ajitta/skopos-710-release`; the branch on origin is older). Its reading was bound to the material the request points to on the owner's word; five runs still looked outside the work folder twice (three of six before, none of six of 6.2.0), missed L4 five times of five, and kept the tension pair (one instance of five, the open run counted). The owner is reading three pairs of its result sentences against 6.2.0's; the rule for his answer is in `skopos-bound-2026-12-17/owner-pairs-key.md`. `skopos-bound-2026-12-17/REPORT.md`.
+Plugin 7.5.0 is released (dia-skopos 7.1.0, a rewrite; 7.3.0 was never released). 7.0.0 carries no gross loss: two were withdrawn as key errors, and dia-quaestio's Q3 is none on the owner's reading (2026-12-11). No change waits. Next is the owner's own use of 7.5, read from the session records, dia-skopos first.
 
 ## Released
 
+- **Plugin `dia` 7.5.0** (2026-12-17; PR #207): dia-skopos 7.1.0, written anew and released as a rewrite on the owner's choice, told that its result sentences say what the software will do where 6.2.0's say what he can do, and that it looked outside the work folder. The session had recommended keeping 6.2.0. It adds rules for replies 6.2.0 left open and marks what rests on an unconfirmed answer. No improvement is shown; no gross loss. `skopos-bound-2026-12-17/REPORT.md`, `skopos-spec-rewrite-2026-12-17/REPORT.md`.
 - **Plugin `dia` 7.4.0** (2026-12-17; PR #205): `dia` 2.1.0. A critic that stops gets one second try, the judge starts on the reports that came back and is told who is missing, a failed judge is said and the reports given, and a missing target is asked for. The released text had started no judge in two runs of three with a critic that never starts; the new one did in three of three, no gross loss. Another change, released on the owner's ruling ("수정안이 더 낫다고 나는 판단한다"; no pair named, so not a blind choice); the fault's removal is not shown by a count (p = 0.20). `dia-panel-failure-2026-12-17/REPORT-step2.md`.
 - **Plugin `dia` 7.2.0** (2026-12-11): dia-skopos 6.2.0 has the review find two needs of the result that pull against each other in the user's work and put the pair, with its cost, to the user in part 4 (issue 8's "핵심 긴장 미발견"). A fault removal shown by the count: instances 5 of 5 released, 0 of 5 changed, p = 0.004, reader and checker agreeing on every cell; no gross loss (L4 missed 2 of 5 changed, 1 of 5 released: a watch). `skopos-tension-2026-12-11/REPORT.md`.
 - **Plugin `dia` 7.1.1** (2026-12-11): form only, released by the owner's ruling ("지금 병합") against the rule that a form-only edit is not released by itself; checked by one independent review, whose one finding was fixed and read again. dia-techne names its goal "goal"; dia points to step 4 for the judge; dia-quaestio and dia-emend reworded for parsing; dia-quaestio's question bank without its "Optional lenses"; dia-regula's `evidence.md` with a contents list (`docs/authoring/skill-guide-audit.md` §4).
@@ -46,7 +45,14 @@ The session's counts from the owner's records, with no second counter. 2026-12-0
 
 One line an item; the account named holds the evidence. Paths are under `C:/Users/ajitta/work/dia-probes/`, and `stage-` paths under `redesign-2026-11-26/` there.
 
-### On the texts released in 7.0.0
+### On dia-skopos 7.1.0
+
+- **Looks outside the work folder:** two runs of five on this text, three of six on the wording before its reading was bound, none of six of 6.2.0 (five of those on an older CLI). Cause not known; binding the reading did not show an effect.
+- **L4, the result read high:** missed five times of five, against two of five for 6.2.0 (p = 0.08). The owner chose the text knowing it, so settle with him what the line should ask before it is counted again.
+- **After the user's reply:** no run under the run rules has tested it (a go-ahead with a question, an unconfirmed answer marked provisional, a step that cannot be undone).
+- **The tension pair** (the fault 7.2.0 removed): one instance of five, the open run counted as one, beside a recorded five of five before 6.2.0 (p = 0.024, across days). Taken as still removed.
+
+### On the other texts
 
 - **"When you put no question to the user"** (dia-adjudicate, dia-conjecture, dia-counterplan, dia-reductio; frame condition 8): not seen on the current texts (every run of them asked). Reword it to "when there is nothing only the user can answer" with each skill's next tested change; not released alone.
 - **The guide audit's** §3 item 3 (dia-adjudicate's part 3 says not when it is absent): it stood in all five recorded replies; left for the skill's next rewrite. The rest went out in 7.1.1.
