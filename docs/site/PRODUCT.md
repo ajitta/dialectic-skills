@@ -52,12 +52,13 @@ install on the visitor's surface and a first skill started. **(success definitio
   installs stay on that computer.
 - A skill starts on its full name as the first word of a message, or by explicit selection
   (`/dia:dia-<x>`, `/dia-<x>` on Claude mobile, `$dia:dia-<x>` on Codex, `@dia-<x>` on ChatGPT). `dia` alone
-  loads what each skill needs and returns; `dia` with a target has it criticised by three independent
-  agents and judged by a fourth. A request in plain words starts no skill.
+  loads what each skill needs and returns; `dia` with a target has it criticised by
+  independent agents (the critics the user names, or three by default) and the reports judged by a
+  separate one. A request in plain words starts no skill.
 
 ## Capabilities and Constraints
 
-- Plugin version 6.0.0 (`plugin-manifest.json`). License MIT. The page is published only from `main`.
+- The plugin version is in `plugin-manifest.json`. License MIT. The page is published only from `main`.
 - The project page lives at `https://ajitta.github.io/dialectic-skills/` and is plain static
   HTML/CSS/JS in `site/`; all asset URLs must be relative. **(stack observed in the repository)**
 - Undecided: whether the page should ever carry translated versions (the README has a Korean

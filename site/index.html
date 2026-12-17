@@ -90,7 +90,7 @@
     <div class="facts">
       <p class="fact" data-reveal style="--i:1"><strong class="fact__title">Instructions only.</strong> The package is Markdown, YAML and JSON, with no scripts. The skills use the tools your session already has. You need no background in philosophy to use it.</p>
       <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message, and none of them knows the others.</p>
-      <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to three critics and has a fourth agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
+      <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to the critics you name, or to three it picks, and has a separate agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
     </div>
   </div>
 </section>
@@ -604,7 +604,7 @@ Only touch files the task needs.
       <ul class="rows">
         <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">What each skill needs and returns, and the rules for handing work to an agent</span><span class="rows__value"><code>dia</code></span></li>
         <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">A request for work that one skill’s row describes: it runs that skill and says which</span><span class="rows__value"><code>dia &lt;request&gt;</code></span></li>
-        <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">With independent agents available: give a target to three critics and a fourth agent for judgment</span><span class="rows__value"><code>dia docs/plan.md</code></span></li>
+        <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">With independent agents available: give a target to three critics it picks and a separate agent for judgment</span><span class="rows__value"><code>dia docs/plan.md</code></span></li>
         <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">The same, with the critics you name</span><span class="rows__value"><code>dia docs/plan.md with dia-counterplan, dia-warrant and a security reviewer</code></span></li>
       </ul>
 
@@ -648,7 +648,7 @@ Only touch files the task needs.
     <div class="faq__list">
       <details class="tile" name="faq" data-reveal style="--i:0">
         <summary><span>What does <code>dia</code> with a target do?</span></summary>
-        <div class="tile__body"><p>In a session that supports independent agents, the assistant gathers the target, the sources it points to and what you said about it. It picks three critics by the kinds of fault the target could have and starts each as an independent agent. Their whole reports then go to <code>dia-adjudicate</code> in an agent of its own, and you get the judge’s reply as the judge gave it. Where agents cannot be started, it says so.</p></div>
+        <div class="tile__body"><p>In a session that supports independent agents, the assistant gathers the target, the sources it points to and what you said about it. It takes the critics you name, or picks three by the kinds of fault the target could have, and starts each as an independent agent. The reports that come back then go whole to <code>dia-adjudicate</code> in an agent of its own, and you get the judge’s reply as the judge gave it. Where a critic returns no report, or agents cannot be started, it says so.</p></div>
       </details>
       <details class="tile" name="faq" data-reveal style="--i:5">
         <summary><span>“Repository not found” when I add the marketplace</span></summary>

@@ -1,6 +1,6 @@
 # Writing a skill anew
 
-For the session that writes a skill text anew. The owner's instruction (2026-12-08): write every sentence a model reads in the wording that the engine (`AGENTS.md`, "Runs") understands and acts on most surely, taking up the terms of `terms.md`, the public guide (`skill-guide-audit.md`) and Addy Osmani's essay "Your Ambition is your Agent's Bottleneck" (2026-12-02; its digest is `git show 04b9e9c:docs/authoring/ambition-and-checks.md`). So a text is rewritten whole, not patched. It is released by the rule "A rewrite" in `AGENTS.md`. Every text of plugin 7.0.0 was written this way; read one beside this file.
+For the session that writes a skill text anew. The owner's instruction (2026-12-08): write every sentence a model reads in the wording that the engine (`AGENTS.md`, "Runs") understands and acts on most surely, taking up the terms of `terms.md`, the public guide (`skill-guide.md`) and Addy Osmani's essay "Your Ambition is your Agent's Bottleneck" (2026-12-02; its digest is `git show 04b9e9c:docs/authoring/ambition-and-checks.md`). So a text is rewritten whole, not patched. It is released by the rule "A rewrite" in `AGENTS.md`. Every text of plugin 7.0.0 was written this way; read one beside this file.
 
 ## The frame
 
@@ -62,6 +62,6 @@ Whole batches to copy from: `C:/Users/ajitta/work/dia-probes/restate-all-2026-12
 
 ## Not yet decided
 
-- Where tasks and keys live so that they outlast their dates: outside the public repository (the session's recommendation) or in a private one. The guide audit's evaluations with a baseline wait on this.
+- Where tasks and keys live so that they outlast their dates: outside the public repository (the session's recommendation) or in a private one. Evaluations with a baseline (`skill-guide.md`) wait on this.
 - Whether these conditions go into dia-regula, as what it reviews a text against. dia-regula 5.0.0 was written anew without them, so this file holds them.
 - What "Before it is returned" does by itself has not been measured.
