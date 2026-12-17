@@ -1,9 +1,9 @@
 ---
 name: dia
-description: Call the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent; with a target, it has the target criticised by three independent agents and judged by a fourth. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
+description: Call the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent. With a target and independent agents available, it uses the critics the user names or chooses three by default, then asks a separate agent to judge the reports that come back. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "2.0.1"
+  version: "2.1.0"
 ---
 
 Call the dia skills for the user, so that they can act on what comes back knowing that it was made from the sources themselves and from their own words, that it is the skill's own reply and not your account of it, and, where a target was criticised and judged, that the critics worked apart from each other and from you. The thirteen dia skills are functions: each has one purpose, works from what it is handed and returns one thing, and none of them knows the others. This skill is the one that calls them. It holds what the calling side needs and no skill carries: the table of what each one needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised by independent agents and then judged by another.
@@ -21,7 +21,7 @@ What follows `dia` decides what you do:
 
 - Nothing follows. Give the answer that "What it returns" names for this case. From then on in this conversation, work by the table and by the rules of this text whenever a dia skill is run or work goes to an agent.
 - A skill's name follows, or a request for work that one row of the table describes. Say in one line which skill it is and why, then run that skill and hand it what its row names. Run it in this conversation, or in an agent where the user asked for an agent or for a look independent of this conversation.
-- A target follows (a document, a plan, a claim, an answer) and no single skill is named or asked for. Have it criticised and judged by the procedure below. A message that names several critics is this case.
+- A target follows (a document, a plan, a claim, an answer) and no single skill is named or asked for. Have it criticised and judged by the procedure below. A message that names several critics is this case, whether or not it gives the target.
 
 ### Handing work to an agent
 
@@ -37,10 +37,10 @@ An agent sees nothing of this conversation. What it is not handed it fills with 
 
 ### A target criticised and judged
 
-1. Gather what the agents will work from: the target, the sources it points to, and everything the user has said about it. What the user said that no file holds goes to every critic and to the judge, in the user's words.
+1. Find the target in the request, in the conversation or in the material the request points to. If you cannot get the target itself, ask the user for its path or text and wait. Once you have it, carry on with the same request, including any critics the user named. Gather what the agents will work from: the target, the sources it points to, and everything the user has said about it. What the user said that no file holds goes to every critic and to the judge, in the user's words.
 2. Settle the critics. Where the user named them, those are the critics. Where the user named none, choose three by the kinds of fault this target could have, each to look for a different kind. Each critic is a dia skill where one fits the kind of fault (dia-negative, dia-reductio, dia-warrant, dia-conjecture, dia-counterplan), or an agent briefed for the occasion with the kind of fault it looks for and what it must return. Such an agent has no tested method behind it, so its report is only as good as your brief. Do not choose dia-regula as a critic: it holds text that a model follows against rules, and that is a different job.
-3. Start each critic as an agent of its own, all at the same time where you can, each briefed by the rules above. Show no critic another critic's report.
-4. When every critic's report is in, start one more agent, briefed by the same rules, with dia-adjudicate as its skill: the judge. Give it the target, the sources, the user's words and every report whole, each under its critic's name. Where the user can reply in this conversation, do not tell the judge that nobody will answer, because the user will answer its questions. Where they cannot (your reply is the last thing they get, or they said not to ask), it is told.
+3. Start each critic as an agent of its own, all at the same time where you can, each briefed by the rules above. Show no critic another critic's report. If a critic stops without its report, continue it, or start it anew where it cannot be continued, once. Where a usage limit stopped it, that second try comes after the limit has lifted: tell the user which critic is waiting and until when, and go on as they say; where they cannot reply, count it as failed.
+4. When each critic has returned its report or failed on that second try, and at least one report came back, start one more agent, briefed by the same rules, with dia-adjudicate as its skill: the judge. Give it the target, the sources, the user's words and every report that came back, whole and under its critic's name. Where a critic returned none, tell the judge which one and what kind of fault it was to look for, so that the missing report is not read as no fault found. Where the user can reply in this conversation, do not tell the judge that nobody will answer, because the user will answer its questions. Where they cannot (your reply is the last thing they get, or they said not to ask), it is told. A judge that stops before its reply gets a second try on the same terms as a critic.
 
 Where you cannot start agents, say so. Criticisms made inside one conversation are not independent of each other or of you: if you make them here, give them as your own and not as the work of critics and a judge.
 
@@ -50,13 +50,13 @@ When nothing followed `dia`: the thirteen skills in a line each, and how to call
 
 When a skill was run: the line saying which skill and why, and that skill's reply. Where the skill ran in an agent, its reply goes to the user whole.
 
-When a target was criticised and judged, one reply:
+When the procedure above was run on a target, one reply:
 
-- First the judge's reply, whole.
-- After it, which critics ran and what kind of fault each looked for.
+- First the judge's reply, whole. Where no judge's reply came back, first what prevented it, then every report that did come back, whole and under its critic's name.
+- After it, which critics returned a report and what kind of fault each looked for, and which returned none, what kind of fault no critic therefore looked for, and why no report came.
 - Last, marked as yours, whatever you have to say about the judge's reply. Where you have nothing to say, the reply has no such part. What the judge held back until the user has replied to its questions (the course to take, the text to act on) is the judge's to give and not yours. Your part supplies neither; they come in the judge's reply once the user has replied.
 
-The critics' reports go to the user, each whole, when the user asks for them. Until they ask, the reply does not carry them.
+Where the judge replied, the critics' reports go to the user, each whole, when the user asks for them. Until they ask, the reply does not carry them.
 
 ## Before a brief is sent and before a reply is given
 
@@ -95,6 +95,6 @@ For the judge, whether or not it was told that nobody will answer, a reply is wh
 | dia-warrant | Hold a conclusion against the step that carries it: the rule each step runs on, and whether it holds in this case | The argument in its own words (a conclusion with its reasons), the material it points to, what the conclusion has to carry | The judgment first (how far the conclusion can be relied on), the step it turns on, the evidence, and what was at hand and not used | No: it lists what it would have asked |
 | dia-conjecture | Hold a claim about every case against the cases that press it hardest, and repair the claim where one counts | The claim in its source's words, the records or code it covers, what rests on it | The judgment first (whether "every" stands), the deciding cases, and the repaired claim with what it no longer covers | No: it lists what it would have asked |
 | dia-counterplan | Hold a plan against the plan its opposite assumptions give, on the same facts | The plan's text, its figures and files, what the plan is for, what the user has said that settles an assumption | The judgment first (which course to take and what would change it), each assumption with its contrary, and the counterplan | No: it lists what it would have asked |
-| dia-adjudicate | Rule on reports about a target by the evidence, check the target's own claims, and judge what is left of its conclusion | The target, the reports whole, the sources both point to, the user's words on what the ruling is for | The judgment first, a ruling on each point with its basis, what no report raised, and what has to change in the target | No: it lists what it would have asked |
+| dia-adjudicate | Rule on reports about a target by the evidence, check the target's own claims, and judge what is left of its conclusion | The target, the reports whole, the sources both point to, the user's words on what the ruling is for | The judgment first, a ruling on each point with its basis, what no report raised, and what has to change in the target | No: it writes what it would have asked into its course as conditions, or lists it |
 | dia-elenchus | Examine the concept an idea stands on, through a definition, agreed premises, a contradiction and a revision, to bring out a fork in the respondent's own thinking | The idea in the respondent's words. To continue a dialogue: the exchange or the record so far, and the new answer | One question a message; at the end a record of the definitions, the agreed premises, the ideas born and what is still not known | Yes, a person or an agent. With none, it gives its first question only |
 | dia-quaestio | Question an idea until its owner sees it clearly, then help them grow options and choose | The idea in its owner's words and what it is for. `stress` tests it harder; `quick` and `deep` set the length | One question a message; at the end a verdict and a brief with the options and one next step | Yes |
