@@ -425,7 +425,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-adjudicate</span></h3>
       <p class="lead" data-reveal style="--i:2">Decide which review points hold.</p>
-      <p data-reveal style="--i:3">A referee for reviews. You give it a text and one or more reviews of it, written by people or by other assistants. It first lists what the text itself claims that can be checked, then rules on each review point once, against the source: holds, holds in part, overstated, wrong, or cannot be verified. How many reviews say a thing, and who wrote them, count for nothing. Then it says what is left of the text’s conclusion and what no review raised, and ends with where its own ruling is likeliest to be wrong.</p>
+      <p data-reveal style="--i:3">A referee for reviews. You give it a text and one or more reviews of it, written by people or by other assistants. It first lists what the text itself claims that can be checked, then rules on each review point once, against the source: holds, holds in part, overstated, wrong, or cannot be verified. How many reviews say a thing, and who wrote them, count for nothing. Then it says what is left of the text’s conclusion and what no review raised, says where its own ruling is likeliest to be wrong, and ends with its questions to you or with the course to take.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-adjudicate</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-adjudicate</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -618,7 +618,7 @@ Only touch files the task needs.
 
       <h3 class="rows__group" data-reveal>Options, as flags or plain words</h3>
       <ul class="rows">
-        <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">For <code>dia-techne</code>: keep to the thing asked for instead of working for the outcome behind it</span><span class="rows__value"><code>--aim=request</code></span></li>
+        <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">For <code>dia-techne</code>: keep to the thing asked for instead of working for the goal behind it</span><span class="rows__value"><code>--aim=request</code></span></li>
         <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">Round cap for <code>dia-ratchet</code>, three where none is given</span><span class="rows__value"><code>--max N</code></span></li>
         <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">For <code>dia-quaestio</code>: test the idea harder, or set the length of the dialogue</span><span class="rows__value"><code>stress</code> <code>quick</code> <code>deep</code></span></li>
         <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">Criteria for <code>dia-emend</code> and <code>dia-ratchet</code>: anything after the name</span><span class="rows__value"><code>dia-emend for tone</code></span></li>
