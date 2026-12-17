@@ -14,9 +14,9 @@ web
 ## Users
 
 - People who use an AI assistant (Claude, Codex, ChatGPT) and want it to question, test or review
-  something before they act on it. The README addresses them directly and says no background in
-  philosophy is needed, so the primary reader is not assumed to be a developer. **(inferred from README
-  "Skill guide with examples")**
+  something before they act on it. The page addresses them directly and says no background in
+  philosophy is needed, so the primary reader is not assumed to be a developer. **(inferred from
+  `site/index.html`)**
 - Claude Code and Codex CLI users who install from the command line. **(inferred from the Quick start
   order in README)**
 - The job on the project page: understand what the skills do, pick one, install `dia` on the
@@ -38,8 +38,8 @@ install on the visitor's surface and a first skill started. **(success definitio
 - Instructions only: Markdown, YAML and JSON, no scripts, hooks or servers. The plugin installs on
   Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT.
 - Each skill is a function: one purpose, worked from what it is handed, one thing returned.
-- Each skill leaves the decision with the user ("The decision is yours"); `dia-elenchus` gives no
-  advice and often ends in aporia, which the README treats as a result, not a failure.
+- Each skill leaves the decision with the user; `dia-elenchus` often ends in aporia, which the page
+  treats as a result, not a failure.
 
 ## Operating Context
 
@@ -69,8 +69,8 @@ install on the visitor's surface and a first skill started. **(success definitio
 - Name: Dialectic Skills, plugin name `dia`. Developer name: ajitta.
 - Mark: two overlapping circles with a lens where they meet (`packaging/openai/assets/logo.svg`,
   `icon.svg`); amber lens `#F59E0B`. The page draws the mark in its own palette.
-- Voice: plain, exact and modest, as in the README; claims are stated with their limits ("in the
-  owner's tests", "real run, shortened", "the wording you get will differ"). **(inferred from README)**
+- Voice: plain, exact and modest, as in the README; claims are stated with their limits.
+  **(inferred from README)**
 
 ## Evidence on Hand
 

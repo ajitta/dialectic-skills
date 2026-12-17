@@ -85,7 +85,7 @@ codex plugin add dia@dialectic-skills
 - `--max N` (`dia-ratchet`): 라운드 상한. 주지 않으면 3입니다.
 - `stress`, `quick`, `deep` (`dia-quaestio`): 생각을 더 세게 시험하거나, 대화의 길이를 정합니다.
 
-`dia-skopos`, `dia-elenchus`, `dia-quaestio`는 대화를 합니다. 묻고 답을 기다립니다. 나머지는 결과 전체를 한 번의 답으로 주고, 여러분만 답할 수 있는 것은 질문으로 열거하면서 각 답이 무엇을 가르는지 적습니다.
+`dia-skopos`, `dia-elenchus`, `dia-quaestio`는 대화를 합니다. 묻고 답을 기다립니다. 나머지는 한 번의 답으로 일하고, 여러분만 답할 수 있는 것은 질문으로 열거하면서 각 답이 무엇을 가르는지 적습니다. 그런 질문이 있으면 `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan`, `dia-adjudicate`는 취할 방향과 그대로 쓸 글을 여러분이 답한 뒤에 줍니다.
 
 ## `dia`: 대상을 비판하고 판정하기
 

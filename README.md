@@ -85,7 +85,7 @@ What follows the name is what the skill works from: the claim, the plan, the dra
 - `--max N` (`dia-ratchet`): the round cap, three where none is given.
 - `stress`, `quick`, `deep` (`dia-quaestio`): test the idea harder, or set the length of the dialogue.
 
-`dia-skopos`, `dia-elenchus` and `dia-quaestio` hold a dialogue: they ask and wait for your answer. The others give their whole result in one reply and list what only you can answer as questions, each with what its answer decides.
+`dia-skopos`, `dia-elenchus` and `dia-quaestio` hold a dialogue: they ask and wait for your answer. The others work in one reply and list what only you can answer as questions, each with what its answer decides. Where they have such questions, `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan` and `dia-adjudicate` give the course and the text to act on only after you answer.
 
 ## `dia`: a target criticised and judged
 
