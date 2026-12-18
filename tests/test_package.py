@@ -129,7 +129,7 @@ class TestRules(unittest.TestCase):
                     f" Use only when the message starts with {s.name}, or when the skill is invoked by name;"
                     " a request that only sounds like this is not an invocation."), s.name)
 
-    TABLE_HEAD = "| Skill | What it is for | Hand it | It returns | Someone to answer |"
+    TABLE_HEAD = "| Skill | What it is for | Hand it | It returns | Needs a respondent |"
 
     def _contract_table(self, text):
         lines = text.split("\n")

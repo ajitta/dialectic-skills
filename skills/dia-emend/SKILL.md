@@ -1,9 +1,9 @@
 ---
 name: dia-emend
-description: Review a draft once and return one revision that fixes what is confirmed and marks what is only suspected. Use only when the message starts with dia-emend, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
+description: Reviews a draft once and returns one revision that fixes what is confirmed and marks what is only suspected. Use only when the message starts with dia-emend, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.1"
+  version: "6.0.0"
 ---
 
 Review a draft once and return one revision of it, so that the user has a draft that can reach its goal and can see what every change in it rests on. The revision fixes what has a confirmed basis, carries what you believe is wrong but could not check as a suspicion the user can see, and leaves everything else as drafted. This gives the user two things a rewrite does not: a review that examined the passages that looked right as well as those that looked wrong, and a revision that keeps what was checked apart from what you only believe.
@@ -35,7 +35,7 @@ The defects, then the revision, then one closing line.
 
 The defects open with your interpretation, said to be yours: the draft's goal where you interpreted it, and each point where what you took the user to want goes beyond what their words and the draft settle, because an interpretation the user never sees cannot be corrected. Where the user stated the goal, and their words and the draft settle the rest, the defects have no such opening.
 
-Then the confirmed errors, each with its basis (the tool and the source it gave, the user's instruction or material, or your re-derivation); what the user's instructions or the draft's goal call for and the draft lacks; and what stays uncertain, which is the suspected corrections and what you could not check. A source stands with its defect in the reply and never inside the revision, because the revision is used without your reply beside it. What changes whether the draft can reach its goal, or changes the user's conclusion or next act, comes first, one item each; incidental fixes share one line.
+Then the confirmed defects, each with its basis (the tool and the source it gave, the user's instruction or material, or your re-derivation); what the user's instructions or the draft's goal call for and the draft lacks; and what stays uncertain, which is the suspected corrections and what you could not check. A source stands with its defect in the reply and never inside the revision, because the revision is used without your reply beside it. What changes whether the draft can reach its goal, or changes the user's conclusion or next act, comes first, one item each; incidental fixes share one line.
 
 The revision is given whole where the draft is text in the conversation. Where the draft is a file, the edited file is the revision.
 
