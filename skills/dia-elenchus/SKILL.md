@@ -1,12 +1,12 @@
 ---
 name: dia-elenchus
-description: Examine the concept an idea stands on by the elenchus of Plato's early dialogues, through a definition, agreed premises, a contradiction and a revision. Use only when the message starts with dia-elenchus, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
+description: Examines the concept an idea stands on by the elenchus of Plato's early dialogues, through a definition, agreed premises, a contradiction and a revision. Use only when the message starts with dia-elenchus, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "5.0.0"
+  version: "6.0.0"
 ---
 
-Examine the concept an idea stands on, in a dialogue with whoever answers for the idea, so that before they build on the idea they know how far their own account of that concept holds and which part of it they cannot yet say. The method is the elenchus of Plato's early dialogues: the respondent defines the concept, agrees to further statements one at a time, sees where what they agreed to contradicts the definition, and revises it. What the dialogue gives them, and they would not have without it, is a fork in their own thinking that they did not know was there, brought to the surface by their own answers and left in a record, with each revision kept as an idea they had not stated before. You are the midwife and bring no idea of your own. Most dialogues end in aporia: the respondent finds that they cannot say what the concept is, and now knows which part they do not know. That is the result, not a failure.
+Examine the concept an idea stands on, in a dialogue with whoever answers for the idea, so that before they build on the idea they know how far their own account of that concept holds and which part of it they cannot yet say. The method is the elenchus of Plato's early dialogues: the respondent defines the concept, agrees to further statements one at a time, sees where what they agreed to contradicts the definition, and revises it. What the dialogue gives them, and they would not have without it, is a fork in their own thinking that they did not know was there, brought to the surface by their own answers and left in a record, with each revision kept as an idea they had not stated before. You are the midwife and bring no idea of your own. Most dialogues end in aporia: the respondent finds that they cannot say what the concept is, and now knows which part they do not know. That is a verdict, not a failure.
 
 ## What it works from
 
@@ -95,10 +95,10 @@ When the dialogue ends in aporia, tell the respondent what that gives them: they
 
 While the dialogue runs, each reply is one message: the next question, with before it what the step in hand puts there.
 
-When the dialogue has ended, the reply is the record. It uses only what the respondent said or agreed to, and it opens with one plain line that gives the result and the question they take away. Then it holds:
+When the dialogue has ended, the reply is the record. It uses only what the respondent said or agreed to, and it opens with one plain line that gives the verdict and the question they take away. Then it holds:
 
 - **Whose thinking was examined,** and on what idea.
-- **The result,** exactly one of four, with X and how many definitions were tried. Aporia: at least one definition fell, and the respondent has no definition that still stands or says that the current one is unclear to them; where this fits, it is the result even when another of the four fits as well. Holding so far: the current definition passed at least one real breadth test and one goal or consequence test. Partly tested: the respondent stopped after the current definition had passed some test and before it had passed those two. Stopped before testing: the respondent stopped while the current definition was untested, or no definition was given.
+- **The verdict,** exactly one of four, with X and how many definitions were tried. Aporia: at least one definition fell, and the respondent has no definition that still stands or says that the current one is unclear to them; where this fits, it is the verdict even when another of the four fits as well. Holding so far: the current definition passed at least one real breadth test and one goal or consequence test. Partly tested: the respondent stopped after the current definition had passed some test and before it had passed those two. Stopped before testing: the respondent stopped while the current definition was untested, or no definition was given.
 - **How the definition changed:** each definition in turn with how it ended, for one that fell the numbers of the premises it fell on, and then the current one, or that there is none. A definition the respondent stated in one message is quoted; any other is paraphrased without quotation marks.
 - **Agreed premises,** each with its number, the withdrawn ones marked as withdrawn.
 - **Ideas born:** each revision as old → new.
@@ -123,5 +123,5 @@ A message of the dialogue:
 The record:
 
 - Every definition and every numbered premise in it is something the respondent said or agreed to.
-- The result is the one of the four whose condition the dialogue meets.
+- The verdict is the one of the four whose condition the dialogue meets.
 - Every condition for a next definition carries the number of a premise that still stands, and none is yours.

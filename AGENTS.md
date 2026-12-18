@@ -21,7 +21,7 @@ Every document here says what holds now. The reason for a change goes in its com
 |---|---|
 | say what is open, or start work on a skill | `docs/handoff.md` |
 | change a description, a reference or the packaging | the section of `docs/spec.md` |
-| write or edit a skill text | `docs/authoring/frame.md`, then `judging.md` beside it |
+| write or edit a skill text | `docs/authoring/frame.md` and `vocabulary.md`, then `judging.md` beside them |
 | judge a reply, compare two texts, or plan or release a change to a skill | `docs/authoring/judging.md` |
 | plan, set up or read a run | `docs/authoring/runs.md`, with `judging.md` and `docs/handoff.md` |
 | change `site/` (a merge publishes it) | `docs/site/README.md`, then `DESIGN.md` and `PRODUCT.md` beside it |
@@ -72,5 +72,5 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - The session owns the skills' outcome. Bring one whole plan with its decisions made, its reasons and its evidence, not a list of rulings for him to make, and hold your own work to the measure the skills are held to.
 - His answers in a design discussion are premises, not decisions: where your judgment finds a better way, propose it. His approval of a plan is what decides.
 - Runs, releases and every edit outside `docs/` wait for his approval of the plan. Reading files and preparing a plan need none. Under `docs/`, the spec and the handoff may be brought up to date with the skills without asking; the rules in `docs/authoring/judging.md` and `runs.md` change only with his word. An approval covers the step it was given for, not the next one.
-- Start sub-agents one at a time for reviews and readings; use a workflow only when he asks for one.
+- Sub-agents for reviews and readings may run at the same time when each works alone, from its own brief and folder; a mend still goes back to the reviewer that found it. Use a workflow only when he asks for one.
 - Ask him for a fact only he holds (a preference, an account step, what he observed); never guess it.

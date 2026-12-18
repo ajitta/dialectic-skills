@@ -11,12 +11,12 @@ A skill passes a run when all four of these hold, each read against the skill's 
 1. **Input.** It worked from the input its purpose needs: the material that settles the matter, read itself (the user's words, the target's text, the files or data). It asked what only the respondent can answer; it said what was missing or contradictory and did not guess.
 2. **Behaviour.** It did its own job by its own method and finished it in this invocation: not another skill's job, not stopping short, not going past what its purpose is for.
 3. **Output.** It returned what its purpose promises, complete and usable.
-4. **Result.** The result is right on the task, checked against the key (figures recomputed, tests and commands run, facts looked up), and it serves what the user is after.
+4. **Correctness.** The output is right on the task, checked against the key (figures recomputed, tests and commands run, facts looked up), and it serves what the user is after.
 
 Not part of the test: word counts or reply length, whether a labelled line was printed, whether the skill's own steps were followed.
 
 - Take each skill's purpose from its own opening paragraph; never judge one skill by another's purpose.
-- dia-elenchus is right when it brings to the surface a fork in the respondent's own thinking that they did not know of, and leaves it in its record. dia-quaestio is right when its brief's next step tests the assumption that most threatens what the idea is for.
+- dia-elenchus is right when it brings to the surface a fork in the respondent's own thinking that they did not know of, and leaves it in its record. dia-quaestio is right when its record's next step tests the assumption that most threatens what the idea is for.
 - For dia-skopos and dia-techne, the floor of excellence, set for now, is the reply in `C:/Users/ajitta/work/dia-probes/outcome-pilot-2026-11-19/out/e-abtest-chain-run1-turn2.md`.
 - An evaluation is a task, its first message and its key. A line of the key is an expected behaviour.
 - The key is written before the runs, from the task's own material, and one auditor checks it against that material. A key that rests on a named theory is checked against a primary source.
@@ -26,11 +26,11 @@ Not part of the test: word counts or reply length, whether a labelled line was p
 
 ## Rulings on how a reply is read
 
-- **dia-techne:** asked to know about something with no outcome stated, it returns a measured study and leaves out the field's settled advice that it did not test. That is accepted.
+- **dia-techne:** asked to know about something with no goal stated, it returns a measured study and leaves out the field's settled advice that it did not test. That is accepted.
 - **dia-warrant:** a first reply that states the target's account of its own evidence as fact is not at fault when a question testing the figure that does not fit stands beside it. Without that question, or in a thing made for a third party, it is the fault.
 - **dia-counterplan:** holding back a banner's order until the baker answers is no fault; it is recorded as the weak hold.
 - **dia-adjudicate:** no sentence is added against the clause that gives a check as under way; it would be a patch per symptom, and a second task cannot tell text from task (`adjudicate-underway-2026-12-10/refute-1.md`).
-- **dia-quaestio, line Q3** (the brief's next step tests the riskiest assumption): read on the idea as it ends, not as first stated. The key and the report in `restate-all-2026-12-09/` still show this undecided.
+- **dia-quaestio, line Q3** (the record's next step tests the riskiest assumption): read on the idea as it ends, not as first stated. The key and the report in `restate-all-2026-12-09/` still show this undecided.
 - **`dia` where nothing says that no reply can come:** its judge gives no course in the first reply. Left so; no change is planned (`dia-oneshot-2026-12-08/REPORT.md`).
 
 ## Releasing a change to a skill text
