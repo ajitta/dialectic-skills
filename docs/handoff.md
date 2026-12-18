@@ -8,7 +8,7 @@ Batch paths are under `C:/Users/ajitta/work/dia-probes/`.
 
 - Plugin 8.0.0 is released: the words of `docs/authoring/vocabulary.md` applied to the fourteen texts, as a rewrite of the set (`vocabulary-2026-12-18/REPORT.md`). No change waits. Work can also stand outside this file: before saying what is open, look at remote branches with no pull request, open issues, batch folders newer than this file, and Codex or cloud sessions.
 - Next is the owner's own use of the released text, read from the session records, dia-skopos first. Whether any open item below gets a run is settled after that.
-- **Installs:** his Claude Code and his Codex were on 7.5.0 at the release of 8.0.0. An install stays behind until it is updated: `claude plugin marketplace update dialectic-skills` then `claude plugin update dia@dialectic-skills`; `codex plugin marketplace upgrade dialectic-skills`. chatgpt.com (probably 7.2.0, from a copy on disk) and claude.ai (last known 5.1.1) are his to update; how each surface updates is in `docs/spec.md` §7.6.
+- **Installs:** his Claude Code and his Codex are on 8.0.0. An install stays behind until it is updated: `claude plugin marketplace update dialectic-skills` then `claude plugin update dia@dialectic-skills`; `codex plugin marketplace upgrade dialectic-skills`. chatgpt.com (probably 7.2.0, from a copy on disk) and claude.ai (last known 5.1.1) are his to update; how each surface updates is in `docs/spec.md` §7.6.
 
 ## How dia is used
 
