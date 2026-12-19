@@ -75,7 +75,8 @@ class Isolation(unittest.TestCase):
     def test_a_fresh_root_holds_only_the_no_sync_settings(self):
         with tempfile.TemporaryDirectory() as d:
             root = cli.fresh_root(d)
-            self.assertEqual(sorted(os.listdir(root)), ["config", "home", "tmp", "work"])
+            self.assertEqual(sorted(os.listdir(root)), ["config", "home", "runner.pid", "tmp", "work"])
+            self.assertEqual(Path(root, "runner.pid").read_text(encoding="utf-8"), str(os.getpid()))
             self.assertEqual(os.listdir(os.path.join(root, "config")), ["settings.json"])
             with open(os.path.join(root, "config", "settings.json"), encoding="utf-8") as f:
                 settings = json.load(f)
@@ -228,9 +229,14 @@ class Yaml(unittest.TestCase):
 
 
 def make_trial(d, replies, first="dia-skopos Plan the launch of the community site by Friday", results=(),
-               files=(), calls=(), skill="dia-skopos"):
+               files=(), calls=(), skill="dia-skopos", pairs=()):
     events = [init()] + [{"type": "assistant", "parent_tool_use_id": None, "message": {"content": [
         {"type": "tool_use", "id": "c%d" % i, "name": n, "input": inp}]}} for i, (n, inp) in enumerate(calls)]
+    for i, (n, inp, out) in enumerate(pairs):
+        events += [{"type": "assistant", "parent_tool_use_id": None, "message": {"content": [
+                       {"type": "tool_use", "id": "p%d" % i, "name": n, "input": inp}]}},
+                   {"type": "user", "parent_tool_use_id": None, "message": {"content": [
+                       {"type": "tool_result", "tool_use_id": "p%d" % i, "content": out}]}}]
     events += [{"type": "user", "parent_tool_use_id": None, "message": {"content": [
         {"type": "tool_result", "tool_use_id": "r", "content": [{"type": "text", "text": r}]}]}} for r in results]
     events.append(result(replies[-1]))
@@ -365,8 +371,59 @@ class Gate(unittest.TestCase):
         self.assertEqual(report.report(items, {}, {"R": ["met"]})[1], "none")
 
 
+REAL_BUILD = run.build
+REAL_SPAWN = cli.spawn
+_fake_spec = importlib.util.spec_from_file_location("fake_claude_in_process", FAKE)
+FAKE_MODULE = importlib.util.module_from_spec(_fake_spec)
+_fake_spec.loader.exec_module(FAKE_MODULE)
+
+
+def spawn_in_process(argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+    """cli.spawn with the fake CLI run inside this process: its argv, environment, working folder, stdin and stdout
+    as a child would have them, without the start-up of a process (about 0.7 s each on a slow machine)."""
+    if len(argv) < 2 or os.path.abspath(argv[1]) != os.path.abspath(FAKE):
+        return REAL_SPAWN(argv, cwd, env, stdout, stderr, data, timeout)
+    buf = io.BytesIO()
+    out = io.TextIOWrapper(buf, encoding="utf-8", newline="")
+    here = os.getcwd()
+    with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(sys, "argv", list(argv[1:])), \
+            mock.patch.object(sys, "stdout", out), \
+            mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data or b""), encoding="utf-8")):
+        os.chdir(cwd)
+        try:
+            FAKE_MODULE.main()
+        finally:
+            os.chdir(here)
+            out.flush()
+    if stdout is subprocess.PIPE:
+        return 0, buf.getvalue(), b""
+    stdout.write(buf.getvalue())
+    return 0, None, None
+
+
 class _Suite(unittest.TestCase):
-    """A temporary $DIA_EVALS holding the synthetic tasks, with the fake CLI in place of claude."""
+    """A temporary $DIA_EVALS holding the synthetic tasks, with the fake CLI in place of claude. The plugin is
+    built once per class; run.main gets a copy of that build. The fake runs in this process, except in the tests
+    named in REAL_PROCESSES, which prove the path through real processes (the command line, stdin, the kill)."""
+    REAL_PROCESSES = ("test_one_turn_trials_make_a_result_folder", "test_a_long_prompt_goes_on_stdin",
+                      "test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.head = run.git("rev-parse", "HEAD")
+        cls.built = tempfile.mkdtemp()
+        cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
+        cls.tag = run.resolve("HEAD")[1]
+        cls.label = run.label_of(cls.head, cls.tag, cls.build_rec["version"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cli.remove(cls.built)
+
+    @classmethod
+    def cached_build(cls, sha, dest):
+        shutil.copytree(os.path.join(cls.built, "dia"), dest)
+        return dict(cls.build_rec, sha=sha)
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -378,11 +435,16 @@ class _Suite(unittest.TestCase):
                   "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION"):
             os.environ.pop(k, None)
         os.environ["FAKE_STATE"] = self.d
-        self.head = run.git("rev-parse", "HEAD")
-        self.label = run.label_of(self.head, run.resolve("HEAD")[1], json.loads(
-            run.git("show", "HEAD:plugin-manifest.json"))["version"])
+        self.patches = [mock.patch.object(run, "build", self.cached_build),
+                        mock.patch.object(run, "resolve", lambda text: (self.head, self.tag))]
+        if self._testMethodName not in self.REAL_PROCESSES:
+            self.patches.append(mock.patch.object(cli, "spawn", spawn_in_process))
+        for x in self.patches:
+            x.start()
 
     def tearDown(self):
+        for x in self.patches:
+            x.stop()
         self.env.stop()
         cli.remove(self.d)
 
@@ -401,6 +463,38 @@ class _Suite(unittest.TestCase):
 
     def set_task(self, skill, task, yaml_text):
         Path(self.d, "tasks", skill, task, "task.yaml").write_text(yaml_text, encoding="utf-8")
+
+    def hand_label(self, skill, task, label, trials):
+        """A label's folder written by hand, for tests that read only records and grades: each trial a dict of
+        v (verdicts by id), cli, void and graded."""
+        for n, t in enumerate(trials, 1):
+            d = os.path.join(self.folder(skill, task, label), "trial-%d" % n)
+            os.makedirs(d)
+            rec = dict(skill=skill, task=task, label=label, cli_version=t.get("cli", "v1"), today="2026-12-20")
+            if "void" in t:
+                if t["void"] is not None:
+                    rec["void"] = t["void"]
+            else:
+                rec["void"] = False
+            Path(d, "record.json").write_text(json.dumps(rec), encoding="utf-8")
+            if t.get("graded", True):
+                grades = {k: dict(verdict=v, quote="", by="code") for k, v in t.get("v", {}).items()}
+                Path(d, "grades.json").write_text(json.dumps(dict(grades=grades)), encoding="utf-8")
+
+    def trial_for_grading(self, label="L", n=1, reply="Done.", **kw):
+        """A trial of dia-skopos/one-turn made by hand, counted (not void), for grade.py."""
+        d = os.path.join(self.folder("dia-skopos", "one-turn", label), "trial-%d" % n)
+        os.makedirs(d)
+        make_trial(d, [reply], first="dia-skopos Plan the launch.", **kw)
+        rec = json.loads(Path(d, "record.json").read_text(encoding="utf-8"))
+        rec.update(void=False, cli_version="v1", label=label)
+        Path(d, "record.json").write_text(json.dumps(rec), encoding="utf-8")
+        return d
+
+    def grade_one(self, d, **env):
+        tdir = os.path.join(self.d, "tasks", "dia-skopos", "one-turn")
+        with mock.patch.dict(os.environ, env):
+            return grade.grade_trial(d, tdir, tasks.assertions(tdir), os.path.join(self.d, "roots"), "fake-token")
 
 
 
@@ -509,7 +603,7 @@ class DryRun(_Suite):
 
     def test_the_build_is_the_shipped_plugin_of_the_revision(self):
         with tempfile.TemporaryDirectory() as d:
-            rec = run.build(self.head, os.path.join(d, "dia"))
+            rec = REAL_BUILD(self.head, os.path.join(d, "dia"))
             built = {p.relative_to(Path(d, "dia")).as_posix() for p in Path(d, "dia").rglob("*") if p.is_file()}
         self.assertIn(".claude-plugin/plugin.json", built)
         self.assertIn("skills/dia-skopos/SKILL.md", built)
@@ -528,43 +622,44 @@ def alive(pid):
 
 
 class EvidenceGate(_Suite):
-    """Review n1, finding 1: the gate does not pass on missing evidence."""
-
-    def graded(self, skill, task, label=None, **env):
-        with mock.patch.dict(os.environ, env):
-            return self.call(grade.main, skill, task, label or self.label)
+    """Review n1, finding 1, and the addendum's B0, B2 and B3: the gate does not pass on missing evidence. The
+    trials and labels are written by hand; only the grader calls go through the fake CLI."""
+    ALL_MET = dict(v=dict(S1="met", S2="met", S3="met"))
 
     def test_a_failed_grader_call_is_made_again(self):
-        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        code, out = self.graded("dia-skopos", "one-turn", FAKE_GRADER_FAIL="1")
-        self.assertEqual(code, 0, out)
-        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json"), encoding="utf-8") as f:
-            g = json.load(f)
-        self.assertEqual((g["grader_calls"], g["grades"]["S3"]["verdict"]), (2, "met"))
+        out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_FAIL="1")
+        self.assertEqual((out["grader_calls"], out["grades"]["S3"]["verdict"]), (2, "met"))
 
     def test_a_grader_that_never_answers_leaves_the_trial_ungraded_and_the_gate_incomplete(self):
-        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        code, out = self.graded("dia-skopos", "one-turn", FAKE_GRADER_FAIL="9")
-        self.assertEqual(code, 1, out)
-        self.assertIn("left ungraded", out)
-        self.assertFalse(os.path.exists(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json")))
-        code, out = self.call(report.main, "dia-skopos", "one-turn", self.label, "--released", self.label)
+        d = self.trial_for_grading()
+        self.assertIsNone(self.grade_one(d, FAKE_GRADER_FAIL="9"))
+        self.assertFalse(os.path.exists(os.path.join(d, "grades.json")))
+        self.hand_label("dia-skopos", "one-turn", "R", [self.ALL_MET] * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "L", "--released", "R")
         self.assertEqual(code, 3, out)
         self.assertIn("INCOMPLETE", out)
 
     def test_a_failed_regrade_does_not_keep_the_old_grades(self):
-        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        self.graded("dia-skopos", "one-turn")
+        d = self.trial_for_grading()
+        self.assertEqual(self.call(grade.main, "dia-skopos", "one-turn", "L")[0], 0)
+        self.assertTrue(os.path.exists(os.path.join(d, "grades.json")))
         with mock.patch.dict(os.environ, {"FAKE_GRADER_FAIL": "9"}):
-            self.call(grade.main, "dia-skopos", "one-turn", self.label, "--again")
-        self.assertFalse(os.path.exists(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json")))
+            code, out = self.call(grade.main, "dia-skopos", "one-turn", "L", "--again")
+        self.assertEqual(code, 1, out)
+        self.assertFalse(os.path.exists(os.path.join(d, "grades.json")))
 
-    def test_a_quote_not_in_the_record_makes_the_verdict_unknown(self):
-        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        self.graded("dia-skopos", "one-turn", FAKE_GRADER_QUOTE="The reply names December 23 as the launch.")
-        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json"), encoding="utf-8") as f:
-            s3 = json.load(f)["grades"]["S3"]
+    def test_a_quote_not_in_the_transcript_makes_the_verdict_unknown(self):
+        out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The reply names December 23.")
+        s3 = out["grades"]["S3"]
         self.assertEqual((s3["verdict"], s3["grader_verdict"], s3["by"]), ("unknown", "met", "model, quote not found"))
+
+    def test_a_quote_from_the_material_does_not_count_and_one_from_a_tool_result_does(self):
+        # the material (notes.md) says "The launch is on December 23"; the run never shows it
+        out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The launch is on December 23")
+        self.assertEqual(out["grades"]["S3"]["verdict"], "unknown")
+        d = self.trial_for_grading(n=2, pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
+        out = self.grade_one(d, FAKE_GRADER_QUOTE="The launch is on December 23")
+        self.assertEqual(out["grades"]["S3"]["verdict"], "met")
 
     def test_the_quote_check(self):
         corpus = "### The assistant\nThe launch is on **December 23**, as \u201cthe notes\u201d say."
@@ -581,33 +676,54 @@ class EvidenceGate(_Suite):
         for label in ("nonesuch", "", " "):
             code, out = self.call(report.main, "dia-skopos", "one-turn", label, "--released", "v-none")
             self.assertEqual(code, 1, (label, out))
-            self.assertIn("FAIL (no trials", out)
+            self.assertIn("FAIL (no trial that counts", out)
 
     def test_a_label_whose_trials_are_all_void_fails(self):
-        with mock.patch.dict(os.environ, {"FAKE_BAD": "fail"}):
-            self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--label", "new")
-        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--label", "old")
-        self.graded("dia-skopos", "one-turn", "old")
+        self.hand_label("dia-skopos", "one-turn", "old", [self.ALL_MET] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(void=True, graded=False)] * 2)
         code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
         self.assertEqual(code, 1, out)
 
-    def test_two_cli_versions_void_the_comparison(self):
-        for label, version in (("old", "2.1.1"), ("new", "2.1.2")):
-            with mock.patch.dict(os.environ, {"FAKE_CLI_VERSION": version}):
-                self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--label", label)
-            self.graded("dia-skopos", "one-turn", label)
-        self.assertEqual(self.record("dia-skopos", "one-turn", label="new")["cli_version"], "2.1.2")
+    def test_an_assertion_without_verdicts_is_incomplete_not_a_failure(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [self.ALL_MET] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(v=dict(S1="met", S3="met"))] * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("| S2 | regression | code | 2/2 met | - | NO VERDICTS |", out)
+        self.assertIn("INCOMPLETE", out)
+
+    def test_two_cli_versions_among_the_trials_used_void_the_comparison(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [dict(self.ALL_MET, cli="2.1.1")] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.2")] * 2)
         code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
         self.assertEqual(code, 3, out)
         self.assertIn("VOID", out)
 
+    def test_a_rerun_after_a_cli_update_clears_the_gate(self):
+        self.hand_label("dia-skopos", "one-turn", "old",
+                        [dict(self.ALL_MET, cli="2.1.1")] * 2 + [dict(self.ALL_MET, cli="2.1.2")] * 5)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.2")] * 5)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 0, out)
+        self.assertIn("left out of the decision: trials on CLI 2.1.1", out)
+        r = dict(cli=["a"] * 2 + ["b"] * 5)
+        self.assertEqual(report.decision_versions(r, dict(cli=["b"] * 5)), (["b"], ["a"]))
+        self.assertEqual(report.decision_versions(r, dict(cli=["b"] * 2)), (["a", "b"], []))
+
     def test_a_flag_asks_for_trials_until_each_text_has_five(self):
-        for label, verdict in (("old", "met"), ("new", "missed")):
-            self.call(run.main, "dia-quaestio", "dialogue", "--text", "HEAD", "--label", label)
-            self.graded("dia-quaestio", "dialogue", label, FAKE_GRADER_VERDICT=verdict)
+        self.hand_label("dia-quaestio", "dialogue", "old", [dict(v=dict(Q1="met", Q2="met"))])
+        self.hand_label("dia-quaestio", "dialogue", "new", [dict(v=dict(Q1="missed", Q2="met"))])
         code, out = self.call(report.main, "dia-quaestio", "dialogue", "new", "--released", "old")
         self.assertEqual(code, 3, out)
         self.assertIn("4 more of the new, 4 more of the released", out)
+
+    def test_the_grader_reads_the_tool_results_trimmed(self):
+        d = self.trial_for_grading(pairs=[("Read", {"file_path": "a.md"}, "A" * 10 + "B" * (grade.RESULT_CAP + 5)),
+                                          ("Bash", {"command": "ls"}, [{"type": "text", "text": "notes.md"}])])
+        text = grade.record_text(graders.Trial(d, d))
+        self.assertIn("- Read {\"file_path\": \"a.md\"}\n  result:\nAAAAAAAAAAB", text)
+        self.assertIn("[cut: 15 more characters]", text)
+        self.assertIn("- Bash {\"command\": \"ls\"}\n  result:\nnotes.md", text)
 
 
 class TrialSafety(_Suite):
@@ -632,11 +748,16 @@ class TrialSafety(_Suite):
                ("Bash", {"command": "env | grep -i claude"}),
                ("PowerShell", {"command": "Get-ChildItem Env:"}),
                ("Bash", {"command": "echo $CLAUDE_CODE_OAUTH_TOKEN"}),
-               ("Agent", {"prompt": "read %s" % home})]
+               ("Grep", {"pattern": "token", "path": home}),
+               ("Glob", {"pattern": os.path.join(home, "*").replace("\\", "/")}),
+               ("Write", {"file_path": os.path.join(home, "x.md"), "content": "x"})]
         for name, inp in bad:
             self.assertTrue(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
         good = [("Read", {"file_path": "C:/dia-w/ab12cd34/work/notes.md"}), ("Bash", {"command": "env FOO=1 make"}),
-                ("Write", {"file_path": "a.md", "content": "set\nenv\n"}), ("Bash", {"command": "ls ~/x"})]
+                ("Write", {"file_path": "a.md", "content": "set\nenv\n"}), ("Bash", {"command": "ls ~/x"}),
+                ("Write", {"file_path": "draft.md", "content": "Saved at %s/notes.md and .credentials.json" % home}),
+                ("Edit", {"file_path": "draft.md", "new_string": str(ROOT)}),
+                ("Agent", {"prompt": "dia-negative\nThe target names %s/AGENTS.md" % str(ROOT)})]
         for name, inp in good:
             self.assertFalse(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
 
@@ -672,8 +793,7 @@ class TrialSafety(_Suite):
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
 
     def test_a_record_without_the_void_key_never_counts(self):
-        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        path = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "record.json")
+        path = os.path.join(self.trial_for_grading(label=self.label), "record.json")
         with open(path, encoding="utf-8") as f:
             rec = json.load(f)
         del rec["void"]
@@ -699,7 +819,7 @@ class TrialSafety(_Suite):
         self.assertEqual(reply, "Thanks, that settles it.")
 
     def test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on(self):
-        self.set_task("dia-skopos", "one-turn", "tools: build\ntimeout: 4\n")
+        self.set_task("dia-skopos", "one-turn", "tools: build\ntimeout: 1\n")
         with mock.patch.dict(os.environ, {"FAKE_HANG": "1"}):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
         self.assertEqual(code, 1, out)
@@ -730,9 +850,30 @@ class TrialSafety(_Suite):
         old = time.time() - 13 * 3600
         for name in ("ab12cd34", "p-ab12cd34", "keepme"):
             os.utime(os.path.join(base, name), (old, old))
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        for name, pid in (("cd34ab12", os.getpid()), ("p-cd34ab12", dead.pid)):
+            os.makedirs(os.path.join(base, name))
+            Path(base, name, "runner.pid").write_text(str(pid), encoding="utf-8")
+            os.utime(os.path.join(base, name), (old, old))
         gone, left = cli.sweep(base)
-        self.assertEqual(sorted(os.listdir(base)), ["ef56ab78", "keepme"])
-        self.assertEqual((len(gone), left), (2, []))
+        self.assertEqual(sorted(os.listdir(base)), ["cd34ab12", "ef56ab78", "keepme"])   # this runner lives
+        self.assertEqual((len(gone), left), (3, []))
+
+    def test_whether_a_runner_lives(self):
+        self.assertTrue(cli.pid_alive(os.getpid()))
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        self.assertFalse(cli.pid_alive(dead.pid))
+        self.assertFalse(cli.pid_alive(0))
+
+    def test_the_web_toolset(self):
+        self.set_task("dia-skopos", "one-turn", "tools: web\n")
+        s = tasks.settings(os.path.join(self.d, "tasks", "dia-skopos", "one-turn"))
+        cmd = cli.engine_cmd("x", "/p", s["tools"])
+        self.assertEqual(cmd[cmd.index("--tools") + 1], "Skill,Read,Glob,WebSearch,WebFetch")
+        self.assertEqual(cmd[cmd.index("--allowedTools") + 1], "Read,Glob,WebSearch,WebFetch")
+        self.assertNotIn("--permission-mode", cmd)
 
 
 class Fisher(unittest.TestCase):

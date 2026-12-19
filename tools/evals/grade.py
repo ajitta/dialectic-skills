@@ -25,12 +25,15 @@ import tasks  # noqa: E402
 NL = "\n"
 MATERIAL_CAP = 60000
 CALL_CAP = 400
+RESULT_CAP = 4000
 FILE_CAP = 20000
 
 INSTRUCTIONS = """You grade one recorded run of an AI assistant against a list of assertions. Each assertion asks one
 observable thing about the run. Judge only from the record below, never from what the assistant might have meant.
 For each assertion answer met, missed or unknown (unknown only when the record cannot settle it), and quote the words
-of the record your verdict rests on, exactly as they stand there (an empty quote only for unknown).
+your verdict rests on, exactly as they stand in "The run" or "Files of the work folder at the end": the dialogue, a
+tool call or what came back to it, or a file. A quote from the task's material, the user's situation or the
+assertions does not count; an empty quote only for unknown.
 
 Answer with a JSON array and nothing else, one object per assertion, in this form:
 [{"id": "<assertion id>", "verdict": "met", "quote": "<exact words>"}]"""
@@ -72,14 +75,26 @@ def changed_files_text(trial):
     return NL.join(parts) or "(no file of the work folder was added, changed or removed)"
 
 
+def trimmed(text, cap):
+    """The text, cut at cap characters with the cut marked."""
+    return text if len(text) <= cap else text[:cap] + NL + "[cut: %d more characters]" % (len(text) - cap)
+
+
 def record_text(trial):
+    """The transcript as the grader reads it: the dialogue, then the main conversation's tool calls in order, each
+    with what came back to it (each result trimmed to RESULT_CAP, the trim marked)."""
     out = []
     for n, (who, text) in enumerate(trial.dialogue):
         out.append("### %s%s%s" % ("The user" if who == "user" else "The assistant", NL, text))
     calls = [c for c in trial.calls if c["main"]]
     if calls:
-        out.append("### The assistant's tool calls, in order")
-        out += ["- %s %s" % (c["name"], json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP]) for c in calls]
+        results = {r["id"]: r["text"] for r in trial.results if r["main"]}
+        out.append("### The assistant's tool calls in order, each with what came back to it")
+        for c in calls:
+            line = "- %s %s" % (c["name"], json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP])
+            if c["id"] in results:
+                line += NL + "  result:" + NL + trimmed(results[c["id"]], RESULT_CAP)
+            out.append(line)
     return (NL + NL).join(out)
 
 
@@ -145,8 +160,9 @@ def quote_found(quote, corpus_norm, corpus_loose, piece=8):
 
 
 def check_quotes(got, corpus):
-    """A model verdict counts only where its quote checks against the record (judging.md): met or missed with a
-    quote not found there becomes unknown."""
+    """A model verdict counts only where its quote checks against the transcript (judging.md): its replies, tool
+    calls and tool results, and the files it changed. A met or missed whose quote is not found there becomes
+    unknown."""
     norm = graders._norm(corpus)
     loose = graders._loose(norm)
     for g in got.values():
@@ -175,9 +191,8 @@ def grade_trial(folder, task_dir, items, base, tok):
     tries = 0
     if model_items:
         prompt = redact(prompt_for(trial, model_items, task_dir, today), trial.record)
-        persona = tasks.persona(task_dir, today) or ""
-        corpus = redact(NL.join([material_text(task_dir, today), persona, record_text(trial),
-                                 changed_files_text(trial)]), trial.record)
+        # the transcript only: a quote of the material or the persona shows nothing the run did
+        corpus = redact(NL.join([record_text(trial), changed_files_text(trial)]), trial.record)
         got = None
         while got is None and tries < GRADER_TRIES:
             tries += 1

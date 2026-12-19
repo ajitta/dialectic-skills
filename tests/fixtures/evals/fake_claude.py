@@ -9,8 +9,8 @@ the conversation holds FAKE_USER_TURNS replies (default 2), then "Thanks, that s
 A prompt left off the command line (after -p) is read from stdin, as the CLI does.
 FAKE_BAD, a comma list, spoils the stream: synced, account, model, fail, noskill, version, otherskill, touch (a Read
 of the login file in the home folder), leak (the token in the reply).
-FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG starts a child that sleeps and writes its
-pid to hang.pid in the work folder, then sleeps itself. FAKE_CLI_VERSION sets claude_code_version.
+FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG makes an engine call start a child that
+sleeps, write the child's pid to hang.pid in the work folder, and sleep itself. FAKE_CLI_VERSION sets claude_code_version.
 For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (default: the first 40 characters of the run's
 first message), FAKE_GRADER_FAIL=n fails the first n grader calls (counted in a file under FAKE_STATE).
 """
@@ -84,6 +84,11 @@ def plain(text):
 
 
 def main():
+    if os.environ.get("FAKE_HANG") and arg("--output-format") != "json":   # first, so a 1 s timeout finds it
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        with open("hang.pid", "w") as f:
+            f.write(str(child.pid))
+        time.sleep(30)
     sys.stdout.reconfigure(encoding="utf-8")
     message, plugin = prompt(), arg("--plugin-dir")
     if arg("--output-format") == "json":
@@ -123,10 +128,6 @@ def main():
                 tool("Skill", {"skill": "dia:" + first}, f.read())
     if "touch" in bad:
         tool("Read", {"file_path": os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")}, "denied")
-    if os.environ.get("FAKE_HANG"):
-        code = "import os,time; open('hang.pid','w').write(str(os.getpid())); time.sleep(120)"
-        subprocess.Popen([sys.executable, "-c", code])
-        time.sleep(120)
     if "otherskill" in bad:
         tool("Skill", {"skill": "simplify"}, "Loaded.")
     if os.environ.get("FAKE_WRITE"):

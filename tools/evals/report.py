@@ -13,8 +13,9 @@ An unknown verdict is read both ways (against the new text and for it); where th
 is INCOMPLETE until the trials are read. Capability assertions are reported as rates. A fault-<n> assertion, written
 so that a miss is an instance of the fault, gets the count of judging.md: one-sided Fisher's exact test on the last
 five of each side, an unknown counted as an instance and as none, shown only where both are under 0.05.
-The gate never passes on missing evidence: a label with no trials fails; an ungraded trial on either side, a side
-with no trials of an assertion, or two CLI versions among the trials compared leave it undecided.
+The gate never passes on missing evidence: a label with no trial that counts fails; an ungraded trial on either
+side or an assertion without verdicts leaves it incomplete, and two CLI versions among the trials the decision uses
+void it (older trials it does not use are named and left out).
 Exit 0 when the gate passes, 1 when it fails, 3 when it is flagged or undecided.
 """
 import argparse
@@ -35,8 +36,8 @@ MET, MISSED, UNKNOWN = "met", "missed", "unknown"
 
 def verdicts(folder):
     """What a label's folder holds: {assertion id: [verdicts in trial order]} of the graded trials that count,
-    the number of trials, void and ungraded ones, and the CLI versions of the trials that count."""
-    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=set())
+    the number of trials, void and ungraded ones, and the CLI version of each graded trial in order."""
+    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[])
     for _, path in trials_of(folder):
         out["trials"] += 1
         with open(os.path.join(path, "record.json"), encoding="utf-8") as f:
@@ -44,11 +45,11 @@ def verdicts(folder):
         if rec.get("void", True):   # a record without the key was cut short
             out["void"] += 1
             continue
-        out["cli"].add(str(rec.get("cli_version")))
         gpath = os.path.join(path, "grades.json")
         if not os.path.isfile(gpath):
             out["ungraded"] += 1
             continue
+        out["cli"].append(str(rec.get("cli_version")))
         with open(gpath, encoding="utf-8") as f:
             for k, g in json.load(f)["grades"].items():
                 out["verdicts"].setdefault(k, []).append(g["verdict"])
@@ -124,24 +125,34 @@ def report(items, released, new):
         if a["role"] == "regression":
             g = gate(r, n)
             gates.append(g)
-            shown = g.upper() if g in ("fail", "flag", "incomplete", "no trials") else g
+            shown = g.upper() if g in ("fail", "flag", "incomplete") else ("NO VERDICTS" if g == "no trials" else g)
         elif str(a["role"]).startswith("fault-"):
             verdict, detail = fault_count(r, n)
             shown = "count: %s (%s)" % (verdict, detail)
         else:
             shown = "reported"
         rows.append("| %s | %s | %s | %s | %s | %s |" % (a["id"], a["role"], a["kind"], rate(r), rate(n), shown))
-    if "fail" in gates or "no trials" in gates:
+    if "fail" in gates:
         overall = "fail"
     elif "flag" in gates:
         overall = "flag"
-    elif "incomplete" in gates:
+    elif "incomplete" in gates or "no trials" in gates:
         overall = "incomplete"
     elif "no baseline" in gates:
         overall = "none"
     else:
         overall = "pass"
     return NL.join(rows), overall
+
+
+def decision_versions(r, n):
+    """The CLI versions of the trials a decision uses (the last five of each side once both have five, else all),
+    and those of the trials it leaves out. Older trials on another CLI do not void a decision that does not use
+    them, so a rerun after an update can clear the gate."""
+    k = FIVE if len(r["cli"]) >= FIVE and len(n["cli"]) >= FIVE else None
+    used = (r["cli"][-k:] + n["cli"][-k:]) if k else (r["cli"] + n["cli"])
+    left = (r["cli"][:-k] + n["cli"][:-k]) if k else []
+    return sorted(set(used)), sorted(set(left))
 
 
 def to_five(side):
@@ -171,8 +182,8 @@ def main(argv=None):
     r = verdicts(os.path.join(base, a.released))
     n = verdicts(os.path.join(base, a.label)) if a.label.strip() else dict(trials=0)
     print("%s / %s: %s against %s" % (a.skill, a.task, a.label, a.released))
-    if not n["trials"]:
-        print("gate: FAIL (no trials under the label %r)" % a.label)
+    if not n["trials"] - n.get("void", 0):
+        print("gate: FAIL (no trial that counts under the label %r)" % a.label)
         return 1
     print("trials: released %d (%d void, %d ungraded); new %d (%d void, %d ungraded)" % (
         r["trials"], r["void"], r["ungraded"], n["trials"], n["void"], n["ungraded"]))
@@ -181,17 +192,20 @@ def main(argv=None):
     if r["ungraded"] or n["ungraded"]:
         print("gate: INCOMPLETE (grade the ungraded trials first; the gate does not pass on missing evidence)")
         return 3
-    versions = r["cli"] | n["cli"]
-    if len(versions) > 1:
-        print("gate: VOID (the trials compared ran on CLI versions %s against %s: run the released text again on "
-              "this CLI)" % (sorted(r["cli"]), sorted(n["cli"])))
+    used, left = decision_versions(r, n)
+    if left:
+        print("left out of the decision: trials on CLI %s" % ", ".join(left))
+    if len(used) > 1:
+        print("gate: VOID (the trials the decision uses ran on CLI versions %s: run more trials of each text on one "
+              "CLI until the trials used are all on it)" % ", ".join(used))
         return 3
     print({"pass": "gate: pass",
            "fail": "gate: FAIL (the new text misses in at least 4 of 5 where the released meets in at least 4 of 5, "
                    "or the new text has no counted trial)",
            "flag": "gate: FLAGGED (more trials of each text until each has five: %d more of the new, %d more of the "
                    "released; then grade and report again)" % (to_five(n), to_five(r)),
-           "incomplete": "gate: INCOMPLETE (an unknown verdict decides an assertion: read those trials)",
+           "incomplete": "gate: INCOMPLETE (an unknown verdict decides an assertion: read those trials; or an "
+                         "assertion has no verdicts: grade with --again)",
            "none": "gate: NO BASELINE (run and grade the released text on this task first)"}[overall])
     return {"pass": 0, "fail": 1, "flag": 3, "incomplete": 3, "none": 3}[overall]
 

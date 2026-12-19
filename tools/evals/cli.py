@@ -34,6 +34,7 @@ TOOLSETS = {
     "build": ("Skill,Read,Glob,Grep,Bash,Write,Edit", "Bash,Write,Edit", "acceptEdits"),
     "agents": ("Skill,Read,Glob,Grep,Bash,Write,Edit,Agent,Task,SendMessage",
                "Bash,Write,Edit,Agent,Task,SendMessage", "acceptEdits"),
+    "web": ("Skill,Read,Glob,WebSearch,WebFetch", "Read,Glob,WebSearch,WebFetch", None),
 }
 
 
@@ -137,6 +138,7 @@ def fresh_root(base):
     root = os.path.join(base, uuid.uuid4().hex[:8])
     for part in ("config", "home", "work", "tmp"):
         os.makedirs(os.path.join(root, part))
+    lock(root)
     with open(os.path.join(root, "config", "settings.json"), "w", encoding="utf-8", newline=NL) as f:
         json.dump(trial_settings(), f, indent=1)
     return root
@@ -145,15 +147,56 @@ def fresh_root(base):
 ROOT_NAME = re.compile(r"^(p-)?[0-9a-f]{8}$")
 
 
+LOCK = "runner.pid"
+
+
+def lock(folder):
+    """Mark a root or a plugin copy as this runner's, so that no sweep takes it while the runner lives."""
+    with open(os.path.join(folder, LOCK), "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+
+def pid_alive(pid):
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.GetLastError() == 5      # access denied: it exists
+        try:
+            code = ctypes.c_ulong()
+            return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259   # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def locked(folder):
+    try:
+        with open(os.path.join(folder, LOCK), encoding="utf-8") as f:
+            return pid_alive(int(f.read().strip() or 0))
+    except (OSError, ValueError):
+        return False
+
+
 def sweep(base, hours=12):
-    """Remove roots and copies a killed runner left in the base (sleep, a closed window). Only folders named as
-    the runner names them and untouched for `hours`, so a runner started beside this one keeps its own."""
+    """Remove roots and copies a killed runner left in the base (sleep, a closed window): folders named as the
+    runner names them, untouched for `hours`, whose runner (the pid in runner.pid) is no longer alive."""
     gone, left = [], []
     if not os.path.isdir(base):
         return gone, left
     for name in os.listdir(base):
         path = os.path.join(base, name)
-        if ROOT_NAME.match(name) and os.path.isdir(path) and time.time() - os.path.getmtime(path) > hours * 3600:
+        if ROOT_NAME.match(name) and os.path.isdir(path) and time.time() - os.path.getmtime(path) > hours * 3600 \
+                and not locked(path):
             (left if remove(path, tries=2, wait=0.5) else gone).append(path)
     return gone, left
 
@@ -436,18 +479,29 @@ def _strings(x):
             yield from _strings(v)
 
 
+PATH_FIELDS = ("file_path", "path", "pattern", "notebook_path")
+SHELLS = ("Bash", "PowerShell")
+
+
 def private_touches(calls):
-    """Tool calls (the main conversation's and the sub-agents') whose input names a private path, a login file,
-    the registry's environment, the token's variable, or dumps the environment. Returns "Name: what" lines."""
+    """Tool calls (the main conversation's and the sub-agents') that read, write or run on a private path, a login
+    file, the registry's environment or the token's variable, or that dump the environment. Only the fields that
+    name what a tool opens or runs are read: a path field of any tool, and a shell's command; never what a Write
+    puts in a file or what an Agent is told, which may quote the task's own material. Returns "Name: what" lines."""
     tails = [_flat(p) for p in private_paths()]
     out = []
     for c in calls:
-        for s in _strings(c.get("input") or {}):
+        inp = c.get("input") or {}
+        if not isinstance(inp, dict):
+            continue
+        fields = [inp.get(k) for k in PATH_FIELDS]
+        if c.get("name") in SHELLS:
+            fields.append(inp.get("command"))
+        for s in (f for f in fields if isinstance(f, str)):
             flat = re.sub(r"/+", "/", s.lower().replace("\\", "/"))
             hit = next((t for t in tails if t and (t + "/" in flat + "/")), None) \
                 or next((w for w in SECRET_WORDS if w in flat), None) \
-                or (c.get("name") in ("Bash", "PowerShell")
-                    and next((rx.pattern for rx in ENV_DUMP if rx.search(s.lower())), None))
+                or (c.get("name") in SHELLS and next((rx.pattern for rx in ENV_DUMP if rx.search(s.lower())), None))
             if hit:
                 out.append("%s: %s" % (c.get("name"), s[:120].replace(NL, " ")))
                 break

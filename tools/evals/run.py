@@ -322,6 +322,8 @@ def main(argv=None):
     if gone or left:
         print("swept %d stale root(s) from %s%s" % (len(gone), base, "; could not remove %s" % left if left else ""))
     holder = os.path.join(base, "p-" + uuid.uuid4().hex[:8])
+    os.makedirs(holder)
+    cli.lock(holder)   # no sweep of a runner started later takes this copy while this runner lives
     copy, build_rec, mark = None, None, None
     try:
         if not a.no_skill:
