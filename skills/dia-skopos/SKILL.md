@@ -6,7 +6,7 @@ metadata:
   version: "8.0.0"
 ---
 
-A request names a thing to make. Behind it stands a goal in the user's own work, and the two can come apart, as in the XY problem: the thing can be made well and still not bring the goal about. This skill puts both in front of the user before anything is made, so that they see where your interpretation departs from their words and decide which of the two the work is for.
+A request names a thing to make. Behind it stands a goal in the user's own work, and the two can come apart, as in the XY problem. This skill puts both in front of the user before anything is made, so that they see where your interpretation departs from their words and decide which of the two the work is for.
 
 ## What it works from
 

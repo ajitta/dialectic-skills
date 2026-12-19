@@ -6,7 +6,7 @@ metadata:
   version: "3.0.0"
 ---
 
-Call the dia skills for the user, so that they can act on what comes back knowing that it was made from the sources themselves and from their own words, that it is the skill's own reply and not your account of it, and, where a target was criticised and judged, that the critics worked apart from each other and from you. The thirteen dia skills are functions: each has one purpose, works from what it is handed and returns one thing, and none of them knows the others. This skill is the one that calls them. It holds what the calling side needs and no skill carries: the table of what each one needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised by independent agents and then judged by another.
+Call the dia skills for the user, so that they can act on what comes back knowing that it was made from the sources themselves and from their own words, that it is the skill's own reply and not your account of it, and, where a target was criticised and judged, that the critics worked apart from each other and from you. This skill calls the thirteen dia skills. It holds what the calling side needs and no skill carries: the table of what each one needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised by independent agents and then judged by another.
 
 ## What it works from
 

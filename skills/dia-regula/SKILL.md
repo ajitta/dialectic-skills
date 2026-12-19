@@ -28,7 +28,7 @@ What the text has to make a model do, in the user's own words. Anything you take
 ## Structure
 
 - A condition, limit or fallback that the model needs in order to reason about a step stands in the text the model reads for that step, and never in a file behind a pointer that it may not open, because a condition the model never reads cannot gate the step. A file behind a pointer holds only material that some paths need, and the wording of the pointer says when to open the file.
-- The definition of a concept, its rules and its caveats stand in one place. This is Rule 1 applied to a concept instead of a paragraph.
+- The definition of a concept, its rules and its caveats stand in one place.
 - A rule that sorts its input into more than two cases, or that carries an exception inside an exception, is written as a lead sentence followed by one labelled sub-item for each case, and the lead sentence with its sub-items counts as one paragraph under Rule 1. A reader then sees every case and notices one that is missing or left undefined, which a sentence that chains its cases with "except" and "unless" hides. The lead sentence holds the result and every condition, limit and reason the cases share, because a condition written on one sub-item guards only that line. Each sub-item is one whole expression for its case, and an exception to a case stands under that case. A breach of this item is such a rule written without its sub-items, or a condition that its cases share written on one of them.
 - A sequence is split only at a real context boundary, which is where the next part runs in a context that cannot see this one. What is handed across the boundary then states every condition the next part needs, including the receiver's role and the condition that says its task is finished, because a prompt handed to an agent is the whole context of the model that receives it. Within one context a split only scatters the rule.
 
@@ -41,11 +41,11 @@ What the text has to make a model do, in the user's own words. Anything you take
 
 ## Leads (not rules)
 
-- For a task that needs reasoning, a general instruction with its reason tends to work better than a hand-written step-by-step plan, so number steps or bullet items only where their order or completeness matters.
+- Match the degrees of freedom to the task: for a task that needs reasoning, a general instruction with its reason tends to work better than a hand-written step-by-step plan, so number steps or bullet items only where their order or completeness matters.
 - State the target behaviour rather than the ban, but keep a prohibition whose failure reproduces or that guards a hard constraint, together with its reason.
 - End each step on a condition that can be checked and says the step is finished, so that the model does not stop early.
 - Use a word the model already knows from training where it can replace a paragraph; a coined word needs its definition.
-- Leave examples out of a rule whose method the model should work out, because one worked example narrows its reasoning to that example. Where an example is needed, several varied ones teach fewer unintended patterns.
+- Leave examples out of a rule whose method the model should work out, because one worked example narrows its reasoning to that example. Where an example is needed, several varied ones (few-shot) teach fewer unintended patterns.
 
 ## What it does
 
@@ -61,7 +61,7 @@ What you do with the text follows from what the user asked for and, where they a
 
 The readers of a text decide its language, and this conversation does not. So text you write or edit is in the language the user set for it; where they set none, it keeps the language it already has; and new text with no language set is in the user's language.
 
-A change to existing text is either wording only or a change of meaning, which is a change in what a model that follows the text does. Adding or removing a reason is a change of meaning, because a model generalizes a rule from its reason (Rule 3). Make a change of meaning only where the user asked for it or a finding requires it. A change of meaning is measured only when a comparison of the old text with the new has been run that meets every condition in `references/evidence.md`; open that file before you call any change measured, because a test that passes without reaching the changed condition measures nothing. Every other change of meaning is unmeasured.
+A change to existing text is either wording only or a change of meaning, which is a change in what a model that follows the text does. Adding or removing a reason is a change of meaning (Rule 3). Make a change of meaning only where the user asked for it or a finding requires it. A change of meaning is measured only when a comparison of the old text with the new has been run that meets every condition in `references/evidence.md`; open that file before you call any change measured, because a test that passes without reaching the changed condition measures nothing. Every other change of meaning is unmeasured.
 
 `references/evidence.md` also holds what each Rule rests on. Open it for that when the user asks how strong a rule is or wants to change one.
 

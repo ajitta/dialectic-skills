@@ -10,7 +10,7 @@ Which methods count as "external verification" for each type of content. One cri
 | Facts, dates, a person's current position, recent events | Web search, then fetch a primary source | Unverifiable |
 | Quotations, citations, paper titles and authors | Fetch the original, or open a bibliographic record (publisher, DOI or library catalogue page) | Unverifiable. Exact titles and numbers in particular stay unverified however fluently they came to mind |
 | Statements about the user's system, code, or situation | Compare against files, logs, and user statements in the conversation | Unverifiable if there is nothing to compare against |
-| Missing requirements | Compare against the user's latest instructions | The instructions are themselves external evidence, so almost always possible |
+| Missing requirements | Compare against the user's latest instructions | Rarely: the instructions are themselves external evidence |
 | Logical leaps | Build a counterexample as concrete input and check it by calculation or execution | Unverifiable. A counterexample you cannot run is not grounds for an edit; list the leap among the unverified items with the counterexample |
 | Style, concision, tone | Compare against criteria the user supplied | Unverifiable. Leave as drafted |
 | Human feedback: requirements, scope, tone, audience, facts about the user's own system, code, or situation | Evidence in itself. If it conflicts with material in the conversation (pasted code, logs, docs), show the conflict before adopting it | - |
