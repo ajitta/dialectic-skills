@@ -33,6 +33,7 @@ They come from runs (`docs/spec.md` §3 item 8).
 
 Each was refuted from the records or decided on purpose. A run on the engine that shows otherwise is new evidence; reading alone is not.
 
+- Bringing back what spec §3 item 3 took out of the texts: dia-skopos's stop before changing what the request does not point to, dia-techne's backup copy of a file, dia-emend's case of no draft, dia-negative's `--target`, dia-adjudicate's second run in a separate agent, dia-regula's review by a sub-agent, dia-warrant's questioning mode, a menu of skills, and the panel's workflows.
 - Swapping one word for another where they name different concepts: the words in a text change what a model does (one word, "decides" for "settles", changed what a reply held back). `vocabulary.md` keeps such concepts apart.
 - dia-skopos stating success criteria for the work it proposes: review lines that settled the work became limits on it in five runs of five.
 - dia-techne dropping "how soon" (it is when the gain arrives, part of the goal's measure), choosing the way by what can be checked (it deepens a recorded fault), or stating beforehand what the output must hold (no difference in three runs).

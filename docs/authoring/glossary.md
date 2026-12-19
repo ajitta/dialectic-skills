@@ -45,8 +45,8 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | concise is key | add only what the model does not already have: "Claude is already very smart"; ask of each paragraph whether it justifies its tokens | a skill states what the engine would not do by default, and no more |
 | degrees of freedom | how prescriptive a text is, matched to how fragile the task is: prose, a pattern with parameters, an exact script | prose throughout: no step of these skills is fragile in that sense |
 | feedback loop | do, check against something, fix, repeat | a skill's outside check; dia-ratchet's rounds |
-| evaluation-driven development | observe the model fail without the skill, write evaluations and a baseline first, then the least text that passes | `judging.md` |
-| Claude A / Claude B | one instance helps write the skill, a fresh one uses it; what the second gets wrong goes back to the first | the blind reading and the runs |
+| evaluation-driven development | observe the model fail without the skill, write evaluations and a baseline first, then the least text that passes | the eval suite and the no-skill baseline (`judging.md`) |
+| Claude A / Claude B | one instance helps write the skill, a fresh one uses it; what the second gets wrong goes back to the first | the session writes; a blind reader and fresh trials use the text |
 
 ## Agents and workflows
 
@@ -63,28 +63,30 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 
 ## Evaluation
 
+These are the repository's terms for testing a skill (`judging.md`, `runs.md`).
+
 | Term | Meaning at Anthropic | Here |
 |---|---|---|
 | evaluation (eval) | an input given to a system, and grading logic applied to its output | |
-| task | one test case: inputs and success criteria | the task, its first message and its key |
-| trial | one attempt at a task; tasks are run in several trials because outputs vary | a run |
-| transcript | the complete record of a trial: outputs, tool calls, reasoning, intermediate results | a run's events |
-| outcome | the final state the trial leaves in the environment, apart from what the agent says it did | |
-| grader | logic that scores one aspect of the performance, possibly through several assertions | reader and checker |
-| assertion | one check a grader makes | a line of the key |
-| code-based grader | programmatic checks: string match, tests, static analysis, the outcome verified | the package tests; a run's validity checks |
-| model-based grader | a model scoring by a rubric, a comparison or natural-language assertions; calibrated against people | the reader and the checker |
-| human grader | expert review; costly, and what calibrates the others | the owner reading pairs |
-| reference solution | a known output that passes every grader, showing the task can be solved and the graders work | a recorded reply that meets the key |
-| success criteria | specific, measurable, achievable and relevant targets for the output | the key; no skill states them |
-| eval suite | a set of tasks with one broad goal | |
-| capability eval | hard tasks with a low pass rate, to see what can be improved | |
-| regression eval | tasks that used to pass and should keep passing near every time | |
-| pass@k, pass^k | at least one of k trials passes; all k pass | |
+| task | one test case: inputs and success criteria | a first message, its material, a persona for a dialogue, and assertions |
+| trial | one attempt at a task; tasks are run in several trials because outputs vary | one call of a skill on a task, made by `tools/evals/` |
+| transcript | the complete record of a trial: outputs, tool calls, reasoning, intermediate results | the trial's stream of events |
+| outcome | the final state the trial leaves in the environment, apart from what the agent says it did | files made or changed, graded beside the reply |
+| grader | logic that scores one aspect of the performance, possibly through several assertions | |
+| assertion | one check a grader makes | one observable thing, with a role: regression, capability or fault |
+| code-based grader | programmatic checks: string match, tests, static analysis, the outcome verified | run first |
+| model-based grader | a model scoring by a rubric, a comparison or natural-language assertions; calibrated against people | one per trial, for what code cannot check |
+| human grader | expert review; costly, and what calibrates the others | the owner: calibration, flagged trials, pairs when he asks |
+| reference solution | a known output that passes every grader, showing the task can be solved and the graders work | a recorded output for each assertion |
+| success criteria | specific, measurable, achievable and relevant targets for the output | a task's assertions; no skill states success criteria for its own work |
+| eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository |
+| capability eval, regression eval | hard tasks with a low pass rate, to improve on; tasks that used to pass and should keep passing | roles of assertions; only regression assertions gate a release |
+| pass@k, pass^k | at least one of k trials passes; all k pass | the gate asks pass^k of regression assertions |
 | saturation | an eval every solvable task of which passes, so it shows no more improvement | |
-| baseline | performance without the change under test; in the skill guide, the model without the skill | |
+| baseline | performance without the change under test; in the skill guide, the model without the skill | the stored trials of the released text, and once per skill the no-skill baseline |
+| ablation | (not in the sources; general usage) the same test with one part taken out, to see what that part does | a cut tested by the gate on the text without the sentence |
 | held-out set | tasks kept out of the iteration, to show that a change generalises | |
-| evaluation harness | the infrastructure that runs trials, records them, grades and aggregates | the runner in the batch folders |
+| evaluation harness | the infrastructure that runs trials, records them, grades and aggregates | `tools/evals/` |
 
 ## Where this repository departs from the guides, and why
 
