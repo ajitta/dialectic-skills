@@ -30,8 +30,9 @@ Every document here says what holds now. The reason for a change goes in its com
 
 ```bash
 python tools/package.py            # validate, then regenerate plugins/dia/ and both zips in releases/
-python tools/package.py --check    # validate; fail if the committed output lags the source
+python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
+python tools/evals/run.py <skill> <task> --text released|<rev> --trials N   # trials of the eval suite (tools/evals/README.md)
 ```
 
 Release: once the version bump is on `main` with green CI, push an annotated tag `vX.Y.Z`; `.github/workflows/release.yml` attaches both zips to the GitHub release.
@@ -49,7 +50,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - The table of contracts lives in `skills/dia/SKILL.md`, and `packaging/plugin-README.md` carries the same lines; a test holds them equal.
 - `plugins/dia/` and `releases/` are generated from `skills/`, `plugin-manifest.json` and `packaging/`. Edit the source, then regenerate; never edit generated output by hand.
 - A change to any shipped file (a skill file or `packaging/`) needs a new plugin `version` in `plugin-manifest.json`, and a changed skill also needs a new `metadata.version`.
-- `tools/package.py --check` holds the rule above against `git merge-base HEAD origin/main`; the build only warns, so a branch bumps once and can be rebuilt after it. Runs load a copy of `plugins/dia/`, not `skills/`: rebuild and confirm the new text is in `plugins/dia/` (grep or a hash) before any run.
+- `tools/package.py --check` holds the rule above against `git merge-base HEAD origin/main`; the build only warns, so a branch bumps once and can be rebuilt after it. Trials load a copy that `tools/evals/run.py` builds from a committed revision, so commit a text before it is tried.
 - Text files use LF line endings (`.gitattributes`). On Windows, write files with LF explicitly.
 
 ## Changing a skill

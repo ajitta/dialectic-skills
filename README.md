@@ -131,6 +131,7 @@ releases/dialectic-skills.zip   generated, shipped (top-level folder dia/)
 releases/dialectic-skills-openai.zip
                                 generated, OpenAI directory upload
 tools/package.py                validate and build (developer-only)
+tools/evals/                    run, grade and report trials of the eval suite (developer-only)
 tests/                          developer-only
 upstream/                       material the seven original skills were rebuilt from; never shipped
 docs/spec.md                    the package rules
@@ -141,7 +142,7 @@ docs/handoff.md                 the current state and what is open
 
 ```bash
 python tools/package.py            # validate, write plugins/dia/ and the zips
-python tools/package.py --check    # validate; fail if the committed output lags the source
+python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
 claude plugin validate --strict plugins/dia
 ```
