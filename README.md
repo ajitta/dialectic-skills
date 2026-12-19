@@ -54,9 +54,7 @@ Where you install decides where dia shows up. An install made on the web (claude
 3. In Customize › Plugins, open Discover, select `dia` (Dialectic Skills), and select Add.
 4. Type `/dia` in the message box. Fourteen entries should appear: the thirteen skills and `dia:dia`.
 
-Instead of steps 2 and 3 you can upload [`dialectic-skills.zip`](https://github.com/ajitta/dialectic-skills/releases/latest/download/dialectic-skills.zip) from the latest release with Customize › Plugins › Add › Upload plugin. An upload does not update itself.
-
-Claude desktop installs on that computer only. The mobile app has no install step: a plugin added on claude.ai reaches it through your account. Its `/` menu does not list plugin skills, so start the message with the skill's name.
+Every Claude app adds the repository `ajitta/dialectic-skills` the same way, and none needs a zip. Claude desktop installs on that computer only. In the mobile app, add it there too, or let an install made on claude.ai reach it through your account. Its `/` menu does not list plugin skills, so start the message with the skill's name.
 
 ### Codex and ChatGPT
 
