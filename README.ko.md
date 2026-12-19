@@ -125,7 +125,6 @@ packaging/plugin-README.md      source for plugins/dia/README.md
 packaging/openai/               OpenAI directory listing fields and images
 .claude-plugin/marketplace.json marketplace "dialectic-skills" -> ./plugins/dia
 plugins/dia/                    generated, shipped
-releases/dialectic-skills.zip   generated, shipped (top-level folder dia/)
 releases/dialectic-skills-openai.zip
                                 generated, OpenAI directory upload
 tools/package.py                validate and build (developer-only)
@@ -139,7 +138,7 @@ docs/handoff.md                 the current state and what is open
 ## 개발
 
 ```bash
-python tools/package.py            # validate, write plugins/dia/ and the zips
+python tools/package.py            # validate, write plugins/dia/ and the OpenAI zip
 python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
 claude plugin validate --strict plugins/dia

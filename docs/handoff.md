@@ -7,6 +7,7 @@ Batch paths are under `C:/Users/ajitta/work/dia-probes/`.
 ## Now
 
 - Plugin 8.1.0 is released: Anthropic's terms in `docs/authoring/glossary.md`; a standing eval suite and a regression gate in place of a batch per change (`judging.md`, `runs.md`), run by `tools/evals/`; the version check against git; listing text and the site brought to the words of 8.0.0; and cuts of what the engine does unprompted, released as wording edits after one review (`restructure-2026-12-20/`). No change waits. Work can also stand outside this file: before saying what is open, look at remote branches with no pull request, open issues, batch folders newer than this file, and Codex or cloud sessions.
+- Since 8.1.0 the Claude zip is not built: every Claude surface installs from the repository (the owner, 2026-12-20). The next release attaches only the OpenAI zip; 8.1.0's release keeps its two.
 - Next is the eval suite, in `C:/Users/ajitta/work/dia-probes/evals/`: three tasks a skill, converted from the tasks of earlier batches and the owner's use (dia-skopos and dia-techne first), each assertion with its reference solution; then the released text's stored baseline and the no-skill baseline. It needs a plan the owner approves (about 42 trials and 42 grader calls for the set).
 - **Installs:** his Claude Code and his Codex were on 8.0.0 before this release; an install stays behind until it is updated (README.md, "Update"). chatgpt.com (probably 7.2.0, from a copy on disk; a zip upload, which also reaches ChatGPT mobile) and claude.ai (last known 5.1.1; by Add marketplace, no zip, after removing any earlier upload) are his to update; how each surface updates is in `docs/spec.md` §7.6.
 
@@ -23,7 +24,6 @@ From the session records on his computer; count again before choosing a batch's 
 
 None of these has a planned trial. Each becomes an assertion of the eval suite when its skill's tasks are built.
 
-- **`releases/dialectic-skills.zip` serves no surface now:** every Claude surface installs from the repository (the owner, 2026-12-20); only the OpenAI zip is uploaded. Recommended: stop building it, with `tools/package.py`, the tests, `release.yml` and spec §4, §7 in one change.
 - **`tools/evals/` has made no real trial:** it is tested only against a fake CLI; its first-message check reads the CLI's session transcript in a form checked only on interactive sessions, and fails safe as void. Give it one independent code review before its first real trial.
 - **Cuts that wait for the no-skill baseline:** the sentence "What you could not find out stays unknown..." in dia-reductio, dia-warrant, dia-conjecture, dia-counterplan and dia-adjudicate; dia-warrant's four argumentation schemes put as Walton's critical questions; dia-emend's "a matter of taste is not a defect"; dia-negative's gloss of immanent critique (`restructure-2026-12-20/inv/w2-known.md`).
 

@@ -12,7 +12,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 
 - One plugin, `dia`, containing the skills named in §4.
 - Each skill is a function (§3). The skills are written for claude-opus-5-5 at effort high and run on it; no other model is run, and nothing is promised or disclaimed about one.
-- The package installs on Claude Code, claude.ai (web, desktop, mobile), Codex and ChatGPT: the manifests, the marketplace, both zips and `claude plugin validate --strict` hold.
+- The package installs on Claude Code, claude.ai (web, desktop, mobile), Codex and ChatGPT: the manifests, the marketplace, the OpenAI zip and `claude plugin validate --strict` hold. Every Claude surface installs from the marketplace; only ChatGPT takes a zip.
 - The material the first skills were rebuilt from is kept in `upstream/` as read-only provenance and never shipped.
 
 ## 3. The design
@@ -50,7 +50,7 @@ Names and forms:
 | Marketplace name (`.claude-plugin/marketplace.json`) | `dialectic-skills` |
 | Plugin `name` (namespace prefix) | `dia` |
 | Plugin `displayName` | `Dialectic Skills` |
-| Upload zips | `releases/dialectic-skills.zip`, `releases/dialectic-skills-openai.zip` |
+| Upload zip | `releases/dialectic-skills-openai.zip` (ChatGPT) |
 | Claude Code install | `/plugin marketplace add ajitta/dialectic-skills`, then `/plugin install dia@dialectic-skills` |
 
 The plugin `name` is the only field that sets the namespace, so the marketplace entry uses `dia` as well.
@@ -76,7 +76,7 @@ What each skill does is in its `skills/<skill>/SKILL.md` and that skill's `refer
 
 ### 7.1 What is shipped
 
-The shipped package (`plugins/dia/` and both zips in `releases/`) contains only:
+The shipped package (`plugins/dia/` and the OpenAI zip in `releases/`) contains only:
 
 - `.claude-plugin/plugin.json`, or in the OpenAI zip `.codex-plugin/plugin.json`;
 - `README.md`, generated from `packaging/plugin-README.md`;
@@ -128,7 +128,7 @@ dialectic-skills/
 ├── packaging/                       source: plugin README, OpenAI listing fields and images
 ├── .claude-plugin/marketplace.json  marketplace "dialectic-skills" -> ./plugins/dia
 ├── plugins/dia/                     generated, shipped (committed)
-├── releases/                        generated, shipped (committed): both zips
+├── releases/                        generated, shipped (committed): the OpenAI zip
 ├── tools/package.py, tools/evals/, tests/  developer-only
 ├── upstream/                        read-only provenance, never shipped
 ├── docs/                            this specification, the handoff, authoring/ (how a skill text is written, judged and run), the site's design notes; never shipped
@@ -145,7 +145,7 @@ dialectic-skills/
 - that the skills are the fourteen of §4, that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
 - that only `dia` names another skill;
 - the Hangul boundary (§6) and the forbidden paths and files (§7.1), and that nothing under `tools/` or `tests/` is shipped;
-- that `plugins/dia/` and both zips match the source byte for byte (the zips are reproducible: fixed timestamps and modes, LF line endings, stored entries);
+- that `plugins/dia/` and the OpenAI zip match the source byte for byte, and `releases/` holds nothing else (the zip is reproducible: fixed timestamps and modes, LF line endings, stored entries);
 - that, against `git merge-base HEAD origin/main` (or `HEAD^1` on `main`), changed shipped sources (`skills/`, `packaging/`, `plugin-manifest.json`) come with a new plugin `version`, because Claude Code updates an installed plugin only when its version changes, and each changed skill with a new `metadata.version`; without git or `origin/main` this check is skipped with a notice;
 - that every description carries its gate, that the table of contracts in `dia` and in the plugin README are one table, and that `README.ko.md` keeps `README.md`'s structure;
 - that the READMEs, the site and the manifests name no retired form.

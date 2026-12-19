@@ -29,13 +29,13 @@ Every document here says what holds now. The reason for a change goes in its com
 ## Commands
 
 ```bash
-python tools/package.py            # validate, then regenerate plugins/dia/ and both zips in releases/
+python tools/package.py            # validate, then regenerate plugins/dia/ and the OpenAI zip in releases/
 python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
 python tools/evals/run.py <skill> <task> --text released|<rev> --trials N   # trials of the eval suite (tools/evals/README.md)
 ```
 
-Release: once the version bump is on `main` with green CI, push an annotated tag `vX.Y.Z`; `.github/workflows/release.yml` attaches both zips to the GitHub release.
+Release: once the version bump is on `main` with green CI, push an annotated tag `vX.Y.Z`; `.github/workflows/release.yml` attaches the OpenAI zip to the GitHub release.
 
 The tools use the standard library only; the tests use PyYAML when it is installed. CI (`.github/workflows/check.yml`) runs them and `claude plugin validate --strict`.
 
@@ -44,7 +44,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - A skill text is written from the skill's purpose, in one order: what it is for, what it works from, what it does, what it returns (spec §3). It names no other dia skill; only `dia` names the others. It holds no protection of files, data or accounts, no limit on sending or installing, no paragraph for a particular caller.
 - A `SKILL.md` names no product and no other project. A reference names one only as the source of a claim or as what a measurement was made on.
 - `upstream/` is read-only provenance. Never edit it; its SHA-256 values in `upstream/README.md` must stay valid. It is never shipped, and it is not a baseline for current behaviour.
-- The shipped package (`plugins/dia/` and both zips in `releases/`) is instructions only: Markdown, YAML, JSON and the listing images. No scripts, hooks, binaries, MCP or LSP config.
+- The shipped package (`plugins/dia/` and the OpenAI zip in `releases/`) is instructions only: Markdown, YAML, JSON and the listing images. No scripts, hooks, binaries, MCP or LSP config.
 - No Hangul in `skills/`, `packaging/`, the manifests or `plugins/`. `tools/package.py` allows it only under `skills/<skill>/references/ko/`, which no skill uses now. The exceptions are `README.ko.md` and, in `docs/`, the owner's own words.
 - When `README.md` changes, change `README.ko.md` in the same commit; `tests/test_package.py` checks that it keeps the same structure.
 - The table of contracts lives in `skills/dia/SKILL.md`, and `packaging/plugin-README.md` carries the same lines; a test holds them equal.
@@ -57,7 +57,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 
 - No trial and no change to a skill text without the owner's approval of a written plan. `docs/authoring/judging.md` says how a skill is judged and what each kind of change must show before it is released.
 - The engine of every trial, grader, reviewer and simulated user is claude-opus-5-5.
-- Merging a new plugin version to `main` delivers it: every marketplace install updates to it. Say so when asking for the merge. The tag is a separate step and only attaches the zips.
+- Merging a new plugin version to `main` delivers it: every marketplace install updates to it. Say so when asking for the merge. The tag is a separate step and only attaches the zip.
 
 ## Review findings
 
