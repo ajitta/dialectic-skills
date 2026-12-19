@@ -3,7 +3,7 @@ name: dia-reductio
 description: Examines a position against its own commitments, by finding what it has to rely on and whether all of it can be true together. Use only when the message starts with dia-reductio, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "7.0.0"
+  version: "7.1.0"
 ---
 
 Test a position against its own commitments, so that the user can decide whether to keep it, narrow it or give part of it up, knowing what it has to rely on and whether all of that can be true together. Take what the position asserts, find everything it has to rely on, and look for a contradiction among those commitments. The examination gives the user three things they would not otherwise have: a commitment the position leans on that nobody had stated, the commitments that cannot all be true together, and what each way out of the contradiction would cost what rests on the position. With these it gives your own judgment.

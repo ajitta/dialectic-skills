@@ -33,7 +33,8 @@ The skills and manifests are Markdown, YAML and JSON. The publisher does not sep
 On Claude Code:
 
 ```
-/plugin install dia --marketplace ajitta/dialectic-skills
+/plugin marketplace add ajitta/dialectic-skills
+/plugin install dia@dialectic-skills
 ```
 
 Installation on the other surfaces and troubleshooting: https://github.com/ajitta/dialectic-skills

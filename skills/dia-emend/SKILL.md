@@ -3,7 +3,7 @@ name: dia-emend
 description: Reviews a draft once and returns one revision that fixes what is confirmed and marks what is only suspected. Use only when the message starts with dia-emend, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.0.0"
+  version: "6.1.0"
 ---
 
 Review a draft once and return one revision of it, so that the user has a draft that can reach its goal and can see what every change in it rests on. The revision fixes what has a confirmed basis, carries what you believe is wrong but could not check as a suspicion the user can see, and leaves everything else as drafted. This gives the user two things a rewrite does not: a review that examined the passages that looked right as well as those that looked wrong, and a revision that keeps what was checked apart from what you only believe.

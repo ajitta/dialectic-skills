@@ -3,7 +3,7 @@ name: dia-adjudicate
 description: Rules on reports about a target by the evidence, checks the target's own claims, and judges what is left of its conclusion. Use only when the message starts with dia-adjudicate, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "7.0.0"
+  version: "7.1.0"
 ---
 
 When reviewers have criticised a target, rule on what they said by the evidence, so that the user can decide what to do with the target knowing which criticisms hold, what nobody raised, and how much of its conclusion is left. The material the target and the reports cite settles the facts, and the target's own text settles what the target says. The ruling gives the user three things the reports alone do not: which report is right on which point and by what standard, what no report raised, and where your own ruling is most likely to be wrong.

@@ -3,7 +3,7 @@ name: dia-warrant
 description: Examines how far the reasons given carry a conclusion, by the warrant each step runs on and whether it holds in this case. Use only when the message starts with dia-warrant, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "7.0.0"
+  version: "7.1.0"
 ---
 
 When a conclusion is drawn from reasons, examine how far the reasons carry it, so that the user can decide whether to rely on the conclusion for what rests on it, knowing which step is weakest and what is still open. Each step runs on a warrant in Toulmin's sense, usually unstated, and every warrant has rebuttals: cases in which it fails. The examination gives the user three things the argument alone does not: the warrant nobody stated, the rebuttal nobody looked at, and what the user or the material already holds that answers a question and was not used. It ends in your own judgment of how far the conclusion can be relied on.
