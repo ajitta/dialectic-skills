@@ -21,7 +21,7 @@ Every document here says what holds now. The reason for a change goes in its com
 |---|---|
 | say what is open, or start work on a skill | `docs/handoff.md` |
 | change a description, a reference or the packaging | the section of `docs/spec.md` |
-| write or edit a skill text | `docs/authoring/frame.md` and `vocabulary.md`, then `judging.md` beside them |
+| write or edit a skill text | `docs/authoring/frame.md`, `glossary.md` and `vocabulary.md`, then `judging.md` beside them |
 | judge a reply, compare two texts, or plan or release a change to a skill | `docs/authoring/judging.md` |
 | plan, set up or read a run | `docs/authoring/runs.md`, with `judging.md` and `docs/handoff.md` |
 | change `site/` (a merge publishes it) | `docs/site/README.md`, then `DESIGN.md` and `PRODUCT.md` beside it |

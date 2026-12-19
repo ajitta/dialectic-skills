@@ -5,9 +5,9 @@ The words the skills and these documents use, one word for each concept. A skill
 Two kinds of term:
 
 - **The repository's terms** (§1, §2): the concepts the skills share or that collide between them.
-- **Terms of art** (§3): established words the engine already knows from its training. Where a skill describes such a concept at length, it uses the word instead and adds only what it does differently, because a known word carries the whole concept and steers by the meaning the model learned (dia-regula, Lead 4; the public guide, "write only what the model does not already know", `skill-guide.md` item 1).
+- **Terms of art** (§3): established words the engine already knows from its training. Where a skill describes such a concept at length, it uses the word instead and adds only what it does differently, because a known word carries the whole concept and steers by the meaning the model learned (dia-regula, Lead 4; the public guide's "concise is key", `glossary.md`).
 
-The rule of one term for each concept is the public guide's (`skill-guide.md` item 6) and dia-regula's Rule 4.
+The rule of one term for each concept is the public guide's (`glossary.md`, "consistent terminology") and dia-regula's Rule 4.
 
 Where Anthropic's own documentation names the same concept, its word is the term, and the Source column says so: the skill guide, the prompting guides, the Claude Code docs and the engineering posts on agents, context and evals, read on 2026-12-18. The engine has met those words in the harness it runs in. Where Anthropic's word names another concept, the term avoids it (§2, "Anthropic's words for other concepts").
 

@@ -1,6 +1,6 @@
 # Writing a skill text
 
-Read this before a skill text is written anew or edited. Every sentence a model reads is written in the wording that the engine (claude-opus-5-5) understands and acts on most surely, in the terms of `vocabulary.md`, and held against the public guide (`skill-guide.md`). A text written anew is written whole, not patched, and released by the rule "A rewrite" in `judging.md`. An edit keeps the conditions below and is released by its own kind there. The current texts are written this way; read one beside this file.
+Read this before a skill text is written anew or edited. Every sentence a model reads is written in the wording that the engine (claude-opus-5-5) understands and acts on most surely, in the terms of `vocabulary.md`, and held against Anthropic's guides (`glossary.md`). A text written anew is written whole, not patched, and released by the rule "A rewrite" in `judging.md`. An edit keeps the conditions below and is released by its own kind there. The current texts are written this way; read one beside this file.
 
 ## The frame
 
