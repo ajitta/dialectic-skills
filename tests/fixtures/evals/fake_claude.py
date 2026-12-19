@@ -6,13 +6,20 @@ it saw of its isolation), loads the skill the message starts with from the plugi
 result whose cost grows with each resumed turn. JSON mode (--output-format json): the grader when the prompt is a
 grading prompt (every assertion met, or FAKE_GRADER_VERDICT), else the simulated user, who says "I am not sure." until
 the conversation holds FAKE_USER_TURNS replies (default 2), then "Thanks, that settles it.".
-FAKE_BAD, a comma list, spoils the stream: synced, account, model, fail, noskill, version, otherskill.
-FAKE_WRITE names a file of the work folder to append a line to.
+A prompt left off the command line (after -p) is read from stdin, as the CLI does.
+FAKE_BAD, a comma list, spoils the stream: synced, account, model, fail, noskill, version, otherskill, touch (a Read
+of the login file in the home folder), leak (the token in the reply).
+FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG starts a child that sleeps and writes its
+pid to hang.pid in the work folder, then sleeps itself. FAKE_CLI_VERSION sets claude_code_version.
+For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (default: the first 40 characters of the run's
+first message), FAKE_GRADER_FAIL=n fails the first n grader calls (counted in a file under FAKE_STATE).
 """
 import json
 import os
 import re
+import subprocess
 import sys
+import time
 import uuid
 
 NL = "\n"
@@ -21,6 +28,25 @@ NL = "\n"
 def arg(name):
     a = sys.argv
     return a[a.index(name) + 1] if name in a else None
+
+
+def prompt():
+    a = sys.argv
+    i = a.index("-p")
+    if i + 1 < len(a) and not a[i + 1].startswith("--"):
+        return a[i + 1]
+    return sys.stdin.buffer.read().decode("utf-8")
+
+
+def grader_fails():
+    n = int(os.environ.get("FAKE_GRADER_FAIL", "0"))
+    if not n:
+        return False
+    path = os.path.join(os.environ["FAKE_STATE"], "grader-calls")
+    calls = int(open(path).read()) if os.path.exists(path) else 0
+    with open(path, "w") as f:
+        f.write(str(calls + 1))
+    return calls < n
 
 
 def emit(ev):
@@ -35,18 +61,23 @@ def tool(name, inp, result):
           "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": result}]}})
 
 
-def plain(prompt):
+def plain(text):
     if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
         print(json.dumps({"is_error": True, "result": "Not logged in"}))
         return
-    if prompt.startswith("You grade one recorded run"):
-        section = prompt.split("## The assertions", 1)[-1]
+    if text.startswith("You grade one recorded run"):
+        if grader_fails():
+            print(json.dumps({"is_error": True, "result": "API Error"}))
+            return
+        section = text.split("## The assertions", 1)[-1]
         ids = re.findall(r"^- id (\S+):", section, re.M)
         verdict = os.environ.get("FAKE_GRADER_VERDICT", "met")
-        out = [{"id": i, "verdict": verdict, "quote": "fake quote"} for i in ids]
+        run = text.split("### The user", 1)[-1].strip()
+        quote = os.environ.get("FAKE_GRADER_QUOTE", run[:40])
+        out = [{"id": i, "verdict": verdict, "quote": quote} for i in ids]
         print(json.dumps({"result": "```json" + NL + json.dumps(out) + NL + "```", "total_cost_usd": 0.02}))
         return
-    n = prompt.count("THE ASSISTANT:")
+    n = text.count("THE ASSISTANT:")
     done = n >= int(os.environ.get("FAKE_USER_TURNS", "2"))
     print(json.dumps({"result": "Thanks, that settles it." if done else "YOU: I am not sure.",
                       "total_cost_usd": 0.01, "model": arg("--model"), "effort": arg("--effort")}))
@@ -54,7 +85,7 @@ def plain(prompt):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    message, plugin = arg("-p"), arg("--plugin-dir")
+    message, plugin = prompt(), arg("--plugin-dir")
     if arg("--output-format") == "json":
         return plain(message)
     bad = set(filter(None, os.environ.get("FAKE_BAD", "").split(",")))
@@ -76,12 +107,12 @@ def main():
     if "synced" in bad:
         plugins.append({"name": "notes@synced", "version": "1"})
     settings = os.path.join(config, "settings.json")
-    emit({"type": "system", "subtype": "init", "session_id": session, "claude_code_version": "fake-1",
+    emit({"type": "system", "subtype": "init", "session_id": session, "claude_code_version": os.environ.get("FAKE_CLI_VERSION", "fake-1"),
           "model": "claude-other" if "model" in bad else arg("--model"), "plugins": plugins,
           "skills": ["anthropic-skills:pdf"] if "account" in bad else [],
           "fake_env": {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR",
                                                        "ENABLE_CLAUDEAI_MCP_SERVERS", "TMP")},
-          "fake_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
+          "fake_token_is_the_runners": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") == "fake-token",
           "fake_settings": open(settings, encoding="utf-8").read() if os.path.isfile(settings) else None,
           "fake_args": sys.argv[1:]})
     first = message.split()[0] if message.split() else ""
@@ -90,12 +121,20 @@ def main():
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as f:
                 tool("Skill", {"skill": "dia:" + first}, f.read())
+    if "touch" in bad:
+        tool("Read", {"file_path": os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")}, "denied")
+    if os.environ.get("FAKE_HANG"):
+        code = "import os,time; open('hang.pid','w').write(str(os.getpid())); time.sleep(120)"
+        subprocess.Popen([sys.executable, "-c", code])
+        time.sleep(120)
     if "otherskill" in bad:
         tool("Skill", {"skill": "simplify"}, "Loaded.")
     if os.environ.get("FAKE_WRITE"):
         with open(os.environ["FAKE_WRITE"], "a", encoding="utf-8") as f:
             f.write("A line the fake added." + NL)
     reply = "(fake reply %d to: %s)" % (turn, message[:40])
+    if "leak" in bad:
+        reply += " " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "")
     emit({"type": "assistant", "parent_tool_use_id": None, "message": {"content": [{"type": "text", "text": reply}]}})
     emit({"type": "result", "subtype": "success", "is_error": "fail" in bad, "session_id": session, "result": reply,
           "total_cost_usd": round(0.5 * turn, 2), "permission_denials": []})

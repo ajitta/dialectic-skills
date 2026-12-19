@@ -211,7 +211,8 @@ def copy_material(src, dst, today):
 # ------------------------------------------------------------------------------------------------------------ tasks
 
 def read(path):
-    with open(path, encoding="utf-8") as f:
+    """A task file; a byte-order mark (PowerShell 5.1 writes one) is dropped."""
+    with open(path, encoding="utf-8-sig") as f:
         return f.read()
 
 

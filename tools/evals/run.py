@@ -195,7 +195,8 @@ def run_trial(ctx, out):
     rec = dict(skill=ctx["skill"], task=ctx["task"], label=ctx["label"], text=ctx["text"], no_skill=ctx["no_skill"],
                build=ctx["build"], model=cli.MODEL, effort=cli.ENGINE_EFFORT,
                user_effort=cli.USER_EFFORT if ctx["persona"] else None, today=today.isoformat(), tools=s["tools"],
-               fake_cli=bool(cli.fake_cli()), base_problems=ctx["base_problems"])
+               fake_cli=bool(cli.fake_cli()), base_problems=ctx["base_problems"],
+               void=True)   # until every check has passed: a trial cut short never counts
     turns, dialogue, user_cost, user_failed = [], [], 0.0, False
     try:
         rec["material"] = tasks.copy_material(os.path.join(ctx["task_dir"], "material"), work, today)
@@ -261,11 +262,24 @@ def run_trial(ctx, out):
         shutil.copytree(work, os.path.join(out, "work"), ignore=shutil.ignore_patterns(".git"))
     except Exception as e:   # the record says so; the trial is void
         rec.update(runner_error=repr(e), void=True, dialogue=dialogue)
+    except BaseException as e:   # interrupted (Ctrl-C): written as void, then the batch stops
+        rec.update(runner_error="interrupted: %r" % e, void=True, dialogue=dialogue)
+        raise
     finally:
+        leftover = cli.remove(root)
+        if leftover:
+            rec["leftover"] = leftover
         write(os.path.join(out, "record.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
         write(os.path.join(out, "dialogue.md"), (NL + NL).join(
             "## %s%s%s" % ("User" if who == "user" else "Assistant", NL + NL, t) for who, t in dialogue) + NL)
-        cli.remove(root)
+        leaked = cli.scrub(out, tok)
+        if leaked:   # the token reached the record: replaced, and the trial does not count
+            with open(os.path.join(out, "record.json"), encoding="utf-8") as f:
+                rec = json.load(f)
+            rec["void"] = True
+            rec.setdefault("void_checks", []).append(["the token appears nowhere in the trial's files", False,
+                                                      ", ".join(leaked)])
+            write(os.path.join(out, "record.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
     return rec
 
 
@@ -304,6 +318,9 @@ def main(argv=None):
     except (tasks.TaskError, cli.Stop) as e:
         print("STOP: %s" % e)
         return 2
+    gone, left = cli.sweep(base)
+    if gone or left:
+        print("swept %d stale root(s) from %s%s" % (len(gone), base, "; could not remove %s" % left if left else ""))
     holder = os.path.join(base, "p-" + uuid.uuid4().hex[:8])
     copy, build_rec, mark = None, None, None
     try:

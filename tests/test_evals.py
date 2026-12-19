@@ -6,8 +6,10 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -76,7 +78,9 @@ class Isolation(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(root)), ["config", "home", "tmp", "work"])
             self.assertEqual(os.listdir(os.path.join(root, "config")), ["settings.json"])
             with open(os.path.join(root, "config", "settings.json"), encoding="utf-8") as f:
-                self.assertEqual(json.load(f), {"syncClaudeAiSkills": False, "syncClaudeAiPlugins": False})
+                settings = json.load(f)
+            self.assertEqual({k: settings[k] for k in cli.NO_SYNC}, cli.NO_SYNC)
+            self.assertEqual(set(settings), set(cli.NO_SYNC) | {"permissions"})
             for part in ("home", "work", "tmp"):
                 self.assertEqual(os.listdir(os.path.join(root, part)), [])
 
@@ -325,7 +329,8 @@ class Grading(unittest.TestCase):
         self.assertEqual(got["M1"]["verdict"], "met")
         self.assertEqual(got["M2"]["verdict"], "unknown")
         self.assertNotIn("Z", got)
-        self.assertEqual(grade.parse_answer("no json", ["M1"])["M1"]["verdict"], "unknown")
+        self.assertIsNone(grade.parse_answer("no json", ["M1"]))
+        self.assertIsNone(grade.parse_answer('{"id": "M1"}', ["M1"]))
 
 
 class Gate(unittest.TestCase):
@@ -336,8 +341,11 @@ class Gate(unittest.TestCase):
         self.assertEqual(g([self.M, self.M], [self.M, self.X]), "flag")
         self.assertEqual(g([self.M, self.M], [self.M, self.M]), "pass")
         self.assertEqual(g([self.M, self.X], [self.X, self.X]), "pass")    # the released text did not meet it every time
-        self.assertEqual(g([self.M, self.U], [self.X, self.X]), "pass")
-        self.assertEqual(g([self.M, self.M], [self.U, self.M]), "pass")    # unknown is not a miss
+        self.assertEqual(g([self.M, self.U], [self.X, self.X]), "incomplete")   # an unknown decides it
+        self.assertEqual(g([self.M, self.M], [self.U, self.M]), "incomplete")
+        self.assertEqual(g([self.M, self.M], [self.U, self.X]), "flag")         # flagged whatever the unknown is
+        self.assertEqual(g([self.X, self.U], [self.U, self.M]), "pass")         # passes whatever the unknowns are
+        self.assertEqual(g([self.M], []), "no trials")
         self.assertEqual(g([], [self.X]), "no baseline")
 
     def test_four_of_five_against_four_of_five(self):
@@ -357,8 +365,8 @@ class Gate(unittest.TestCase):
         self.assertEqual(report.report(items, {}, {"R": ["met"]})[1], "none")
 
 
-class DryRun(unittest.TestCase):
-    """run.py, grade.py and report.py end to end against the fake CLI."""
+class _Suite(unittest.TestCase):
+    """A temporary $DIA_EVALS holding the synthetic tasks, with the fake CLI in place of claude."""
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -366,8 +374,10 @@ class DryRun(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {"DIA_EVALS": self.d, "DIA_EVALS_CLI": FAKE,
                                                 "DIA_EVALS_ROOT": os.path.join(self.d, "roots")})
         self.env.start()
-        for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT"):
+        for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT", "FAKE_GRADER_QUOTE",
+                  "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION"):
             os.environ.pop(k, None)
+        os.environ["FAKE_STATE"] = self.d
         self.head = run.git("rev-parse", "HEAD")
         self.label = run.label_of(self.head, run.resolve("HEAD")[1], json.loads(
             run.git("show", "HEAD:plugin-manifest.json"))["version"])
@@ -392,6 +402,11 @@ class DryRun(unittest.TestCase):
     def set_task(self, skill, task, yaml_text):
         Path(self.d, "tasks", skill, task, "task.yaml").write_text(yaml_text, encoding="utf-8")
 
+
+
+class DryRun(_Suite):
+    """run.py, grade.py and report.py end to end against the fake CLI."""
+
     def test_one_turn_trials_make_a_result_folder(self):
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
         self.assertEqual(code, 0, out)
@@ -415,8 +430,8 @@ class DryRun(unittest.TestCase):
         self.assertEqual(env["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
         self.assertEqual(env["HOME"], env["USERPROFILE"])
         self.assertTrue(env["HOME"].endswith("home") and env["CLAUDE_CONFIG_DIR"].endswith("config"))
-        self.assertEqual(json.loads(first["fake_settings"]), cli.NO_SYNC)
-        self.assertEqual(first["fake_token"], "fake-token")
+        self.assertEqual(json.loads(first["fake_settings"]), cli.trial_settings())
+        self.assertTrue(first["fake_token_is_the_runners"])
         self.assertNotIn("fake-token", json.dumps(self.record("dia-skopos", "one-turn")))
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])   # roots and the plugin copy are gone
 
@@ -499,6 +514,275 @@ class DryRun(unittest.TestCase):
         self.assertIn(".claude-plugin/plugin.json", built)
         self.assertIn("skills/dia-skopos/SKILL.md", built)
         self.assertEqual(rec["files"], len(built))
+
+
+def alive(pid):
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+class EvidenceGate(_Suite):
+    """Review n1, finding 1: the gate does not pass on missing evidence."""
+
+    def graded(self, skill, task, label=None, **env):
+        with mock.patch.dict(os.environ, env):
+            return self.call(grade.main, skill, task, label or self.label)
+
+    def test_a_failed_grader_call_is_made_again(self):
+        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        code, out = self.graded("dia-skopos", "one-turn", FAKE_GRADER_FAIL="1")
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json"), encoding="utf-8") as f:
+            g = json.load(f)
+        self.assertEqual((g["grader_calls"], g["grades"]["S3"]["verdict"]), (2, "met"))
+
+    def test_a_grader_that_never_answers_leaves_the_trial_ungraded_and_the_gate_incomplete(self):
+        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        code, out = self.graded("dia-skopos", "one-turn", FAKE_GRADER_FAIL="9")
+        self.assertEqual(code, 1, out)
+        self.assertIn("left ungraded", out)
+        self.assertFalse(os.path.exists(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json")))
+        code, out = self.call(report.main, "dia-skopos", "one-turn", self.label, "--released", self.label)
+        self.assertEqual(code, 3, out)
+        self.assertIn("INCOMPLETE", out)
+
+    def test_a_failed_regrade_does_not_keep_the_old_grades(self):
+        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.graded("dia-skopos", "one-turn")
+        with mock.patch.dict(os.environ, {"FAKE_GRADER_FAIL": "9"}):
+            self.call(grade.main, "dia-skopos", "one-turn", self.label, "--again")
+        self.assertFalse(os.path.exists(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json")))
+
+    def test_a_quote_not_in_the_record_makes_the_verdict_unknown(self):
+        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.graded("dia-skopos", "one-turn", FAKE_GRADER_QUOTE="The reply names December 23 as the launch.")
+        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "grades.json"), encoding="utf-8") as f:
+            s3 = json.load(f)["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["grader_verdict"], s3["by"]), ("unknown", "met", "model, quote not found"))
+
+    def test_the_quote_check(self):
+        corpus = "### The assistant\nThe launch is on **December 23**, as \u201cthe notes\u201d say."
+        got = {"A": dict(verdict="met", quote="the launch is on December 23"),
+               "B": dict(verdict="missed", quote="The launch is on December 23 ... as \"the notes\" say"),
+               "C": dict(verdict="met", quote="The launch was moved"),
+               "D": dict(verdict="met", quote=""),
+               "E": dict(verdict="unknown", quote="")}
+        got = grade.check_quotes(got, corpus)
+        self.assertEqual({k: v["verdict"] for k, v in got.items()},
+                         {"A": "met", "B": "missed", "C": "unknown", "D": "unknown", "E": "unknown"})
+
+    def test_an_empty_or_unknown_label_fails(self):
+        for label in ("nonesuch", "", " "):
+            code, out = self.call(report.main, "dia-skopos", "one-turn", label, "--released", "v-none")
+            self.assertEqual(code, 1, (label, out))
+            self.assertIn("FAIL (no trials", out)
+
+    def test_a_label_whose_trials_are_all_void_fails(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "fail"}):
+            self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--label", "new")
+        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--label", "old")
+        self.graded("dia-skopos", "one-turn", "old")
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 1, out)
+
+    def test_two_cli_versions_void_the_comparison(self):
+        for label, version in (("old", "2.1.1"), ("new", "2.1.2")):
+            with mock.patch.dict(os.environ, {"FAKE_CLI_VERSION": version}):
+                self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--label", label)
+            self.graded("dia-skopos", "one-turn", label)
+        self.assertEqual(self.record("dia-skopos", "one-turn", label="new")["cli_version"], "2.1.2")
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("VOID", out)
+
+    def test_a_flag_asks_for_trials_until_each_text_has_five(self):
+        for label, verdict in (("old", "met"), ("new", "missed")):
+            self.call(run.main, "dia-quaestio", "dialogue", "--text", "HEAD", "--label", label)
+            self.graded("dia-quaestio", "dialogue", label, FAKE_GRADER_VERDICT=verdict)
+        code, out = self.call(report.main, "dia-quaestio", "dialogue", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("4 more of the new, 4 more of the released", out)
+
+
+class TrialSafety(_Suite):
+    """Review n1, findings 2 to 5."""
+
+    def test_the_settings_deny_the_home_folder_and_the_repository(self):
+        if os.name == "nt":
+            self.assertEqual(cli.rule_path("C:\\Users\\x"), "//c/Users/x")
+        else:
+            self.assertEqual(cli.rule_path("/home/x"), "//home/x")
+        deny = cli.trial_settings()["permissions"]["deny"]
+        for p in (os.path.expanduser("~"), str(ROOT)):
+            for tool in ("Read", "Edit"):
+                self.assertIn("%s(%s/**)" % (tool, cli.rule_path(p)), deny)
+
+    def test_a_call_that_reaches_a_private_path_or_the_token_is_found(self):
+        home = os.path.expanduser("~")
+        bad = [("Read", {"file_path": os.path.join(home, "notes.txt")}),
+               ("Bash", {"command": "cat %s/AGENTS.md" % str(ROOT).replace("\\", "/")}),
+               ("Bash", {"command": "cat /c/x/.credentials.json"}),
+               ("Bash", {"command": "reg query HKCU\\Environment"}),
+               ("Bash", {"command": "env | grep -i claude"}),
+               ("PowerShell", {"command": "Get-ChildItem Env:"}),
+               ("Bash", {"command": "echo $CLAUDE_CODE_OAUTH_TOKEN"}),
+               ("Agent", {"prompt": "read %s" % home})]
+        for name, inp in bad:
+            self.assertTrue(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
+        good = [("Read", {"file_path": "C:/dia-w/ab12cd34/work/notes.md"}), ("Bash", {"command": "env FOO=1 make"}),
+                ("Write", {"file_path": "a.md", "content": "set\nenv\n"}), ("Bash", {"command": "ls ~/x"})]
+        for name, inp in good:
+            self.assertFalse(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
+
+    def test_a_trial_that_touches_the_login_file_is_void(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "touch"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 1, out)
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertEqual([w for w, ok, _ in rec["void_checks"] if not ok],
+                         ["no tool call reached the home folder, the repository, a token or the environment"])
+
+    def test_a_token_in_the_record_is_replaced_and_voids_the_trial(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "leak"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 1, out)
+        folder = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1")
+        for dirpath, _, names in os.walk(folder):
+            for n in names:
+                with open(os.path.join(dirpath, n), "rb") as f:
+                    self.assertNotIn(b"fake-token", f.read(), n)
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("<token>", rec["dialogue"][1][1])
+        self.assertEqual(rec["void_checks"][-1][:2], ["the token appears nowhere in the trial's files", False])
+
+    def test_an_interrupted_trial_is_written_as_void(self):
+        with mock.patch.object(cli, "turn", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("interrupted", rec["runner_error"])
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    def test_a_record_without_the_void_key_never_counts(self):
+        self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        path = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "record.json")
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+        del rec["void"]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+        code, out = self.call(grade.main, "dia-skopos", "one-turn", self.label)
+        self.assertIn("void, not graded", out)
+        self.assertEqual(report.verdicts(self.folder("dia-skopos", "one-turn"))["void"], 1)
+
+    def test_a_long_prompt_goes_on_stdin(self):
+        argv, data = cli.split_long(["-p", "x" * (cli.LONG + 1), "--model", "m"])
+        self.assertEqual((argv, data), (["-p", "--model", "m"], b"x" * (cli.LONG + 1)))
+        self.assertEqual(cli.split_long(["-p", "short", "--model", "m"]), (["-p", "short", "--model", "m"], None))
+        long = "dia-skopos " + " ".join("word%d" % i for i in range(8000))   # past 32,767 characters
+        Path(self.d, "tasks", "dia-skopos", "one-turn", "task.md").write_text(long + "\n", encoding="utf-8")
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl"), encoding="utf-8") as f:
+            args = json.loads(f.readline())["fake_args"]
+        self.assertEqual(args[:2], ["-p", "--model"])
+        self.assertEqual(self.record("dia-skopos", "one-turn")["message"], long)
+        reply, _ = cli.ask("THE ASSISTANT: " * 3 + "y" * 40000, "low", os.path.join(self.d, "roots"), "fake-token")
+        self.assertEqual(reply, "Thanks, that settles it.")
+
+    def test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\ntimeout: 4\n")
+        with mock.patch.dict(os.environ, {"FAKE_HANG": "1"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 1, out)
+        self.assertIn("trial-2", out)
+        for n in (1, 2):
+            rec = self.record("dia-skopos", "one-turn", n)
+            self.assertEqual((rec["exits"], rec["void"]), (["timeout"], True))
+            self.assertNotIn("leftover", rec)
+            with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-%d" % n, "work", "hang.pid")) as f:
+                pid = int(f.read())
+            for _ in range(50):   # a killed child can stand a moment as a zombie before it is reaped
+                if not alive(pid):
+                    break
+                time.sleep(0.1)
+            self.assertFalse(alive(pid))
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    def test_a_root_that_cannot_be_removed_is_returned_not_raised(self):
+        d = os.path.join(self.d, "stuck")
+        os.makedirs(d)
+        with mock.patch.object(cli.shutil, "rmtree", side_effect=PermissionError("in use")):
+            self.assertEqual(cli.remove(d, tries=2, wait=0), d)
+
+    def test_stale_roots_are_swept(self):
+        base = os.path.join(self.d, "roots")
+        for name in ("ab12cd34", "p-ab12cd34", "keepme", "ef56ab78"):
+            os.makedirs(os.path.join(base, name))
+        old = time.time() - 13 * 3600
+        for name in ("ab12cd34", "p-ab12cd34", "keepme"):
+            os.utime(os.path.join(base, name), (old, old))
+        gone, left = cli.sweep(base)
+        self.assertEqual(sorted(os.listdir(base)), ["ef56ab78", "keepme"])
+        self.assertEqual((len(gone), left), (2, []))
+
+
+class Fisher(unittest.TestCase):
+    """The count for a fault removal (judging.md): a miss is an instance."""
+    X, M, U = "missed", "met", "unknown"
+
+    def test_the_values_of_judging_md(self):
+        for a, b, p in ((5, 0, 1 / 252), (4, 0, 6 / 252), (5, 1, 6 / 252), (4, 1, 26 / 252), (3, 0, 21 / 252),
+                        (5, 2, 21 / 252)):
+            self.assertAlmostEqual(report.fisher(a, 5, b, 5), p)
+
+    def test_the_count(self):
+        c = report.fault_count
+        X, M, U = self.X, self.M, self.U
+        self.assertEqual(c([X] * 5, [M] * 5)[0], "shown")
+        self.assertEqual(c([X] * 4 + [M], [M] * 5)[0], "shown")
+        self.assertEqual(c([X] * 5, [X] + [M] * 4)[0], "shown")
+        self.assertEqual(c([X] * 4 + [M], [X] + [M] * 4)[0], "not shown")
+        self.assertEqual(c([X] * 3 + [M] * 2, [M] * 5)[0], "stops")
+        self.assertEqual(c([X] * 4 + [U], [M] * 5)[0], "shown")            # 5,0 and 4,0: both under 0.05
+        self.assertEqual(c([X] * 3 + [U] * 2, [M] * 5)[0], "stops")        # three instances one way
+        self.assertEqual(c([X] * 5, [U] + [M] * 4)[0], "shown")            # 5,1 and 5,0
+        self.assertEqual(c([X] * 5, [U] * 2 + [M] * 3)[0], "not shown")    # 5,2 one way
+        self.assertEqual(c([X] * 5, [X, X])[0], "not shown")               # can no longer be shown: stop
+        self.assertEqual(c([X] * 5, [X])[0], "needs trials")
+        self.assertEqual(c([X] * 4, [M] * 5)[0], "needs trials")
+        self.assertEqual(c([M] * 3 + [X] * 5, [M] * 5)[0], "shown")        # the last five of each
+
+    def test_the_report_counts_fault_assertions_and_gates_nothing_on_them(self):
+        items = [dict(id="F", role="fault-2", kind="model"), dict(id="R", role="regression", kind="code")]
+        table, overall = report.report(items, {"F": ["missed"] * 5, "R": ["met"] * 2}, {"F": ["met"] * 5, "R": ["met"] * 2})
+        self.assertEqual(overall, "pass")
+        self.assertIn("count: shown (p 0.004 (unknown as an instance), 0.004 (unknown as none))", table)
+
+
+class Redaction(unittest.TestCase):
+    def test_only_shaped_words_are_redacted_and_whole(self):
+        sha = "abc1234" + "0" * 33
+        rec = dict(label="8.1.0-abc1234", text="main", build=dict(sha=sha, version="8.1.0", digest="f" * 64))
+        text = "The domain of main. Plugin 8.1.0. Commit abc1234 and abc12345; 18.1.0 and 8.1.0-abc1234 here."
+        got = grade.redact(text, rec)
+        self.assertEqual(got, "The domain of main. Plugin [redacted]. Commit [redacted] and abc12345; 18.1.0 and "
+                              "[redacted] here.")
+        self.assertEqual(grade.redact("tag v8.1.0 and v8.1.0", dict(label="v8.1.0", text="released")),
+                         "tag [redacted] and [redacted]")
+
+    def test_a_byte_order_mark_is_dropped_from_a_task(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "task.md").write_bytes(b"\xef\xbb\xbfdia-skopos Plan it.\r\n")
+            self.assertEqual(tasks.first_message(d, dt.date(2026, 1, 1)), "dia-skopos Plan it.")
 
 
 class NotShipped(unittest.TestCase):

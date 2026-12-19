@@ -6,7 +6,9 @@ Writes trial-<n>/grades.json: {assertion id: {"verdict": met|missed|unknown, "qu
 trial is not graded. The grader is claude-opus-5-5 at effort high with no plugin and no tools, through cli.ask (so
 DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's
 dialogue and tool calls, and the model assertions; never the label, the version, the revision or the digest. Dates in
-the task are resolved with the day the trial ran.
+the task are resolved with the day the trial ran. A model verdict whose quote is not found in what the grader was
+given becomes unknown. A call that gives no JSON answer is made once more; if that fails too, the trial is left
+ungraded (no grades.json, exit 1) and report.py calls the comparison incomplete.
 """
 import argparse
 import datetime as dt
@@ -95,32 +97,70 @@ def prompt_for(trial, model_items, task_dir, today):
     return (NL + NL).join(parts)
 
 
+SHAPED = re.compile(r"^(v?\d+\.\d+\.\d+(-[0-9a-f]{7,40})?|[0-9a-f]{7,64})$")
+
+
 def redact(prompt, record):
-    """Nothing in the prompt may tell which text ran."""
+    """Nothing in the prompt may tell which text ran: the build's sha, digest and version, and the label or text
+    where it has the shape of a tag, a version or a sha, each as a whole word. A free-form label or branch name is
+    left alone, so that the words of the run are not cut up."""
     build = record.get("build") or {}
-    for word in sorted({record.get("label"), record.get("text"), build.get("sha"), (build.get("sha") or "")[:7],
-                        build.get("digest"), build.get("version")} - {None, "", "released"}, key=len, reverse=True):
-        prompt = prompt.replace(word, "[redacted]")
+    words = {build.get("sha"), (build.get("sha") or "")[:7], build.get("digest"), build.get("version")}
+    words |= {w for w in (record.get("label"), record.get("text")) if w and SHAPED.match(str(w))}
+    for word in sorted(words - {None, ""}, key=len, reverse=True):
+        prompt = re.sub(r"(?<![\w.-])%s(?![\w-]|\.\w)" % re.escape(word), "[redacted]", prompt)
     return prompt
 
 
 def parse_answer(text, ids):
+    """The grader's verdicts by id, or None when its answer holds no JSON array (a failed call)."""
     m = re.search(r"\[.*\]", text or "", re.S)
-    got = {}
+    if not m:
+        return None
     try:
-        for x in json.loads(m.group(0)) if m else []:
-            if isinstance(x, dict) and str(x.get("id")) in ids:
-                v = str(x.get("verdict", "")).strip().lower()
-                got[str(x["id"])] = dict(verdict=v if v in ("met", "missed", "unknown") else "unknown",
-                                         quote=str(x.get("quote", "")), by="model")
+        answer = json.loads(m.group(0))
     except ValueError:
-        pass
+        return None
+    if not isinstance(answer, list):
+        return None
+    got = {}
+    for x in answer:
+        if isinstance(x, dict) and str(x.get("id")) in ids:
+            v = str(x.get("verdict", "")).strip().lower()
+            got[str(x["id"])] = dict(verdict=v if v in ("met", "missed", "unknown") else "unknown",
+                                     quote=str(x.get("quote", "")), by="model")
     for i in ids:
         got.setdefault(i, dict(verdict="unknown", quote="the grader gave no answer for it", by="model"))
     return got
 
 
+def quote_found(quote, corpus_norm, corpus_loose, piece=8):
+    """The quote stands in what the grader was given, normalised as graders.quotes_in_tool_results does; a quote
+    cut by an ellipsis is checked piece by piece."""
+    whole = graders._norm(quote or "")
+    if len(whole) < 3:
+        return False
+    pieces = [p for p in (graders._norm(x) for x in graders.CUT.split(quote)) if len(p) >= piece] or [whole]
+    return all(p in corpus_norm or (graders._loose(p) and graders._loose(p) in corpus_loose) for p in pieces)
+
+
+def check_quotes(got, corpus):
+    """A model verdict counts only where its quote checks against the record (judging.md): met or missed with a
+    quote not found there becomes unknown."""
+    norm = graders._norm(corpus)
+    loose = graders._loose(norm)
+    for g in got.values():
+        if g["verdict"] in ("met", "missed") and not quote_found(g["quote"], norm, loose):
+            g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found")
+    return got
+
+
+GRADER_TRIES = 2
+
+
 def grade_trial(folder, task_dir, items, base, tok):
+    """Grades one trial and writes grades.json. Returns None, writing nothing, when the grader call fails
+    every time: the trial stays ungraded and report.py says so."""
     trial = graders.Trial(folder, task_dir)
     today = dt.date.fromisoformat(trial.record["today"])
     grades, cost = {}, 0.0
@@ -132,12 +172,23 @@ def grade_trial(folder, task_dir, items, base, tok):
                 v, q = "unknown", "grader error: %r" % e
             grades[a["id"]] = dict(verdict=v, quote=q, by="code")
     model_items = [a for a in items if a["kind"] == "model"]
+    tries = 0
     if model_items:
         prompt = redact(prompt_for(trial, model_items, task_dir, today), trial.record)
-        text, cost = cli.ask(prompt, cli.GRADER_EFFORT, base, tok)
-        grades.update(parse_answer(text, [a["id"] for a in model_items]))
+        persona = tasks.persona(task_dir, today) or ""
+        corpus = redact(NL.join([material_text(task_dir, today), persona, record_text(trial),
+                                 changed_files_text(trial)]), trial.record)
+        got = None
+        while got is None and tries < GRADER_TRIES:
+            tries += 1
+            text, c = cli.ask(prompt, cli.GRADER_EFFORT, base, tok)
+            cost += c or 0
+            got = parse_answer(text, [a["id"] for a in model_items]) if text else None
+        if got is None:
+            return None
+        grades.update(check_quotes(got, corpus))
     out = dict(grades=grades, grader_model=cli.MODEL if model_items else None,
-               grader_effort=cli.GRADER_EFFORT if model_items else None, grader_cost=cost,
+               grader_effort=cli.GRADER_EFFORT if model_items else None, grader_cost=cost, grader_calls=tries,
                graded_on=dt.date.today().isoformat())
     with open(os.path.join(folder, "grades.json"), "w", encoding="utf-8", newline=NL) as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
@@ -176,22 +227,29 @@ def main(argv=None):
         print("STOP: %s" % e)
         return 2
     folder = os.path.join(home, "results", a.skill, a.task, a.label)
-    done = 0
+    done, failed = 0, 0
     for n, path in trials_of(folder):
         if a.trial and n != a.trial:
             continue
         with open(os.path.join(path, "record.json"), encoding="utf-8") as f:
-            if json.load(f).get("void"):
+            if json.load(f).get("void", True):   # a record without the key was cut short
                 print("trial-%d: void, not graded" % n)
                 continue
-        if os.path.isfile(os.path.join(path, "grades.json")) and not a.again:
-            continue
+        gpath = os.path.join(path, "grades.json")
+        if os.path.isfile(gpath):
+            if not a.again:
+                continue
+            os.remove(gpath)   # a failed regrade leaves the trial ungraded, not graded by the old prompt
         out = grade_trial(path, tdir, items, base, tok)
+        if out is None:
+            failed += 1
+            print("trial-%d: the grader gave no answer in %d calls; left ungraded" % (n, GRADER_TRIES), flush=True)
+            continue
         done += 1
         print("trial-%d: %s; grader $%s" % (n, ", ".join("%s %s" % (k, v["verdict"]) for k, v in out["grades"].items()),
                                            out["grader_cost"]), flush=True)
-    print("%d trial(s) graded in %s" % (done, folder))
-    return 0
+    print("%d trial(s) graded in %s%s" % (done, folder, "; %d left ungraded" % failed if failed else ""))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

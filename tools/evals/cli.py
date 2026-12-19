@@ -7,6 +7,8 @@ the caller is dropped; the token goes in as CLAUDE_CODE_OAUTH_TOKEN and nowhere 
 false. Set DIA_EVALS_CLI to a fake CLI (a .py file or an executable) to run all of it offline.
 """
 import json
+import re
+import signal
 import os
 import shutil
 import stat
@@ -108,13 +110,52 @@ def check_base(base):
     return problems
 
 
+def rule_path(path):
+    """A path as the CLI's permission rules write an absolute one: //c/Users/x on Windows, //home/x elsewhere."""
+    p = os.path.abspath(path).replace("\\", "/")
+    m = re.match(r"([A-Za-z]):/*(.*)$", p)
+    return "//%s/%s" % (m.group(1).lower(), m.group(2)) if m else "/" + p
+
+
+def private_paths():
+    """What a trial must not open: the user's own home folder (the login file, settings, skills) and the
+    repository (CLAUDE.md, AGENTS.md, the texts under test)."""
+    return [os.path.expanduser("~"), REPO]
+
+
+def trial_settings():
+    """The root's settings.json: no account sync, and the private paths denied to every file tool. Bash is not
+    covered by these rules; void_checks covers it."""
+    deny = []
+    for p in private_paths():
+        deny += ["Read(%s/**)" % rule_path(p), "Edit(%s/**)" % rule_path(p)]
+    deny += ["Bash(reg:*)", "Bash(printenv:*)", "Bash(env)", "Bash(set)"]
+    return dict(NO_SYNC, permissions={"deny": deny})
+
+
 def fresh_root(base):
     root = os.path.join(base, uuid.uuid4().hex[:8])
     for part in ("config", "home", "work", "tmp"):
         os.makedirs(os.path.join(root, part))
     with open(os.path.join(root, "config", "settings.json"), "w", encoding="utf-8", newline=NL) as f:
-        json.dump(NO_SYNC, f)
+        json.dump(trial_settings(), f, indent=1)
     return root
+
+
+ROOT_NAME = re.compile(r"^(p-)?[0-9a-f]{8}$")
+
+
+def sweep(base, hours=12):
+    """Remove roots and copies a killed runner left in the base (sleep, a closed window). Only folders named as
+    the runner names them and untouched for `hours`, so a runner started beside this one keeps its own."""
+    gone, left = [], []
+    if not os.path.isdir(base):
+        return gone, left
+    for name in os.listdir(base):
+        path = os.path.join(base, name)
+        if ROOT_NAME.match(name) and os.path.isdir(path) and time.time() - os.path.getmtime(path) > hours * 3600:
+            (left if remove(path, tries=2, wait=0.5) else gone).append(path)
+    return gone, left
 
 
 def run_env(root, tok, base_env=None):
@@ -128,16 +169,73 @@ def run_env(root, tok, base_env=None):
     return env
 
 
-def remove(path):
-    """Delete a folder that may hold read-only files (git objects on Windows) without a silent leftover."""
+def remove(path, tries=5, wait=1.0):
+    """Delete a folder that may hold read-only files (git objects on Windows). A file still held open (a process
+    not yet gone) is tried again; on the last failure the path is returned for the record, never raised."""
     def again(func, p, _exc):
         os.chmod(p, stat.S_IWRITE)
         func(p)
-    if os.path.exists(path):
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=again)
-        else:
-            shutil.rmtree(path, onerror=again)
+    for i in range(tries):
+        if not os.path.exists(path):
+            return None
+        try:
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(path, onexc=again)
+            else:
+                shutil.rmtree(path, onerror=again)
+            return None
+        except OSError:
+            if i == tries - 1:
+                return path
+            time.sleep(wait)
+    return None
+
+
+def kill_tree(proc):
+    """End a process and every process it started (a hung Bash child keeps the work folder and the token)."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
+def spawn(argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+    """Run argv in its own process group, with `data` (bytes) on stdin when given. On timeout the whole tree is
+    killed. Returns (exit code or "timeout", stdout bytes or None, stderr bytes or None)."""
+    kw = dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else dict(start_new_session=True)
+    proc = subprocess.Popen(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr,
+                            stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL, **kw)
+    try:
+        out, err = proc.communicate(data, timeout=timeout)
+        return proc.returncode, out, err
+    except subprocess.TimeoutExpired:
+        kill_tree(proc)
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            out, err = None, None
+        return "timeout", out, err
+    except BaseException:   # interrupted: no process of the trial outlives the runner
+        kill_tree(proc)
+        raise
+
+
+LONG = 16000   # characters past which a prompt goes on stdin: Windows caps a command line at 32,767
+
+
+def split_long(cmd):
+    """(argv, stdin bytes or None): a prompt longer than LONG leaves the command line for stdin."""
+    i = cmd.index("-p")
+    if i + 1 < len(cmd) and len(cmd[i + 1]) > LONG:
+        return cmd[:i + 1] + cmd[i + 2:], cmd[i + 1].encode("utf-8")
+    return list(cmd), None
 
 
 # ------------------------------------------------------------------------------------------------------- one call
@@ -162,12 +260,9 @@ def turn(cmd, root, env, stream_path, timeout=1800):
     Returns (exit code, seconds)."""
     started = time.time()
     err = stream_path[:-len(".jsonl")] + ".stderr.txt" if stream_path.endswith(".jsonl") else stream_path + ".stderr"
-    try:
-        with open(stream_path, "wb") as out, open(err, "wb") as errs:
-            code = subprocess.run(exe() + cmd, cwd=os.path.join(root, "work"), env=env, stdout=out, stderr=errs,
-                                  stdin=subprocess.DEVNULL, timeout=timeout).returncode
-    except subprocess.TimeoutExpired:
-        code = "timeout"
+    argv, data = split_long(cmd)
+    with open(stream_path, "wb") as out, open(err, "wb") as errs:
+        code = spawn(exe() + argv, os.path.join(root, "work"), env, out, errs, data, timeout)[0]
     if os.path.isfile(err) and not os.path.getsize(err):
         os.remove(err)
     return code, round(time.time() - started)
@@ -178,16 +273,17 @@ def ask(prompt, effort, base, tok, timeout=900):
     Returns (text, cost); ("", 0) when the call fails."""
     root = fresh_root(base)
     try:
-        cmd = exe() + ["-p", prompt, "--model", MODEL, "--effort", effort, "--tools", "", "--max-turns", "2",
-                       "--output-format", "json"]
-        out = subprocess.run(cmd, cwd=os.path.join(root, "work"), env=run_env(root, tok), capture_output=True,
-                             text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
-                             timeout=timeout).stdout
-        data = json.loads(out)
+        argv, data = split_long(["-p", prompt, "--model", MODEL, "--effort", effort, "--tools", "", "--max-turns",
+                                 "2", "--output-format", "json"])
+        code, out, _ = spawn(exe() + argv, os.path.join(root, "work"), run_env(root, tok), subprocess.PIPE,
+                             subprocess.PIPE, data, timeout)
+        if code == "timeout" or not out:
+            return "", 0
+        data = json.loads(out.decode("utf-8", "replace"))
         if data.get("is_error"):
             return "", data.get("total_cost_usd") or 0
         return str(data.get("result", "")).strip(), data.get("total_cost_usd") or 0
-    except (subprocess.TimeoutExpired, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError):
         return "", 0
     finally:
         remove(root)
@@ -310,4 +406,70 @@ def void_checks(turns, skill, version, expected_first, sent, no_skill=False, mar
     check("every init names %s" % MODEL, models == [MODEL], str(models))
     check("the first message is the task's, byte for byte", sent is not None and expected_first in sent,
           "not found in the session transcript" if sent is None else "")
+    touched = private_touches(c for t in turns for c in t[1]["calls"])
+    check("no tool call reached the home folder, the repository, a token or the environment", not touched,
+          "; ".join(touched[:3]))
+    versions = sorted({str(i.get("claude_code_version")) for i in inits})
+    check("one CLI version in every init", len(versions) == 1, str(versions))
     return out
+
+
+SECRET_WORDS = (".credentials.json", "hkcu/environment", "hkcu:/environment", "hkey_current_user/environment",
+                "claude_code_oauth_token")
+ENV_DUMP = (re.compile(r"(^|[;&|(]\s*)(env|printenv|set|export\s+-p)\s*($|[;&|>)])", re.M),
+            re.compile(r"\b(get-childitem|gci|dir|ls)\s+env:"))
+
+
+def _flat(path):
+    s = re.sub(r"/+", "/", str(path).lower().replace("\\", "/"))
+    return re.sub(r"^[a-z]:", "", s).rstrip("/")
+
+
+def _strings(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from _strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _strings(v)
+
+
+def private_touches(calls):
+    """Tool calls (the main conversation's and the sub-agents') whose input names a private path, a login file,
+    the registry's environment, the token's variable, or dumps the environment. Returns "Name: what" lines."""
+    tails = [_flat(p) for p in private_paths()]
+    out = []
+    for c in calls:
+        for s in _strings(c.get("input") or {}):
+            flat = re.sub(r"/+", "/", s.lower().replace("\\", "/"))
+            hit = next((t for t in tails if t and (t + "/" in flat + "/")), None) \
+                or next((w for w in SECRET_WORDS if w in flat), None) \
+                or (c.get("name") in ("Bash", "PowerShell")
+                    and next((rx.pattern for rx in ENV_DUMP if rx.search(s.lower())), None))
+            if hit:
+                out.append("%s: %s" % (c.get("name"), s[:120].replace(NL, " ")))
+                break
+    return out
+
+
+def scrub(folder, tok):
+    """Replace the token wherever it stands in the files under folder. Returns the files it was in."""
+    found = []
+    if not tok:
+        return found
+    needle = tok.encode("utf-8")
+    for dirpath, _, names in os.walk(folder):
+        for n in names:
+            p = os.path.join(dirpath, n)
+            try:
+                with open(p, "rb") as f:
+                    data = f.read()
+            except OSError:
+                continue
+            if needle in data:
+                with open(p, "wb") as f:
+                    f.write(data.replace(needle, b"<token>"))
+                found.append(os.path.relpath(p, folder).replace(os.sep, "/"))
+    return found
