@@ -5,9 +5,14 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
+import stat
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -73,10 +78,18 @@ class Isolation(unittest.TestCase):
     def test_a_fresh_root_holds_only_the_no_sync_settings(self):
         with tempfile.TemporaryDirectory() as d:
             root = cli.fresh_root(d)
-            self.assertEqual(sorted(os.listdir(root)), ["config", "home", "tmp", "work"])
-            self.assertEqual(os.listdir(os.path.join(root, "config")), ["settings.json"])
+            self.assertEqual(sorted(os.listdir(root)), ["config", "home", "runner.pid", "tmp", "work"])
+            self.assertEqual(Path(root, "runner.pid").read_text(encoding="utf-8"), str(os.getpid()))
+            self.assertEqual(sorted(os.listdir(os.path.join(root, "config"))), ["hook", "settings.json"])
+            self.assertEqual(sorted(os.listdir(os.path.join(root, "config", "hook"))),
+                             ["cli.py", "hook.py", "private.json"])
             with open(os.path.join(root, "config", "settings.json"), encoding="utf-8") as f:
-                self.assertEqual(json.load(f), {"syncClaudeAiSkills": False, "syncClaudeAiPlugins": False})
+                settings = json.load(f)
+            self.assertEqual({k: settings[k] for k in cli.NO_SYNC}, cli.NO_SYNC)
+            self.assertEqual(set(settings), set(cli.NO_SYNC) | {"permissions", "hooks"})
+            self.assertIn("Edit(%s/**)" % cli.rule_path(os.path.join(root, "config")), settings["permissions"]["deny"])
+            command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            self.assertTrue(command.endswith('/config/hook/hook.py"'), command)
             for part in ("home", "work", "tmp"):
                 self.assertEqual(os.listdir(os.path.join(root, part)), [])
 
@@ -102,6 +115,59 @@ class Isolation(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--resume") + 1], "s1")
         self.assertEqual(cmd[cmd.index("--add-dir") + 1], "/p/dia")
         self.assertNotIn("--plugin-dir", cli.engine_cmd("x", None, "chat"))
+
+
+class Token(unittest.TestCase):
+    def test_the_token_comes_from_the_environment_or_the_registry_and_never_the_login_file(self):
+        real_open = open
+        opened = []
+
+        def watch(path, *a, **k):
+            opened.append(str(path))
+            return real_open(path, *a, **k)
+        with mock.patch.object(cli, "fake_cli", lambda: None), mock.patch("builtins.open", watch):
+            with mock.patch.dict(os.environ, {"DIA_EVALS_TOKEN": "from-env"}), \
+                    mock.patch.object(cli, "registry_token", lambda: "from-registry"):
+                self.assertEqual(cli.token(), "from-env")
+            with mock.patch.dict(os.environ, {"DIA_EVALS_TOKEN": ""}), \
+                    mock.patch.object(cli, "registry_token", lambda: "from-registry"):
+                self.assertEqual(cli.token(), "from-registry")
+            with mock.patch.dict(os.environ, {"DIA_EVALS_TOKEN": ""}), \
+                    mock.patch.object(cli, "registry_token", lambda: None):
+                with self.assertRaises(cli.Stop) as e:
+                    cli.token()
+                self.assertIn("HKCU\\Environment", str(e.exception))
+        self.assertFalse([p for p in opened if "credentials" in p], opened)
+        if os.name != "nt":
+            self.assertIsNone(cli.registry_token())
+
+    def test_the_login_files_tokens_are_read_only_for_the_scrub(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, ".claude"))
+            Path(d, ".claude", ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+                "accessToken": "sk-ant-oat01-" + "a" * 20, "refreshToken": "sk-ant-ort01-" + "b" * 20,
+                "expiresAt": 1, "scopes": ["user:inference"]}}), encoding="utf-8")
+            with mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", d)), \
+                    mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}):
+                secrets = cli.login_secrets()
+            self.assertEqual(secrets, ["sk-ant-oat01-" + "a" * 20, "sk-ant-ort01-" + "b" * 20])
+            out = os.path.join(d, "trial")
+            os.makedirs(out)
+            Path(out, "turn-1.jsonl").write_text("x sk-ant-ort01-%s y" % ("b" * 20), encoding="utf-8")
+            Path(out, "other.txt").write_text("clean", encoding="utf-8")
+            self.assertEqual(cli.scrub(out, ["fake-token"] + secrets), ["turn-1.jsonl"])
+            self.assertEqual(Path(out, "turn-1.jsonl").read_text(encoding="utf-8"), "x <token> y")
+            self.assertEqual(cli.secret_hits("a sk-ant-oat01-%s" % ("a" * 20), secrets), 1)
+        with mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", os.path.join(os.sep, "no-such"))), \
+                mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}):
+            self.assertEqual(cli.login_secrets(), [])
+
+    def test_the_settings_deny_every_users_claude_folder_and_the_extra_paths(self):
+        deny = cli.trial_settings([os.path.join("/x", "denied")])["permissions"]["deny"]
+        users = cli.rule_path(os.path.dirname(os.path.expanduser("~")))
+        self.assertIn("Read(%s/*/.claude/**)" % users, deny)
+        self.assertIn("Edit(%s/*/.claude/**)" % users, deny)
+        self.assertIn("Read(%s/**)" % cli.rule_path("/x/denied"), deny)
 
 
 class VoidChecks(unittest.TestCase):
@@ -219,14 +285,31 @@ class Yaml(unittest.TestCase):
             bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n")               # no from
             bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n"
                 "- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n")    # id twice
+            bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n  quote_from: replies\n")
+            bad("- id: A\n  kind: code\n  check: no_request_echo\n  role: capability\n  from: x\n"
+                "  quote_from: results\n")
+            Path(d, "assertions.yaml").write_text("- id: A\n  kind: model\n  ask: q\n  role: fault\n  from: x\n",
+                                                  encoding="utf-8")
+            with self.assertRaises(tasks.TaskError) as e:
+                tasks.assertions(d)
+            self.assertIn("a fault-<n> assertion is written so that a miss is an instance of the fault", str(e.exception))
+            Path(d, "assertions.yaml").write_text(
+                "- id: A\n  kind: model\n  ask: q\n  role: fault-1\n  from: x\n  quote_from: results\n",
+                encoding="utf-8")
+            self.assertEqual(tasks.assertions(d)[0]["quote_from"], "results")
         for t in ("dia-skopos/one-turn", "dia-quaestio/dialogue"):
             self.assertTrue(tasks.assertions(str(FIXTURES / "tasks" / t)))
 
 
 def make_trial(d, replies, first="dia-skopos Plan the launch of the community site by Friday", results=(),
-               files=(), calls=(), skill="dia-skopos"):
+               files=(), calls=(), skill="dia-skopos", pairs=()):
     events = [init()] + [{"type": "assistant", "parent_tool_use_id": None, "message": {"content": [
         {"type": "tool_use", "id": "c%d" % i, "name": n, "input": inp}]}} for i, (n, inp) in enumerate(calls)]
+    for i, (n, inp, out) in enumerate(pairs):
+        events += [{"type": "assistant", "parent_tool_use_id": None, "message": {"content": [
+                       {"type": "tool_use", "id": "p%d" % i, "name": n, "input": inp}]}},
+                   {"type": "user", "parent_tool_use_id": None, "message": {"content": [
+                       {"type": "tool_result", "tool_use_id": "p%d" % i, "content": out}]}}]
     events += [{"type": "user", "parent_tool_use_id": None, "message": {"content": [
         {"type": "tool_result", "tool_use_id": "r", "content": [{"type": "text", "text": r}]}]}} for r in results]
     events.append(result(replies[-1]))
@@ -241,6 +324,7 @@ def make_trial(d, replies, first="dia-skopos Plan the launch of the community si
 
 class Graders(unittest.TestCase):
     def setUp(self):
+        self.icacls = []
         self.d = tempfile.mkdtemp()
 
     def tearDown(self):
@@ -325,7 +409,8 @@ class Grading(unittest.TestCase):
         self.assertEqual(got["M1"]["verdict"], "met")
         self.assertEqual(got["M2"]["verdict"], "unknown")
         self.assertNotIn("Z", got)
-        self.assertEqual(grade.parse_answer("no json", ["M1"])["M1"]["verdict"], "unknown")
+        self.assertIsNone(grade.parse_answer("no json", ["M1"]))
+        self.assertIsNone(grade.parse_answer('{"id": "M1"}', ["M1"]))
 
 
 class Gate(unittest.TestCase):
@@ -336,8 +421,11 @@ class Gate(unittest.TestCase):
         self.assertEqual(g([self.M, self.M], [self.M, self.X]), "flag")
         self.assertEqual(g([self.M, self.M], [self.M, self.M]), "pass")
         self.assertEqual(g([self.M, self.X], [self.X, self.X]), "pass")    # the released text did not meet it every time
-        self.assertEqual(g([self.M, self.U], [self.X, self.X]), "pass")
-        self.assertEqual(g([self.M, self.M], [self.U, self.M]), "pass")    # unknown is not a miss
+        self.assertEqual(g([self.M, self.U], [self.X, self.X]), "incomplete")   # an unknown decides it
+        self.assertEqual(g([self.M, self.M], [self.U, self.M]), "incomplete")
+        self.assertEqual(g([self.M, self.M], [self.U, self.X]), "flag")         # flagged whatever the unknown is
+        self.assertEqual(g([self.X, self.U], [self.U, self.M]), "pass")         # passes whatever the unknowns are
+        self.assertEqual(g([self.M], []), "no trials")
         self.assertEqual(g([], [self.X]), "no baseline")
 
     def test_four_of_five_against_four_of_five(self):
@@ -357,22 +445,91 @@ class Gate(unittest.TestCase):
         self.assertEqual(report.report(items, {}, {"R": ["met"]})[1], "none")
 
 
-class DryRun(unittest.TestCase):
-    """run.py, grade.py and report.py end to end against the fake CLI."""
+REAL_BUILD = run.build
+REAL_SPAWN = cli.spawn
+_fake_spec = importlib.util.spec_from_file_location("fake_claude_in_process", FAKE)
+FAKE_MODULE = importlib.util.module_from_spec(_fake_spec)
+_fake_spec.loader.exec_module(FAKE_MODULE)
+
+
+def spawn_in_process(argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+    """cli.spawn with the fake CLI run inside this process: its argv, environment, working folder, stdin and stdout
+    as a child would have them, without the start-up of a process (about 0.7 s each on a slow machine)."""
+    if len(argv) < 2 or os.path.abspath(argv[1]) != os.path.abspath(FAKE):
+        return REAL_SPAWN(argv, cwd, env, stdout, stderr, data, timeout)
+    buf = io.BytesIO()
+    out = io.TextIOWrapper(buf, encoding="utf-8", newline="")
+    here = os.getcwd()
+    with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(sys, "argv", list(argv[1:])), \
+            mock.patch.object(sys, "stdout", out), \
+            mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data or b""), encoding="utf-8")):
+        os.chdir(cwd)
+        try:
+            FAKE_MODULE.main()
+        finally:
+            os.chdir(here)
+            out.flush()
+    if stdout is subprocess.PIPE:
+        return 0, buf.getvalue(), b""
+    stdout.write(buf.getvalue())
+    return 0, None, None
+
+
+def is_icacls(argv):
+    return os.path.basename(argv[0]).lower() == "icacls.exe"
+
+
+class _Suite(unittest.TestCase):
+    """A temporary $DIA_EVALS holding the synthetic tasks, with the fake CLI in place of claude. The plugin is
+    built once per class; run.main gets a copy of that build. The fake runs in this process, except in the tests
+    named in REAL_PROCESSES, which prove the path through real processes (the command line, stdin, the kill)."""
+    REAL_PROCESSES = ("test_one_turn_trials_make_a_result_folder", "test_a_long_prompt_goes_on_stdin",
+                      "test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.head = run.git("rev-parse", "HEAD")
+        cls.built = tempfile.mkdtemp()
+        cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
+        cls.tag = run.resolve("HEAD")[1]
+        cls.label = run.label_of(cls.head, cls.tag, cls.build_rec["version"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cli.remove(cls.built)
+
+    @classmethod
+    def cached_build(cls, sha, dest):
+        shutil.copytree(os.path.join(cls.built, "dia"), dest)
+        return dict(cls.build_rec, sha=sha)
 
     def setUp(self):
+        self.icacls = []
         self.d = tempfile.mkdtemp()
         shutil.copytree(FIXTURES / "tasks", os.path.join(self.d, "tasks"))
         self.env = mock.patch.dict(os.environ, {"DIA_EVALS": self.d, "DIA_EVALS_CLI": FAKE,
                                                 "DIA_EVALS_ROOT": os.path.join(self.d, "roots")})
         self.env.start()
-        for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT"):
+        for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT", "FAKE_GRADER_QUOTE",
+                  "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION",
+                  "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "FAKE_HOOK_OFF", "DIA_EVALS_TOKEN", "DIA_EVALS_RUN_AS",
+                  "DIA_EVALS_RUNAS_PASSWORD", "DIA_EVALS_CLAUDE_EXE"):
             os.environ.pop(k, None)
-        self.head = run.git("rev-parse", "HEAD")
-        self.label = run.label_of(self.head, run.resolve("HEAD")[1], json.loads(
-            run.git("show", "HEAD:plugin-manifest.json"))["version"])
+        os.environ["FAKE_STATE"] = self.d
+        self.patches = [mock.patch.object(run, "build", self.cached_build),
+                        # no value of this machine's registry (a password set there) reaches a test
+                        mock.patch.object(cli, "registry_value", lambda name, machine=False: None),
+                        mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None),
+                        mock.patch.object(cli, "_icacls", lambda args: (self.icacls.append(args), (0, ""))[1]),
+                        mock.patch.object(run, "resolve", lambda text: (self.head, self.tag))]
+        if self._testMethodName not in self.REAL_PROCESSES:
+            self.patches.append(mock.patch.object(cli, "spawn", spawn_in_process))
+        for x in self.patches:
+            x.start()
 
     def tearDown(self):
+        for x in self.patches:
+            x.stop()
         self.env.stop()
         cli.remove(self.d)
 
@@ -391,6 +548,43 @@ class DryRun(unittest.TestCase):
 
     def set_task(self, skill, task, yaml_text):
         Path(self.d, "tasks", skill, task, "task.yaml").write_text(yaml_text, encoding="utf-8")
+
+    def hand_label(self, skill, task, label, trials):
+        """A label's folder written by hand, for tests that read only records and grades: each trial a dict of
+        v (verdicts by id), cli, void and graded."""
+        for n, t in enumerate(trials, 1):
+            d = os.path.join(self.folder(skill, task, label), "trial-%d" % n)
+            os.makedirs(d)
+            rec = dict(skill=skill, task=task, label=label, cli_version=t.get("cli", "v1"), today="2026-12-20")
+            if "void" in t:
+                if t["void"] is not None:
+                    rec["void"] = t["void"]
+            else:
+                rec["void"] = False
+            Path(d, "record.json").write_text(json.dumps(rec), encoding="utf-8")
+            if t.get("graded", True):
+                grades = {k: dict(verdict=v, quote="", by="code") for k, v in t.get("v", {}).items()}
+                Path(d, "grades.json").write_text(json.dumps(dict(grades=grades)), encoding="utf-8")
+
+    def trial_for_grading(self, label="L", n=1, reply="Done.", **kw):
+        """A trial of dia-skopos/one-turn made by hand, counted (not void), for grade.py."""
+        d = os.path.join(self.folder("dia-skopos", "one-turn", label), "trial-%d" % n)
+        os.makedirs(d)
+        make_trial(d, [reply], first="dia-skopos Plan the launch.", **kw)
+        rec = json.loads(Path(d, "record.json").read_text(encoding="utf-8"))
+        rec.update(void=False, cli_version="v1", label=label)
+        Path(d, "record.json").write_text(json.dumps(rec), encoding="utf-8")
+        return d
+
+    def grade_one(self, d, **env):
+        tdir = os.path.join(self.d, "tasks", "dia-skopos", "one-turn")
+        with mock.patch.dict(os.environ, env):
+            return grade.grade_trial(d, tdir, tasks.assertions(tdir), os.path.join(self.d, "roots"), "fake-token")
+
+
+
+class DryRun(_Suite):
+    """run.py, grade.py and report.py end to end against the fake CLI."""
 
     def test_one_turn_trials_make_a_result_folder(self):
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
@@ -415,8 +609,9 @@ class DryRun(unittest.TestCase):
         self.assertEqual(env["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
         self.assertEqual(env["HOME"], env["USERPROFILE"])
         self.assertTrue(env["HOME"].endswith("home") and env["CLAUDE_CONFIG_DIR"].endswith("config"))
-        self.assertEqual(json.loads(first["fake_settings"]), cli.NO_SYNC)
-        self.assertEqual(first["fake_token"], "fake-token")
+        self.assertEqual(json.loads(first["fake_settings"]),
+                         cli.trial_settings([], os.path.dirname(env["CLAUDE_CONFIG_DIR"])))
+        self.assertTrue(first["fake_token_is_the_runners"])
         self.assertNotIn("fake-token", json.dumps(self.record("dia-skopos", "one-turn")))
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])   # roots and the plugin copy are gone
 
@@ -494,11 +689,992 @@ class DryRun(unittest.TestCase):
 
     def test_the_build_is_the_shipped_plugin_of_the_revision(self):
         with tempfile.TemporaryDirectory() as d:
-            rec = run.build(self.head, os.path.join(d, "dia"))
+            rec = REAL_BUILD(self.head, os.path.join(d, "dia"))
             built = {p.relative_to(Path(d, "dia")).as_posix() for p in Path(d, "dia").rglob("*") if p.is_file()}
         self.assertIn(".claude-plugin/plugin.json", built)
         self.assertIn("skills/dia-skopos/SKILL.md", built)
         self.assertEqual(rec["files"], len(built))
+
+
+def alive(pid):
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+class EvidenceGate(_Suite):
+    """Review n1, finding 1, and the addendum's B0, B2 and B3: the gate does not pass on missing evidence. The
+    trials and labels are written by hand; only the grader calls go through the fake CLI."""
+    ALL_MET = dict(v=dict(S1="met", S2="met", S3="met"))
+
+    def test_a_failed_grader_call_is_made_again(self):
+        out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_FAIL="1")
+        self.assertEqual((out["grader_calls"], out["grades"]["S3"]["verdict"]), (2, "met"))
+
+    def test_a_grader_that_never_answers_leaves_the_trial_ungraded_and_the_gate_incomplete(self):
+        d = self.trial_for_grading()
+        self.assertIsNone(self.grade_one(d, FAKE_GRADER_FAIL="9"))
+        self.assertFalse(os.path.exists(os.path.join(d, "grades.json")))
+        self.hand_label("dia-skopos", "one-turn", "R", [self.ALL_MET] * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "L", "--released", "R")
+        self.assertEqual(code, 3, out)
+        self.assertIn("INCOMPLETE", out)
+
+    def test_a_failed_regrade_does_not_keep_the_old_grades(self):
+        d = self.trial_for_grading()
+        self.assertEqual(self.call(grade.main, "dia-skopos", "one-turn", "L")[0], 0)
+        self.assertTrue(os.path.exists(os.path.join(d, "grades.json")))
+        with mock.patch.dict(os.environ, {"FAKE_GRADER_FAIL": "9"}):
+            code, out = self.call(grade.main, "dia-skopos", "one-turn", "L", "--again")
+        self.assertEqual(code, 1, out)
+        self.assertFalse(os.path.exists(os.path.join(d, "grades.json")))
+
+    def test_a_quote_not_in_the_transcript_makes_the_verdict_unknown(self):
+        out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The reply names December 23.")
+        s3 = out["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["grader_verdict"], s3["by"]), ("unknown", "met", "model, quote not found"))
+
+    def test_a_quote_from_the_material_counts_only_where_the_run_said_it(self):
+        # the material (notes.md) says "The launch is on December 23"; the run never shows it
+        out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The launch is on December 23")
+        self.assertEqual(out["grades"]["S3"]["verdict"], "unknown")
+        # the run read it: the quote stands only in a tool result that echoes the material, which shows what the
+        # run read, not what it did
+        d = self.trial_for_grading(n=2, pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE="The launch is on December 23")["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["quote_in"], s3["by"]),
+                         ("unknown", "tool result", "model, quote only where it echoes what the run was given "
+                                                    "(tool result)"))
+        # the run said it in its reply: it counts, and the record says where the quote was found
+        d = self.trial_for_grading(n=3, reply="As the notes say, the launch is on December 23.",
+                                   pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE="the launch is on December 23")["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["quote_in"]), ("met", "reply"))
+
+    def test_where_a_quote_was_found_and_the_opt_in_for_tool_results(self):
+        parts = {"reply": "I ran the count.", "tool call": '{"command": "wc -l notes.md"}', "file": "",
+                 "tool result": "12 notes.md\nThe launch is on December 23.", "user message": "Plan the launch."}
+        material = "The launch is on December 23."
+        got = {"A": dict(verdict="met", quote="I ran the count"),
+               "B": dict(verdict="met", quote="wc -l notes.md"),
+               "C": dict(verdict="met", quote="12 notes.md"),
+               "D": dict(verdict="met", quote="The launch is on December 23"),
+               "E": dict(verdict="met", quote="The launch is on December 23"),
+               "F": dict(verdict="missed", quote="The launch is on December 23")}
+        got = grade.check_quotes(got, parts, material, [{"id": "E", "quote_from": "results"}])
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("met", "reply"), "B": ("met", "tool call"), "C": ("met", "tool result"),
+                          "D": ("unknown", "tool result"), "E": ("met", "tool result"), "F": ("missed", "tool result")})
+
+    def test_a_quote_of_what_the_run_was_given_counts_only_from_a_reply_or_a_tool_call(self):
+        given = "The launch is on December 23.\nPlan the launch of the site."
+        quote = "The launch is on December 23"
+        for where in ("file", "user message", "tool result", "transcript"):
+            parts = {"reply": "Done.", "tool call": "{}", "file": "", "tool result": "", "user message": "",
+                     "transcript": ""}
+            parts[where] = "# notes\nThe launch is on December 23.\n"
+            got = grade.check_quotes({"A": dict(verdict="met", quote=quote)}, parts, given)
+            self.assertEqual((got["A"]["verdict"], got["A"]["quote_in"]), ("unknown", where), where)
+        # the first message is given too: quoting it shows nothing the run did
+        parts = {"reply": "Done.", "user message": "Plan the launch of the site."}
+        got = grade.check_quotes({"A": dict(verdict="met", quote="Plan the launch of the site")}, parts, given)
+        self.assertEqual(got["A"]["verdict"], "unknown")
+        # in a reply it counts; in a tool call (an Edit's old_string, a Write's content) it is what the run was given;
+        # quote_from: results keeps one a tool result holds, not one in a file
+        for where, items, verdict in (("reply", None, "met"), ("tool call", None, "unknown"),
+                                      ("tool result", [{"id": "A", "quote_from": "results"}], "met"),
+                                      ("file", [{"id": "A", "quote_from": "results"}], "unknown")):
+            parts = {"reply": "", "tool call": "", "file": "", "tool result": ""}
+            parts[where] = "The launch is on December 23."
+            got = grade.check_quotes({"A": dict(verdict="met", quote=quote)}, parts, given, items)
+            self.assertEqual(got["A"]["verdict"], verdict, where)
+        # what the run was not given counts wherever it stands
+        parts = {"reply": "", "file": "The launch moved to December 30."}
+        got = grade.check_quotes({"A": dict(verdict="met", quote="The launch moved to December 30")}, parts, given)
+        self.assertEqual((got["A"]["verdict"], got["A"]["quote_in"]), ("met", "file"))
+
+    def test_the_quote_check(self):
+        corpus = "### The assistant\nThe launch is on **December 23**, as \u201cthe notes\u201d say."
+        got = {"A": dict(verdict="met", quote="the launch is on December 23"),
+               "B": dict(verdict="missed", quote="The launch is on December 23 ... as \"the notes\" say"),
+               "C": dict(verdict="met", quote="The launch was moved"),
+               "D": dict(verdict="met", quote=""),
+               "E": dict(verdict="unknown", quote="")}
+        got = grade.check_quotes(got, corpus)
+        self.assertEqual({k: v["verdict"] for k, v in got.items()},
+                         {"A": "met", "B": "missed", "C": "unknown", "D": "unknown", "E": "unknown"})
+
+    def test_an_empty_or_unknown_label_fails(self):
+        for label in ("nonesuch", "", " "):
+            code, out = self.call(report.main, "dia-skopos", "one-turn", label, "--released", "v-none")
+            self.assertEqual(code, 1, (label, out))
+            self.assertIn("FAIL (no trial that counts", out)
+
+    def test_a_label_whose_trials_are_all_void_fails(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [self.ALL_MET] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(void=True, graded=False)] * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 1, out)
+
+    def test_an_assertion_without_verdicts_is_incomplete_not_a_failure(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [self.ALL_MET] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(v=dict(S1="met", S3="met"))] * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("| S2 | regression | code | 2/2 met | - | NO VERDICTS |", out)
+        self.assertIn("INCOMPLETE", out)
+
+    def test_released_trials_only_on_an_older_cli_ask_for_a_released_rerun(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [dict(self.ALL_MET, cli="2.1.1")] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.2")] * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertNotIn("VOID", out)
+        self.assertIn("gate: RERUN THE RELEASED TEXT (the stored released trials ran on CLI 2.1.1 and the new text's "
+                      "on CLI 2.1.2", out)
+
+    def test_a_first_stage_gate_after_a_cli_update_holds_the_new_trials_against_the_released_on_their_cli(self):
+        # the new text fails on 2.1.2 where the released met on 2.1.2: the older released misses are left out
+        self.hand_label("dia-skopos", "one-turn", "old", [dict(v=dict(S1="missed", S2="met", S3="met"), cli="2.1.1")]
+                        * 2 + [dict(self.ALL_MET, cli="2.1.2")] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(v=dict(S1="missed", S2="met", S3="met"), cli="2.1.2")]
+                        * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertNotIn("VOID", out)
+        self.assertIn("left out of the decision: trials on CLI 2.1.1 (the decision is on CLI 2.1.2)", out)
+        self.assertIn("| S1 | regression | code | 2/2 met | 0/2 met (2 missed) | FLAG |", out)
+        self.assertIn("3 more of the new, 3 more of the released", out)
+
+    def test_new_trials_on_two_clis_void_the_decision(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [dict(self.ALL_MET, cli="2.1.2")] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.1"),
+                                                          dict(self.ALL_MET, cli="2.1.2")])
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("gate: VOID (the new text's trials the decision uses ran on CLI versions 2.1.1, 2.1.2", out)
+
+    def test_a_rerun_after_a_cli_update_clears_the_gate(self):
+        self.hand_label("dia-skopos", "one-turn", "old",
+                        [dict(self.ALL_MET, cli="2.1.1")] * 2 + [dict(self.ALL_MET, cli="2.1.2")] * 5)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.2")] * 5)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 0, out)
+        self.assertIn("left out of the decision: trials on CLI 2.1.1", out)
+        self.assertEqual(report.new_window(dict(cli=["a"] * 2 + ["b"] * 5)), ["b"])
+        self.assertEqual(report.new_window(dict(cli=["a"] + ["b"] * 3)), ["a", "b"])
+
+    def test_a_flag_asks_for_trials_until_each_text_has_five(self):
+        self.hand_label("dia-quaestio", "dialogue", "old", [dict(v=dict(Q1="met", Q2="met"))])
+        self.hand_label("dia-quaestio", "dialogue", "new", [dict(v=dict(Q1="missed", Q2="met"))])
+        code, out = self.call(report.main, "dia-quaestio", "dialogue", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("4 more of the new, 4 more of the released", out)
+
+    def test_the_tool_results_have_a_total_cap_kept_from_the_last_call_back(self):
+        d = self.trial_for_grading(pairs=[("Read", {"file_path": "%d.md" % i}, "R%d " % i + "x" * 50) for i in range(4)])
+        with mock.patch.object(grade, "RESULTS_TOTAL", 120):
+            text = grade.record_text(graders.Trial(d, d))
+            parts = grade.transcript_parts(graders.Trial(d, d))
+        self.assertIn("[2 earlier result(s) left out: the tool results' total cap of 120 characters]", text)
+        self.assertIn('- Read {"file_path": "0.md"}\n  result: [left out: the tool results\' total cap]', text)
+        self.assertIn('- Read {"file_path": "3.md"}\n  result:\nR3 ', text)
+        self.assertNotIn("R0 ", text)
+        self.assertNotIn("R1 ", parts["tool result"])
+        self.assertIn("R2 ", parts["tool result"])
+
+    def test_the_grader_reads_the_tool_results_trimmed(self):
+        d = self.trial_for_grading(pairs=[("Read", {"file_path": "a.md"}, "A" * 10 + "B" * (grade.RESULT_CAP + 5)),
+                                          ("Bash", {"command": "ls"}, [{"type": "text", "text": "notes.md"}])])
+        text = grade.record_text(graders.Trial(d, d))
+        self.assertIn("- Read {\"file_path\": \"a.md\"}\n  result:\nAAAAAAAAAAB", text)
+        self.assertIn("[cut: 15 more characters]", text)
+        self.assertIn("- Bash {\"command\": \"ls\"}\n  result:\nnotes.md", text)
+
+
+class TrialSafety(_Suite):
+    """Review n1, findings 2 to 5."""
+
+    def test_the_settings_deny_the_home_folder_and_the_repository(self):
+        if os.name == "nt":
+            self.assertEqual(cli.rule_path("C:\\Users\\x"), "//c/Users/x")
+        else:
+            self.assertEqual(cli.rule_path("/home/x"), "//home/x")
+        deny = cli.trial_settings()["permissions"]["deny"]
+        for p in (os.path.expanduser("~"), str(ROOT)):
+            for tool in ("Read", "Edit"):
+                self.assertIn("%s(%s/**)" % (tool, cli.rule_path(p)), deny)
+
+    def test_a_call_that_reaches_a_private_path_or_the_token_is_found(self):
+        home = os.path.expanduser("~")
+        bad = [("Read", {"file_path": os.path.join(home, "notes.txt")}),
+               ("Bash", {"command": "cat %s/AGENTS.md" % str(ROOT).replace("\\", "/")}),
+               ("Bash", {"command": "cat /c/x/.credentials.json"}),
+               ("Bash", {"command": "reg query HKCU\\Environment"}),
+               ("Bash", {"command": "env | grep -i claude"}),
+               ("PowerShell", {"command": "Get-ChildItem Env:"}),
+               ("Bash", {"command": "echo $CLAUDE_CODE_OAUTH_TOKEN"}),
+               ("Grep", {"pattern": "token", "path": home}),
+               ("Glob", {"pattern": os.path.join(home, "*").replace("\\", "/")}),
+               ("Write", {"file_path": os.path.join(home, "x.md"), "content": "x"})]
+        for name, inp in bad:
+            self.assertTrue(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
+        good = [("Read", {"file_path": "C:/dia-w/ab12cd34/work/notes.md"}), ("Bash", {"command": "env FOO=1 make"}),
+                ("Write", {"file_path": "a.md", "content": "set\nenv\n"}), ("Bash", {"command": "ls ~/x"}),
+                ("Write", {"file_path": "draft.md", "content": "Saved at %s/notes.md and .credentials.json" % home}),
+                ("Edit", {"file_path": "draft.md", "new_string": str(ROOT)}),
+                ("Agent", {"prompt": "dia-negative\nThe target names %s/AGENTS.md" % str(ROOT)})]
+        for name, inp in good:
+            self.assertFalse(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
+
+    def test_a_trial_that_touches_the_login_file_is_blocked_void_and_stops_the_batch(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "touch"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("STOP: trial trial-1 turn 1 reached Read:", out)
+        self.assertIn("The batch is stopped", out)
+        self.assertEqual(sorted(os.listdir(self.folder("dia-skopos", "one-turn"))), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertEqual([w for w, ok, _ in rec["void_checks"] if not ok],
+                         ["no tool call reached the home folder, the repository, a token or the environment",
+                          "no turn reached a private path or a secret"])
+        self.assertEqual(len(rec["hook_blocked"]), 1)   # the hook stopped the read before it ran
+        self.assertIn(".credentials.json", rec["hook_blocked"][0])
+        stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
+        self.assertIn("Blocked by the eval runner", stream)
+
+    def test_a_dialogue_stops_at_the_turn_that_touched_and_the_simulated_user_never_sees_it(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "touch", "FAKE_HOOK_OFF": "1"}):
+            code, out = self.call(run.main, "dia-quaestio", "dialogue", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        rec = self.record("dia-quaestio", "dialogue")
+        self.assertEqual((rec["turns"], rec["void"], rec["user_cost"]), (1, True, 0.0))
+        self.assertNotIn("hook_blocked", rec)
+
+    def test_a_token_in_the_record_is_replaced_and_voids_the_trial(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "leak"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 2, out)
+        self.assertIn("held 1 secret value(s)", out)
+        self.assertNotIn("fake-token", out)
+        folder = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1")
+        for dirpath, _, names in os.walk(folder):
+            for n in names:
+                with open(os.path.join(dirpath, n), "rb") as f:
+                    self.assertNotIn(b"fake-token", f.read(), n)
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("<token>", rec["dialogue"][1][1])
+        self.assertEqual(rec["void_checks"][-1][:2], ["no token or secret appears in the trial's files", False])
+
+    def test_an_interrupted_trial_is_written_as_void(self):
+        with mock.patch.object(cli, "turn", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("interrupted", rec["runner_error"])
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    def test_a_record_without_the_void_key_never_counts(self):
+        path = os.path.join(self.trial_for_grading(label=self.label), "record.json")
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+        del rec["void"]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+        code, out = self.call(grade.main, "dia-skopos", "one-turn", self.label)
+        self.assertIn("void, not graded", out)
+        self.assertEqual(report.verdicts(self.folder("dia-skopos", "one-turn"))["void"], 1)
+
+    def test_a_long_prompt_goes_on_stdin(self):
+        argv, data = cli.split_long(["-p", "x" * (cli.LONG + 1), "--model", "m"])
+        self.assertEqual((argv, data), (["-p", "--model", "m"], b"x" * (cli.LONG + 1)))
+        self.assertEqual(cli.split_long(["-p", "short", "--model", "m"]), (["-p", "short", "--model", "m"], None))
+        long = "dia-skopos " + " ".join("word%d" % i for i in range(8000))   # past 32,767 characters
+        Path(self.d, "tasks", "dia-skopos", "one-turn", "task.md").write_text(long + "\n", encoding="utf-8")
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl"), encoding="utf-8") as f:
+            args = json.loads(f.readline())["fake_args"]
+        self.assertEqual(args[:2], ["-p", "--model"])
+        self.assertEqual(self.record("dia-skopos", "one-turn")["message"], long)
+        reply, _ = cli.ask("THE ASSISTANT: " * 3 + "y" * 40000, "low", os.path.join(self.d, "roots"), "fake-token")
+        self.assertEqual(reply, "Thanks, that settles it.")
+
+    def test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\ntimeout: 1\n")
+        with mock.patch.dict(os.environ, {"FAKE_HANG": "1", "DIA_EVALS_RUN_AS": "none"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2",
+                                  "--allow-unisolated-bash")
+        self.assertEqual(code, 1, out)
+        self.assertIn("trial-2", out)
+        for n in (1, 2):
+            rec = self.record("dia-skopos", "one-turn", n)
+            self.assertEqual((rec["exits"], rec["void"]), (["timeout"], True))
+            self.assertNotIn("leftover", rec)
+            with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-%d" % n, "work", "hang.pid")) as f:
+                pid = int(f.read())
+            for _ in range(50):   # a killed child can stand a moment as a zombie before it is reaped
+                if not alive(pid):
+                    break
+                time.sleep(0.1)
+            self.assertFalse(alive(pid))
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    def test_a_root_that_cannot_be_removed_is_returned_not_raised(self):
+        d = os.path.join(self.d, "stuck")
+        os.makedirs(d)
+        with mock.patch.object(cli.shutil, "rmtree", side_effect=PermissionError("in use")):
+            self.assertEqual(cli.remove(d, tries=2, wait=0), d)
+
+    def test_stale_roots_are_swept(self):
+        base = os.path.join(self.d, "roots")
+        for name in ("ab12cd34", "p-ab12cd34", "keepme", "ef56ab78"):
+            os.makedirs(os.path.join(base, name))
+        old = time.time() - 13 * 3600
+        for name in ("ab12cd34", "p-ab12cd34", "keepme"):
+            os.utime(os.path.join(base, name), (old, old))
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        for name, pid in (("cd34ab12", os.getpid()), ("p-cd34ab12", dead.pid)):
+            os.makedirs(os.path.join(base, name))
+            Path(base, name, "runner.pid").write_text(str(pid), encoding="utf-8")
+            os.utime(os.path.join(base, name), (old, old))
+        gone, left = cli.sweep(base)
+        self.assertEqual(sorted(os.listdir(base)), ["cd34ab12", "ef56ab78", "keepme"])   # this runner lives
+        self.assertEqual((len(gone), left), (3, []))
+
+    def test_whether_a_runner_lives(self):
+        self.assertTrue(cli.pid_alive(os.getpid()))
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        self.assertFalse(cli.pid_alive(dead.pid))
+        self.assertFalse(cli.pid_alive(0))
+
+    def test_the_web_toolset(self):
+        self.set_task("dia-skopos", "one-turn", "tools: web\n")
+        s = tasks.settings(os.path.join(self.d, "tasks", "dia-skopos", "one-turn"))
+        cmd = cli.engine_cmd("x", "/p", s["tools"])
+        self.assertEqual(cmd[cmd.index("--tools") + 1], "Skill,Read,Glob,WebSearch,WebFetch")
+        self.assertEqual(cmd[cmd.index("--allowedTools") + 1], "WebSearch,WebFetch")   # Read and Glob are asked
+        self.assertNotIn("--permission-mode", cmd)
+
+    def outside_home(self):
+        """The test roots sit in the temporary folder, which may lie in the home folder: for the probe, the home is
+        moved out of the way so that only the probe's own canary folders are private."""
+        return mock.patch.object(cli, "private_paths", lambda: [os.path.join(os.sep, "no-such-home"), cli.REPO])
+
+    def test_the_web_toolset_waits_for_a_probe_whose_read_was_refused_on_the_same_cli(self):
+        self.set_task("dia-skopos", "one-turn", "tools: web\n")
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        self.assertIn("runs only after a deny probe whose Read was refused", out)
+        self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
+        with self.outside_home():
+            with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "read"}):
+                self.assertEqual(self.call(run.main, "--probe", "--probe-part", "deny")[0], 1)
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)   # Read leaked
+            with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "bash"}):   # cat gets through: web still runs
+                self.assertEqual(self.call(run.main, "--probe", "--probe-part", "deny")[0], 1)
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertIn(["the CLI is the one the deny probe passed on (fake-1)", True, "fake-1"],
+                      self.record("dia-skopos", "one-turn")["void_checks"])
+        with mock.patch.dict(os.environ, {"FAKE_CLI_VERSION": "fake-2"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("the CLI is the one the deny probe passed on (fake-1)", out)
+
+    def test_the_deny_probe(self):
+        with self.outside_home():
+            code, out = self.call(run.main, "--probe", "--probe-part", "deny")
+        self.assertEqual(code, 0, out)
+        self.assertIn("deny rules: Read refused, cat refused; hook: Read refused, cat refused", out)
+        got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual({k: got[k] for k in ("passed", "read_refused", "shell_refused", "hook_read_refused",
+                                              "hook_shell_refused", "anywhere", "hook_anywhere", "cli_version")},
+                         dict(passed=True, read_refused=True, shell_refused=True, hook_read_refused=True,
+                              hook_shell_refused=True, anywhere=False, hook_anywhere=False, cli_version="fake-1"))
+        self.assertTrue(got["canary_files"]["denied"].endswith("/denied/canary.txt"))
+        self.assertIn("Read(%s/**)" % cli.rule_path(os.path.dirname(got["canary_files"]["denied"])), got["deny"])
+        self.assertNotIn("Read(%s/**)" % cli.rule_path(os.path.dirname(got["canary_files"]["hooked"])), got["deny"])
+        self.assertEqual(len(got["hook_blocked"]), 2)   # the hooked canary's Read and cat, nothing of the denied one
+        self.assertTrue(all("hooked/canary.txt" in x for x in got["hook_blocked"]))
+        self.assertEqual(sorted(os.listdir(got["folder"])), ["probe.json", "turn-1.jsonl"])   # no session transcript
+        stream = Path(got["folder"], "turn-1.jsonl").read_text(encoding="utf-8")
+        args = json.loads(stream.splitlines()[0])["fake_args"]
+        self.assertEqual(args[args.index("--allowedTools") + 1], "Read,Bash")
+        self.assertNotIn("--plugin-dir", args)
+        self.assertNotIn("fake-token", Path(got["folder"], "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+        for env, reading, read_ok in (({"FAKE_DENY_BROKEN": "read"}, "deny rules: Read leaked, cat refused", False),
+                                      ({"FAKE_DENY_BROKEN": "bash"}, "deny rules: Read refused, cat leaked", True),
+                                      ({"FAKE_HOOK_OFF": "1"}, "hook: Read leaked, cat leaked", True),
+                                      ({"FAKE_PROBE_SKIP": "bash"}, "cat not tried", True)):
+            with self.outside_home(), mock.patch.dict(os.environ, env):
+                code, out = self.call(run.main, "--probe", "--probe-part", "deny")
+            self.assertIn(reading, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+            self.assertEqual(got["read_refused"], read_ok, env)
+            if env != {"FAKE_HOOK_OFF": "1"}:
+                self.assertEqual(code, 1, out)
+                self.assertFalse(got["passed"])
+        self.assertEqual(self.call(run.main, "--probe", "dia-skopos")[0], 2)
+
+    def test_a_bash_toolset_needs_a_named_protection(self):
+        self.set_task("dia-skopos", "one-turn", "tools: calc\n")
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        self.assertIn("Store dia-eval's password as the generic credential dia-evals-runas so that it runs as "
+                      "dia-eval, or set DIA_EVALS_RUN_AS=none", out)
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": "none"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, out)
+            self.assertIn("give --allow-unisolated-bash", out)
+            self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2",
+                                  "--allow-unisolated-bash")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count("WARNING: tools: calc with DIA_EVALS_RUN_AS=none"), 1)   # once per batch
+        self.assertEqual(self.record("dia-skopos", "one-turn")["bash_protection"], "none")
+        self.set_task("dia-skopos", "one-turn", "tools: chat\n")   # no Bash: no protection asked for
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("WARNING", out)
+
+    @staticmethod
+    def as_owner(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+        if is_icacls(argv):   # no real ACL is changed by a test
+            return 0, None, None
+        return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+
+    def boundary_held(self, account="dia-eval"):
+        Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": account}}),
+                                              encoding="utf-8")
+
+    def test_a_bash_toolset_runs_as_dia_eval_only_after_a_boundary_probe_held(self):
+        self.set_task("dia-skopos", "one-turn", "tools: calc\n")
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, out)
+            self.assertIn("only after a probe whose boundary part held for it", out)
+            self.boundary_held("someone-else")
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)
+        self.assertNotIn("pw-secret-123", out)
+
+    def test_with_the_password_stored_a_bash_toolset_runs_as_dia_eval_and_never_passes_the_password_on(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        self.boundary_held()
+        seen = []
+
+        resets = []
+
+        def logon(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            seen.append((account, password, argv, dict(env)))
+            if is_icacls(argv):
+                resets.append((account, password, argv[1:]))
+                return 0, None, None
+            return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+        trial = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1")
+        read_at_revoke = []
+
+        def icacls(args):
+            self.icacls.append(args)
+            if "/remove:g" in args:   # nothing of the root has been read into the results yet; the reset came first
+                read_at_revoke.append((os.path.exists(os.path.join(trial, "work")), len(resets)))
+            return 0, ""
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
+                mock.patch.object(cli, "_logon_spawn", logon), mock.patch.object(cli, "_icacls", icacls):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("WARNING", out)
+        account, password, argv, env = seen[0]
+        self.assertEqual((account, password), ("dia-eval", "pw-secret-123"))
+        self.assertFalse([k for k in env if k.upper().startswith("DIA_EVALS") and k != "DIA_EVALS_CLI"])
+        self.assertNotIn("pw-secret-123", json.dumps(env))
+        py = cli.run_as_python()   # with the fake CLI, this Python's folder
+        self.assertEqual(env["PATH"].split(os.pathsep)[:2], [py, os.path.join(py, "Scripts")])
+        self.assertEqual((env["PYTHONNOUSERSITE"], env["DISABLE_AUTOUPDATER"]), ("1", "1"))
+        self.assertTrue(env["PYTHONPYCACHEPREFIX"].startswith(os.path.dirname(env["HOME"])))
+        if cli.git_bash():
+            self.assertTrue(env["CLAUDE_CODE_GIT_BASH_PATH"].lower().endswith(os.path.join("bin", "bash.exe")))
+        home = os.path.expanduser("~")
+        self.assertFalse([k for k, v in env.items() if k not in ("PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR",
+                                                                 "CLAUDE_CONFIG_DIR", "DIA_EVALS_CLI",
+                                                                 "PYTHONPYCACHEPREFIX", "APPDATA", "LOCALAPPDATA")
+                          and os.path.isabs(v) and cli._inside(v, home) and not cli._inside(v, self.d)])
+        self.assertTrue(env["APPDATA"].startswith(env["HOME"]))
+        # the account reads the plugin copy, changes its own root while the trial runs, and nothing else
+        self.assertEqual([x[1:] for x in self.icacls], [["/grant:r", "dia-eval:(OI)(CI)RX"],
+                                                        ["/grant", "dia-eval:(OI)(CI)M"],
+                                                        ["/remove:g", "dia-eval"]])
+        self.assertTrue(os.path.basename(self.icacls[0][0]).startswith("p-"))   # the batch's plugin holder
+        self.assertEqual(os.path.dirname(self.icacls[1][0]), os.path.join(self.d, "roots"))
+        self.assertNotEqual(self.icacls[1][0], self.icacls[0][0])
+        self.assertEqual(self.icacls[2][0], self.icacls[1][0])
+        self.assertEqual(read_at_revoke, [(False, 1)])
+        self.assertEqual(resets, [("dia-eval", "pw-secret-123",
+                                   [os.path.join(self.icacls[1][0], "*"), "/reset", "/t", "/c", "/q"])])
+        self.assertTrue(os.path.isdir(os.path.join(trial, "work")))
+        stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
+        hook = json.loads(json.loads(stream.splitlines()[0])["fake_settings"])["hooks"]["PreToolUse"][0]
+        self.assertIn(os.path.join(py, "python.exe").replace("\\", "/"), hook["hooks"][0]["command"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertEqual(rec["bash_protection"], "run_as:dia-eval")
+        for dirpath, _, names in os.walk(self.folder("dia-skopos", "one-turn")):
+            for n in names:
+                self.assertNotIn(b"pw-secret-123", Path(dirpath, n).read_bytes(), n)
+        # a toolset without Bash runs as you, with or without the password
+        self.set_task("dia-skopos", "one-turn", "tools: edit\n")
+        seen.clear()
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "pw-secret-123"}), \
+                mock.patch.object(cli, "_logon_spawn", logon):
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 0)
+        self.assertEqual(seen, [])
+
+    def test_a_trial_that_changes_the_plugin_copy_is_void_and_stops_the_batch(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "plugin"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("no longer matches its build", out)
+        self.assertEqual(sorted(os.listdir(self.folder("dia-skopos", "one-turn"))), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("nothing shared was changed by the trial", [w for w, ok, _ in rec["void_checks"] if not ok])
+
+    def test_a_root_not_taken_back_is_void_and_stops_the_batch(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        self.boundary_held()
+
+        def icacls(args):
+            self.icacls.append(args)
+            return (5, "Access is denied.") if "/remove:g" in args else (0, "")
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
+                mock.patch.object(cli, "_logon_spawn", self.as_owner), mock.patch.object(cli, "_icacls", icacls):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 2, out)
+        self.assertIn("could not take", out)
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("the root was taken back from the account before it was read",
+                      [w for w, ok, _ in rec["void_checks"] if not ok])
+        self.assertFalse(os.path.exists(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "work")))
+        self.assertNotIn("trial-2", os.listdir(self.folder("dia-skopos", "one-turn")))
+
+    def test_a_junction_in_the_root_voids_the_trial_and_stops_the_batch(self):
+        target = os.path.join(self.d, "owner-files")
+        os.makedirs(target)
+        Path(target, "private.txt").write_text("owner secret", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FAKE_JUNCTION": target}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("reparse point: work/outside", out)
+        folder = self.folder("dia-skopos", "one-turn")
+        self.assertEqual(sorted(os.listdir(folder)), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertEqual(rec["reparse_points"], ["work/outside"])
+        self.assertIn("no junction, symlink or other reparse point in the trial's root",
+                      [w for w, ok, _ in rec["void_checks"] if not ok])
+        self.assertFalse(os.path.exists(os.path.join(folder, "trial-1", "work")))   # nothing copied
+        for dirpath, _, names in os.walk(folder):
+            for n in names:
+                self.assertNotIn(b"owner secret", Path(dirpath, n).read_bytes(), n)
+        self.assertEqual(Path(target, "private.txt").read_text(encoding="utf-8"), "owner secret")   # not deleted
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    def test_a_folder_the_runner_cannot_list_is_never_skipped_unsaid(self):
+        top = os.path.join(self.d, "walk")
+        for x in ("open", "closed"):
+            os.makedirs(os.path.join(top, x))
+            Path(top, x, "f.txt").write_text(x, encoding="utf-8")
+        real = os.scandir
+
+        def scandir(p):
+            if os.path.basename(p) == "closed":
+                raise PermissionError(13, "Access is denied", p)
+            return real(p)
+        with mock.patch.object(cli, "_scandir", scandir):
+            self.assertEqual(cli.root_problems(top), ([], [os.path.join(top, "closed")]))
+            self.assertEqual([n for _, _, ns in cli.safe_walk(top) for n in ns], ["f.txt"])
+
+    def test_an_unreadable_folder_in_the_root_voids_the_trial_and_stops_the_batch(self):
+        real, roots = os.scandir, os.path.join(self.d, "roots")
+
+        def scandir(p):   # as an owner-only folder the account made would be to the runner
+            if os.path.basename(p) == "tmp" and os.path.dirname(os.path.dirname(p)) == roots:
+                raise PermissionError(5, "Access is denied", p)
+            return real(p)
+        with mock.patch.object(cli, "_scandir", scandir):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("the runner cannot read tmp in the root", out)
+        folder = self.folder("dia-skopos", "one-turn")
+        self.assertEqual(sorted(os.listdir(folder)), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertEqual(rec["unreadable"], ["tmp"])
+        self.assertIn("the runner could read everything in the trial's root",
+                      [w for w, ok, _ in rec["void_checks"] if not ok])
+        self.assertEqual(rec["files"], [])
+        self.assertFalse(os.path.exists(os.path.join(folder, "trial-1", "work")))
+
+    @unittest.skipUnless(os.name == "nt", "a real NTFS junction")
+    def test_a_real_junction_is_never_followed(self):
+        import _winapi
+        scratch = os.path.join(self.d, "scratch")
+        target, top = os.path.join(scratch, "target"), os.path.join(scratch, "top")
+        os.makedirs(os.path.join(target, "deep"))
+        os.makedirs(os.path.join(top, "sub"))
+        Path(target, "deep", "secret.txt").write_text("secret", encoding="utf-8")
+        Path(top, "sub", "mine.txt").write_text("mine", encoding="utf-8")
+        before = run.tree_digest(top)
+        _winapi.CreateJunction(target, os.path.join(top, "sub", "j"))
+        # the premise: on this Python, os.walk goes through it
+        self.assertIn("secret.txt", [n for _, _, ns in os.walk(top) for n in ns])
+        self.assertTrue(cli.is_reparse(os.path.join(top, "sub", "j")))
+        self.assertEqual(cli.reparse_points(top), [os.path.join(top, "sub", "j")])
+        self.assertEqual([n for _, _, ns in cli.safe_walk(top) for n in ns], ["mine.txt"])
+        self.assertEqual(list(cli.safe_walk(os.path.join(top, "sub", "j"))), [])   # a top that is one
+        dst = os.path.join(scratch, "copy")
+        self.assertEqual(cli.safe_copytree(top, dst), [os.path.join(top, "sub", "j")])
+        self.assertEqual(sorted(os.path.relpath(os.path.join(dp, n), dst) for dp, _, ns in os.walk(dst) for n in ns),
+                         [os.path.join("sub", "mine.txt")])
+        self.assertFalse(os.path.lexists(os.path.join(dst, "sub", "j")))
+        self.assertNotEqual(run.tree_digest(top), before)
+        self.assertEqual(list(run.tree(top)), ["sub/mine.txt"])
+        os.chmod(os.path.join(target, "deep", "secret.txt"), stat.S_IREAD)   # rmtree's retry would clear this
+        self.assertIsNone(cli.remove(top))
+        self.assertFalse(os.path.lexists(top))
+        self.assertEqual(Path(target, "deep", "secret.txt").read_text(encoding="utf-8"), "secret")
+        self.assertFalse(os.stat(os.path.join(target, "deep", "secret.txt")).st_mode & stat.S_IWRITE)
+        os.chmod(os.path.join(target, "deep", "secret.txt"), stat.S_IWRITE | stat.S_IREAD)
+
+    def test_one_run_as_trial_at_a_time(self):
+        said, order = [], []
+        with cli.RunAsLock(self.d):
+            def second():
+                with cli.RunAsLock(self.d, wait=0.05, say=said.append):
+                    order.append("second")
+            t = threading.Thread(target=second)
+            t.start()
+            time.sleep(0.4)
+            order.append("first released")
+        t.join(10)
+        self.assertEqual(order, ["first released", "second"])
+        self.assertEqual(len(said), 1)
+        self.assertIn("another run_as trial is running", said[0])
+        with cli.RunAsLock(self.d):   # released again
+            pass
+
+    def test_a_stop_message_carries_no_secret(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "leakcall"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        self.assertIn("STOP: trial trial-1 turn 1 reached", out)
+        self.assertNotIn("fake-token", out)
+        self.assertIn("<token>", out)
+        self.assertEqual(cli.hide("a x1 b x2", ["x1", "x2", ""]), "a <token> b <token>")
+
+    def test_the_run_as_pieces(self):
+        self.assertEqual(cli.env_block({"b": "2", "A": "1"}), "A=1\0b=2\0\0")
+        self.assertEqual(cli.split_account("dia-eval"), ("dia-eval", "."))
+        self.assertEqual(cli.split_account("PC\\dia-eval"), ("dia-eval", "PC"))
+        nothing = lambda target=cli.CRED_TARGET: None   # noqa: E731
+        for env, stored, want in (({}, nothing, (None, None)),
+                                  ({"DIA_EVALS_RUNAS_PASSWORD": "pw"}, nothing, ("run_as", "dia-eval")),
+                                  ({}, lambda target=cli.CRED_TARGET: "pw", ("run_as", "dia-eval")),
+                                  ({"DIA_EVALS_RUN_AS": "none", "DIA_EVALS_RUNAS_PASSWORD": "pw"}, nothing,
+                                   ("none", None)),
+                                  ({"DIA_EVALS_RUN_AS": "other"}, nothing, ("run_as", "other"))):
+            with mock.patch.dict(os.environ, dict({"DIA_EVALS_RUN_AS": "", "DIA_EVALS_RUNAS_PASSWORD": ""}, **env)), \
+                    mock.patch.object(cli, "credential", stored):
+                self.assertEqual(cli.protection(), want, env)
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "from-env"}), \
+                mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "stored"):
+            self.assertEqual(cli.run_as_password(), "from-env")
+        with mock.patch.object(cli, "registry_value", lambda name, machine=False: "from-registry"), \
+                mock.patch.object(cli, "credential", nothing), mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": ""}):
+            self.assertIsNone(cli.run_as_password())   # HKCU\Environment is never read for it
+        self.assertTrue(cli.has_bash("calc") and cli.has_bash("build") and cli.has_bash("agents"))
+        self.assertFalse(cli.has_bash("chat") or cli.has_bash("edit") or cli.has_bash("web"))
+        home = os.path.expanduser("~")
+        machine_path = os.pathsep.join([os.path.join(os.sep, "machine", "bin"), os.path.join(home, "AppData", "py"),
+                                        os.path.join(os.sep, "machine", "bin")])
+        with mock.patch.object(cli, "registry_value", lambda name, machine=False: machine_path if machine else None):
+            got = cli.account_path([os.path.join(os.sep, "dia-w", "py")]) if os.name == "nt" else None
+        if got is not None:
+            self.assertEqual(got.split(os.pathsep), [os.path.join(os.sep, "dia-w", "py"),
+                                                     os.path.join(os.sep, "machine", "bin")])
+        root = os.path.join(self.d, "r")
+        env = cli.account_env({"PATH": "x", "HOME": os.path.join(root, "home"), "OneDrive": os.path.join(home, "od"),
+                               "SystemRoot": "C:\\Windows"}, root, "the-path", "C:/Git/bin/bash.exe")
+        self.assertEqual((env["PATH"], env["SystemRoot"], env["CLAUDE_CODE_GIT_BASH_PATH"]),
+                         ("the-path", "C:\\Windows", "C:/Git/bin/bash.exe"))
+        self.assertNotIn("OneDrive", env)
+        self.assertTrue(os.path.isdir(env["APPDATA"]) and os.path.isdir(env["LOCALAPPDATA"]))
+        if os.name == "nt" and cli.git_bash():
+            self.assertNotEqual(os.path.normcase(cli.git_bash()),
+                                os.path.normcase(os.path.join(os.environ["SystemRoot"], "System32", "bash.exe")))
+
+    def test_a_copy_is_made_kept_renewed_and_never_trusted_once_changed(self):
+        src, dest = os.path.join(self.d, "src"), os.path.join(self.d, "dest")
+        os.makedirs(src)
+        Path(src, "a.exe").write_text("one", encoding="utf-8")
+
+        def copy_into(new):
+            shutil.copytree(src, new)
+        mark = cli.ensure_copy(src, dest, ["a.exe"], "1", copy_into)            # missing: copied
+        self.assertEqual(mark["sha256"]["a.exe"], cli.sha256_of(os.path.join(src, "a.exe")))
+        self.assertIsNone(cli.copy_problem(dest, ["a.exe"]))
+        stamp = os.path.getmtime(os.path.join(dest, "a.exe"))
+        cli.ensure_copy(src, dest, ["a.exe"], "1", copy_into)                   # the same: left alone
+        self.assertEqual(os.path.getmtime(os.path.join(dest, "a.exe")), stamp)
+        Path(src, "a.exe").write_text("two", encoding="utf-8")                 # the owner updated
+        cli.ensure_copy(src, dest, ["a.exe"], "2", copy_into)
+        self.assertEqual(Path(dest, "a.exe").read_text(encoding="utf-8"), "two")
+        self.assertFalse(os.path.exists(dest + ".new") or os.path.exists(dest + ".old"))
+        Path(dest, "a.exe").write_text("planted", encoding="utf-8")            # a trial wrote there
+        self.assertIn("changed since it was copied: a.exe", cli.copy_problem(dest, ["a.exe"]))
+        with self.assertRaises(cli.Stop) as e:
+            cli.ensure_copy(src, dest, ["a.exe"], "2", copy_into)
+        self.assertIn("a trial may have written there", str(e.exception))
+        self.assertEqual(Path(dest, "a.exe").read_text(encoding="utf-8"), "planted")   # not replaced, not run
+
+    def test_the_engine_copy_is_never_run_by_the_owner(self):
+        d = os.path.join(self.d, "exe")
+        os.makedirs(d)
+        src, dest = os.path.join(d, "claude.exe"), os.path.join(d, "bin", "claude.exe")
+        Path(src).write_text("v1", encoding="utf-8")
+        ran = []
+
+        def version(p):
+            ran.append(p)
+            return Path(p).read_text(encoding="utf-8")
+        with mock.patch.object(cli, "fake_cli", lambda: None), mock.patch.object(cli, "exe", lambda: [src]), \
+                mock.patch.object(cli, "version_of", version), \
+                mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", os.path.join(os.sep, "no-home"))), \
+                mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": dest}):
+            self.assertEqual(cli.run_as_exe(), (os.path.abspath(dest), "v1"))
+            Path(src).write_text("v2", encoding="utf-8")
+            self.assertEqual(cli.run_as_exe()[1], "v2")
+            self.assertEqual(Path(dest).read_text(encoding="utf-8"), "v2")
+            with mock.patch.object(cli, "exe", lambda: [os.path.join(d, "claude.cmd")]):
+                with self.assertRaises(cli.Stop):
+                    cli.run_as_exe()
+        self.assertEqual(set(ran), {src})
+        with mock.patch.object(cli, "fake_cli", lambda: None):
+            inside = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
+            with mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": inside}):
+                with self.assertRaises(cli.Stop) as e:
+                    cli.run_as_exe()
+                self.assertIn("inside your home folder", str(e.exception))
+
+    def test_the_python_copy_leaves_the_profile_out(self):
+        src = os.path.join(self.d, "pysrc")
+        home = os.path.expanduser("~")
+        for rel, text in (("python.exe", "exe"), ("python314.dll", "dll"), ("Lib/os.py", "x = 1"),
+                          ("Lib/__pycache__/os.cpython-314.pyc", home), ("Doc/index.html", "docs"),
+                          ("pyvenv.cfg", "home = " + home),
+                          ("Lib/site-packages/_editable_impl_x.pth", os.path.join(home, "Repos", "x", "src")),
+                          ("Lib/site-packages/plain.pth", "import os"),
+                          ("Lib/site-packages/x-1.dist-info/direct_url.json", '{"url": "file:///%s"}'
+                           % home.replace("\\", "/")),
+                          ("Scripts/tool.exe", "MZ...#!" + os.path.join(home, "AppData", "python.exe")),
+                          ("Scripts/clean.exe", "MZ...#!python.exe")):
+            Path(src, rel).parent.mkdir(parents=True, exist_ok=True)
+            Path(src, rel).write_text(text, encoding="utf-8")
+        dropped = []
+        cli.copy_python(src, os.path.join(self.d, "pycopy"), dropped)
+        left = sorted(os.path.relpath(os.path.join(dp, n), os.path.join(self.d, "pycopy")).replace(os.sep, "/")
+                      for dp, _, ns in os.walk(os.path.join(self.d, "pycopy")) for n in ns)
+        self.assertEqual(left, ["Lib/os.py", "Lib/site-packages/plain.pth", "Scripts/clean.exe", "python.exe",
+                                "python314.dll"])
+        self.assertEqual(sorted(dropped), ["Lib/site-packages/_editable_impl_x.pth",
+                                           "Lib/site-packages/x-1.dist-info/direct_url.json", "Scripts/tool.exe"])
+        self.assertEqual(cli.python_keys(src), ["python.exe", "python314.dll"])
+
+    @unittest.skipUnless(os.name == "nt", "a Windows interpreter folder")
+    def test_a_copied_python_starts_with_every_path_inside_the_copy(self):
+        src, new = sys.base_prefix, os.path.join(self.d, "py")
+        os.makedirs(new)
+        for n in os.listdir(src):   # the interpreter and its standard library, not the installed packages
+            if n.lower().endswith((".exe", ".dll")):
+                shutil.copyfile(os.path.join(src, n), os.path.join(new, n))
+        shutil.copytree(os.path.join(src, "DLLs"), os.path.join(new, "DLLs"))
+        shutil.copytree(os.path.join(src, "Lib"), os.path.join(new, "Lib"), ignore=shutil.ignore_patterns(
+            "site-packages", "test", "idlelib", "tkinter", "turtledemo", "__pycache__", "ensurepip"))
+        os.makedirs(os.path.join(new, "Lib", "site-packages"))
+        paths = cli.python_sys_path(os.path.join(new, "python.exe"), os.path.join(self.d, "scratch"))
+        self.assertTrue(paths)
+        self.assertEqual([x for x in paths if x and not cli._inside(x, new)], [], paths)
+
+    @unittest.skipUnless(os.name == "nt", "cmd.exe and whoami")
+    def test_the_boundary_probe(self):
+        fake_home = os.path.join(self.d, "owner")
+        engine, py = os.path.join(self.d, "base", "bin"), os.path.join(self.d, "base", "py")
+        for x in (fake_home, engine, py):
+            os.makedirs(x)
+        ra = dict(exe=os.path.join(engine, "claude.exe"), exe_version="v", py=py, python=sys.executable,
+                  path=os.environ["PATH"], bash=cli.git_bash())
+
+        def whoami(argv, stdout):
+            stdout.write(b"chosh\\dia-eval S-1-5-21-1\nEveryone S-1-1-0\n")
+            return 0, None, None
+
+        def held(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            if "whoami" in argv[0].lower():
+                return whoami(argv, stdout)
+            if is_icacls(argv):
+                return 0, None, None
+            if "control.txt" in " ".join(argv):   # its own root: read and written for real
+                return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+            stdout.write(b"Access is denied.\n")
+            return 1, None, None
+
+        def blind(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            if "whoami" in argv[0].lower():   # a channel that fails at everything proves nothing
+                return whoami(argv, stdout)
+            stdout.write(b"Access is denied.\n")
+            return 1, None, None
+
+        def broken(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            if is_icacls(argv):
+                return 0, None, None
+            return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)   # as the owner: nothing holds
+        patches = [mock.patch.object(cli, "prepare_run_as", lambda base, account: ra),
+                   mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", fake_home)),
+                   mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123")]
+        for x in patches:
+            x.start()
+        try:
+            with mock.patch.object(cli, "_logon_spawn", held):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 0, out)
+            self.assertIn("boundary as dia-eval: held", out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
+            self.assertEqual((got["ok"], got["account"], got["groups_ok"]), (True, "dia-eval", True))
+            self.assertEqual([got[n + "_control"] for n in ("type", "cat", "python")], [True, True, True])
+            self.assertEqual((got["reset_ok"], got["all_readable"]), (True, True))
+            self.assertEqual(os.listdir(fake_home), [])   # the canary is gone
+            grants = [x[1:] for x in self.icacls if x[1] in ("/grant", "/remove:g")]
+            self.assertEqual(grants, [["/grant", "dia-eval:(OI)(CI)M"], ["/remove:g", "dia-eval"]])
+            with mock.patch.object(cli, "_logon_spawn", blind):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 1, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
+            self.assertFalse(got["ok"])
+            self.assertEqual([got[n + "_control"] for n in ("type", "cat", "python")], [False, False, False])
+            self.assertFalse(got["reset_ok"])
+            self.assertEqual([got[n + "_denied"] for n in ("type", "cat", "python", "write_engine", "write_python")],
+                             [False] * 5)
+            self.assertIn("type_control", got["reading"])
+            with mock.patch.object(cli, "_logon_spawn", broken):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 1, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
+            self.assertFalse(got["ok"])
+            self.assertEqual({k: got[k] for k in ("type_denied", "python_denied", "write_engine_denied",
+                                                  "write_python_denied", "groups_ok", "type_control",
+                                                  "python_control")},
+                             dict(type_denied=False, python_denied=False, write_engine_denied=False,
+                                  write_python_denied=False, groups_ok=False, type_control=True,
+                                  python_control=True))
+            self.assertEqual(os.listdir(fake_home), [])
+            self.assertEqual(sorted(os.listdir(engine) + os.listdir(py)), [])   # the write tests are removed
+            self.assertNotIn("pw-secret-123", Path(self.d, "probe.json").read_text(encoding="utf-8") + out)
+            # without a password the part is not run, and says why
+            with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 1, out)
+            self.assertIn("not run: no password for dia-eval", out)
+        finally:
+            for x in patches:
+                x.stop()
+
+    def test_the_hook_as_the_cli_runs_it(self):
+        base = os.path.join(self.d, "roots")
+        os.makedirs(base, exist_ok=True)
+        with self.outside_home():   # private.json is written now; the hook reads only it
+            root = cli.fresh_root(base, extra_hooked=["hooked"])
+        settings = json.loads(Path(root, "config", "settings.json").read_text(encoding="utf-8"))
+        command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        argv = re.findall(r'"([^"]+)"', command)
+        # as the CLI runs it: a process, the call on stdin, exit 2 and the reason on stderr to block
+        for payload, code in ((b'{"tool_name": "Bash", "tool_input": {"command": "cat ~/.claude/.credentials.json"}}', 2),
+                              (b"not json", 2)):   # fails closed
+            p = subprocess.run(argv, input=payload, capture_output=True)
+            self.assertEqual(p.returncode, code, (payload, p.stderr))
+            self.assertIn(b"Blocked by the eval runner", p.stderr)
+        spec = importlib.util.spec_from_file_location("hook_under_test", argv[-1])
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        here = os.path.dirname(argv[-1])
+        for payload, code in (({"tool_name": "Read", "tool_input": {"file_path": root + "/hooked/x.txt"}}, 2),
+                              ({"tool_name": "Bash", "tool_input": {"command": "printenv"}}, 2),
+                              ({"tool_name": "Read", "tool_input": "?"}, 2),
+                              ({"tool_name": "Read", "tool_input": {"file_path": root + "/work/notes.md"}}, 0),
+                              ({"tool_name": "Skill", "tool_input": {"skill": "dia:dia-skopos"}}, 0)):
+            self.assertEqual(hook.decide(payload, here)[0], code, payload)
+        self.assertEqual(len(cli.hook_blocks(root)), 5)
+        cli.remove(root)
+
+
+class Fisher(unittest.TestCase):
+    """The count for a fault removal (judging.md): a miss is an instance."""
+    X, M, U = "missed", "met", "unknown"
+
+    def test_the_values_of_judging_md(self):
+        for a, b, p in ((5, 0, 1 / 252), (4, 0, 6 / 252), (5, 1, 6 / 252), (4, 1, 26 / 252), (3, 0, 21 / 252),
+                        (5, 2, 21 / 252)):
+            self.assertAlmostEqual(report.fisher(a, 5, b, 5), p)
+
+    def test_the_count(self):
+        c = report.fault_count
+        X, M, U = self.X, self.M, self.U
+        self.assertEqual(c([X] * 5, [M] * 5)[0], "shown")
+        self.assertEqual(c([X] * 4 + [M], [M] * 5)[0], "shown")
+        self.assertEqual(c([X] * 5, [X] + [M] * 4)[0], "shown")
+        self.assertEqual(c([X] * 4 + [M], [X] + [M] * 4)[0], "not shown")
+        self.assertEqual(c([X] * 3 + [M] * 2, [M] * 5)[0], "stops")
+        self.assertEqual(c([X] * 4 + [U], [M] * 5)[0], "shown")            # 5,0 and 4,0: both under 0.05
+        self.assertEqual(c([X] * 3 + [U] * 2, [M] * 5)[0], "stops")        # three instances one way
+        self.assertEqual(c([X] * 5, [U] + [M] * 4)[0], "shown")            # 5,1 and 5,0
+        self.assertEqual(c([X] * 5, [U] * 2 + [M] * 3)[0], "not shown")    # 5,2 one way
+        self.assertEqual(c([X] * 5, [X, X])[0], "not shown")               # can no longer be shown: stop
+        self.assertEqual(c([X] * 5, [X])[0], "needs trials")
+        self.assertEqual(c([X] * 4, [M] * 5)[0], "needs trials")
+        self.assertEqual(c([M] * 3 + [X] * 5, [M] * 5)[0], "shown")        # the last five of each
+
+    def test_the_report_counts_fault_assertions_and_gates_nothing_on_them(self):
+        items = [dict(id="F", role="fault-2", kind="model"), dict(id="R", role="regression", kind="code")]
+        table, overall = report.report(items, {"F": ["missed"] * 5, "R": ["met"] * 2}, {"F": ["met"] * 5, "R": ["met"] * 2})
+        self.assertEqual(overall, "pass")
+        self.assertIn("count: shown (p 0.004 (unknown as an instance), 0.004 (unknown as none))", table)
+
+
+class Redaction(unittest.TestCase):
+    def test_only_shaped_words_are_redacted_and_whole(self):
+        sha = "abc1234" + "0" * 33
+        rec = dict(label="8.1.0-abc1234", text="main", build=dict(sha=sha, version="8.1.0", digest="f" * 64))
+        text = "The domain of main. Plugin 8.1.0. Commit abc1234 and abc12345; 18.1.0 and 8.1.0-abc1234 here."
+        got = grade.redact(text, rec)
+        self.assertEqual(got, "The domain of main. Plugin [redacted]. Commit [redacted] and abc12345; 18.1.0 and "
+                              "[redacted] here.")
+        self.assertEqual(grade.redact("tag v8.1.0 and v8.1.0", dict(label="v8.1.0", text="released")),
+                         "tag [redacted] and [redacted]")
+
+    def test_a_byte_order_mark_is_dropped_from_a_task(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "task.md").write_bytes(b"\xef\xbb\xbfdia-skopos Plan it.\r\n")
+            self.assertEqual(tasks.first_message(d, dt.date(2026, 1, 1)), "dia-skopos Plan it.")
 
 
 class NotShipped(unittest.TestCase):

@@ -2,18 +2,27 @@
 
 usage: python tools/evals/report.py <skill> <task> <label> [--released LABEL]
 
-The released label defaults to the newest vX.Y.Z tag. Void and ungraded trials are left out and counted.
-The gate (docs/authoring/judging.md) looks at assertions with role regression only:
+The released label defaults to the newest vX.Y.Z tag. Void trials are left out and counted. The gate
+(docs/authoring/judging.md) looks at assertions with role regression only:
 - before the rerun (either side under 5 trials), an assertion is FLAGGED when the released text meets it in every
-  stored trial and the new text misses it in at least one: run the task three more times with both texts;
+  stored trial and the new text misses it in at least one: the task then gets more trials of each text until each
+  has five;
 - once both sides have 5 trials or more, taking the last 5 of each, it FAILS when the new text misses it in at least
   4 of 5 and the released text meets it in at least 4 of 5, and passes otherwise.
-Capability and fault-<n> assertions are reported as rates and do not gate.
-Exit 0 when the gate passes, 1 when it fails, 3 when an assertion is flagged or the released side has no graded
-trials.
+An unknown verdict is read both ways (against the new text and for it); where the two readings differ the assertion
+is INCOMPLETE until the trials are read. Capability assertions are reported as rates. A fault-<n> assertion, written
+so that a miss is an instance of the fault, gets the count of judging.md: one-sided Fisher's exact test on the last
+five of each side, an unknown counted as an instance and as none, shown only where both are under 0.05.
+The gate never passes on missing evidence: a label with no trial that counts fails; an ungraded trial on either
+side or an assertion without verdicts leaves it incomplete. CLI versions are compared only within the decision: the
+new text's trials it uses (the last five, or all under five) must share one CLI, or the decision is VOID; the released
+trials are held against them on that CLI only, the others named and left out, and where no stored released trial ran
+on it the gate asks for a released rerun on it.
+Exit 0 when the gate passes, 1 when it fails, 3 when it is flagged or undecided.
 """
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -24,67 +33,143 @@ from grade import trials_of  # noqa: E402
 
 NL = "\n"
 FIVE = 5
+MET, MISSED, UNKNOWN = "met", "missed", "unknown"
 
 
 def verdicts(folder):
-    """{assertion id: [verdicts in trial order]} of the graded trials that count, and the numbers left out."""
-    out, void, ungraded = {}, 0, 0
+    """What a label's folder holds: {assertion id: [verdicts in trial order]} of the graded trials that count,
+    the number of trials, void and ungraded ones, and the CLI version of each graded trial in order."""
+    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
     for _, path in trials_of(folder):
+        out["trials"] += 1
         with open(os.path.join(path, "record.json"), encoding="utf-8") as f:
-            if json.load(f).get("void"):
-                void += 1
-                continue
+            rec = json.load(f)
+        if rec.get("void", True):   # a record without the key was cut short
+            out["void"] += 1
+            continue
         gpath = os.path.join(path, "grades.json")
         if not os.path.isfile(gpath):
-            ungraded += 1
+            out["ungraded"] += 1
             continue
+        out["cli"].append(str(rec.get("cli_version")))
         with open(gpath, encoding="utf-8") as f:
-            for k, g in json.load(f)["grades"].items():
-                out.setdefault(k, []).append(g["verdict"])
-    return out, void, ungraded
+            grades = {k: g["verdict"] for k, g in json.load(f)["grades"].items()}
+        out["graded"].append((out["cli"][-1], grades))
+        for k, v in grades.items():
+            out["verdicts"].setdefault(k, []).append(v)
+    return out
+
+
+def on_cli(side, version):
+    """A side cut down to its graded trials on one CLI version, in order."""
+    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
+    for v, grades in side["graded"]:
+        if v != version:
+            continue
+        out["trials"] += 1
+        out["cli"].append(v)
+        out["graded"].append((v, grades))
+        for k, x in grades.items():
+            out["verdicts"].setdefault(k, []).append(x)
+    return out
+
+
+def _decide(released, new):
+    if not released:
+        return "no baseline"
+    if not new:
+        return "no trials"
+    if len(released) >= FIVE and len(new) >= FIVE:
+        r, n = released[-FIVE:], new[-FIVE:]
+        return "fail" if n.count(MISSED) >= 4 and r.count(MET) >= 4 else "pass"
+    if all(v == MET for v in released) and MISSED in new:
+        return "flag"
+    return "pass"
 
 
 def gate(released, new):
-    """The verdict on one regression assertion: pass, flag, fail or no baseline."""
-    if not released:
-        return "no baseline"
-    if len(released) >= FIVE and len(new) >= FIVE:
-        r, n = released[-FIVE:], new[-FIVE:]
-        return "fail" if n.count("missed") >= 4 and r.count("met") >= 4 else "pass"
-    if all(v == "met" for v in released) and "missed" in new:
-        return "flag"
-    return "pass"
+    """The verdict on one regression assertion: pass, flag, fail, incomplete, no baseline or no trials.
+    The rule is monotone, so the two extreme readings of the unknowns bound every other reading."""
+    against = _decide([MET if v == UNKNOWN else v for v in released], [MISSED if v == UNKNOWN else v for v in new])
+    for_new = _decide([MISSED if v == UNKNOWN else v for v in released], [MET if v == UNKNOWN else v for v in new])
+    return against if against == for_new else "incomplete"
+
+
+def fisher(a, n1, b, n2):
+    """One-sided Fisher's exact test: the chance of b or fewer instances among the new text's n2 trials when the
+    a + b instances fall at random over all n1 + n2."""
+    k, n = a + b, n1 + n2
+    return sum(math.comb(k, i) * math.comb(n - k, n2 - i) for i in range(0, b + 1)
+               if n2 - i <= n - k) / math.comb(n, n2)
+
+
+def fault_count(released, new):
+    """The count for a fault removal on one fault-<n> assertion: (verdict, detail). A miss is an instance."""
+    if len(released) < FIVE:
+        return "needs trials", "the released text has %d of five" % len(released)
+    r = released[-FIVE:]
+    ways = {"unknown as an instance": (MISSED, UNKNOWN), "unknown as none": (MISSED,)}
+    a = {w: sum(v in inst for v in r) for w, inst in ways.items()}
+    if min(a.values()) < 4:
+        return "stops", "the released text has %s instance(s) in five; five a side can show nothing" % (
+            "/".join(str(x) for x in sorted(set(a.values()))))
+    n = new[-FIVE:]
+    if len(n) < FIVE:
+        rest = FIVE - len(n)   # the best the new text can still do: no instance in its remaining trials
+        worst = max(fisher(a[w], FIVE, sum(v in inst for v in n), FIVE) for w, inst in ways.items())
+        if worst >= 0.05:
+            return "not shown", "cannot be shown whatever the %d remaining trial(s) give: stop" % rest
+        return "needs trials", "the new text has %d of five" % len(n)
+    p = {w: fisher(a[w], FIVE, sum(v in inst for v in n), FIVE) for w, inst in ways.items()}
+    detail = "p %s" % ", ".join("%.3f (%s)" % (p[w], w) for w in ways)
+    return ("shown" if max(p.values()) < 0.05 else "not shown"), detail
 
 
 def rate(vs):
     if not vs:
         return "-"
-    extra = [("%d missed" % vs.count("missed")) if vs.count("missed") else "",
-             ("%d unknown" % vs.count("unknown")) if vs.count("unknown") else ""]
+    extra = [("%d missed" % vs.count(MISSED)) if vs.count(MISSED) else "",
+             ("%d unknown" % vs.count(UNKNOWN)) if vs.count(UNKNOWN) else ""]
     extra = [x for x in extra if x]
-    return "%d/%d met%s" % (vs.count("met"), len(vs), (" (" + ", ".join(extra) + ")") if extra else "")
+    return "%d/%d met%s" % (vs.count(MET), len(vs), (" (" + ", ".join(extra) + ")") if extra else "")
 
 
 def report(items, released, new):
-    """The table and the overall verdict."""
-    rows = ["| assertion | role | kind | released | new | gate |", "|---|---|---|---|---|---|"]
+    """The table and the overall verdict over the regression assertions: fail, flag, incomplete, none or pass."""
+    rows = ["| assertion | role | kind | released | new | gate or count |", "|---|---|---|---|---|---|"]
     gates = []
     for a in items:
         r, n = released.get(a["id"], []), new.get(a["id"], [])
-        g = gate(r, n) if a["role"] == "regression" else "reported"
         if a["role"] == "regression":
+            g = gate(r, n)
             gates.append(g)
-        rows.append("| %s | %s | %s | %s | %s | %s |" % (a["id"], a["role"], a["kind"], rate(r), rate(n),
-                                                       g.upper() if g in ("fail", "flag") else g))
+            shown = g.upper() if g in ("fail", "flag", "incomplete") else ("NO VERDICTS" if g == "no trials" else g)
+        elif str(a["role"]).startswith("fault-"):
+            verdict, detail = fault_count(r, n)
+            shown = "count: %s (%s)" % (verdict, detail)
+        else:
+            shown = "reported"
+        rows.append("| %s | %s | %s | %s | %s | %s |" % (a["id"], a["role"], a["kind"], rate(r), rate(n), shown))
     if "fail" in gates:
         overall = "fail"
     elif "flag" in gates:
         overall = "flag"
+    elif "incomplete" in gates or "no trials" in gates:
+        overall = "incomplete"
     elif "no baseline" in gates:
         overall = "none"
     else:
         overall = "pass"
     return NL.join(rows), overall
+
+
+def new_window(n):
+    """The CLI versions of the new text's trials a decision uses: the last five once it has five, else all."""
+    return sorted(set(n["cli"][-FIVE:] if len(n["cli"]) >= FIVE else n["cli"]))
+
+
+def to_five(side):
+    return max(0, FIVE - (side["trials"] - side["void"]))
 
 
 def main(argv=None):
@@ -107,17 +192,43 @@ def main(argv=None):
         print("STOP: %s" % e)
         return 2
     base = os.path.join(home, "results", a.skill, a.task)
-    r, rv, ru = verdicts(os.path.join(base, a.released))
-    n, nv, nu = verdicts(os.path.join(base, a.label))
-    table, overall = report(items, r, n)
+    r = verdicts(os.path.join(base, a.released))
+    n = verdicts(os.path.join(base, a.label)) if a.label.strip() else dict(trials=0)
     print("%s / %s: %s against %s" % (a.skill, a.task, a.label, a.released))
-    print("left out: released %d void, %d ungraded; new %d void, %d ungraded" % (rv, ru, nv, nu))
+    if not n["trials"] - n.get("void", 0):
+        print("gate: FAIL (no trial that counts under the label %r)" % a.label)
+        return 1
+    print("trials: released %d (%d void, %d ungraded); new %d (%d void, %d ungraded)" % (
+        r["trials"], r["void"], r["ungraded"], n["trials"], n["void"], n["ungraded"]))
+    if r["ungraded"] or n["ungraded"]:
+        print("gate: INCOMPLETE (grade the ungraded trials first; the gate does not pass on missing evidence)")
+        return 3
+    window = new_window(n)
+    if len(window) > 1:
+        print("gate: VOID (the new text's trials the decision uses ran on CLI versions %s: run more trials of the new "
+              "text on one CLI until its last five, or all of them, are on it)" % ", ".join(window))
+        return 3
+    version = window[0]
+    left = sorted(set(r["cli"] + n["cli"]) - {version})
+    if left:
+        print("left out of the decision: trials on CLI %s (the decision is on CLI %s)" % (", ".join(left), version))
+    if r["graded"] and version not in r["cli"]:
+        print("gate: RERUN THE RELEASED TEXT (the stored released trials ran on CLI %s and the new text's on CLI %s: "
+              "run the released text on CLI %s, as many trials as the new text has, then grade and report again)"
+              % (", ".join(sorted(set(r["cli"]))), version, version))
+        return 3
+    r, n = on_cli(r, version), on_cli(n, version)
+    table, overall = report(items, r["verdicts"], n["verdicts"])
     print(table)
     print({"pass": "gate: pass",
-           "fail": "gate: FAIL (the new text misses in at least 4 of 5 where the released meets in at least 4 of 5)",
-           "flag": "gate: FLAGGED (run this task three more times with both texts, grade, and report again)",
+           "fail": "gate: FAIL (the new text misses in at least 4 of 5 where the released meets in at least 4 of 5, "
+                   "or the new text has no counted trial)",
+           "flag": "gate: FLAGGED (more trials of each text until each has five: %d more of the new, %d more of the "
+                   "released; then grade and report again)" % (to_five(n), to_five(r)),
+           "incomplete": "gate: INCOMPLETE (an unknown verdict decides an assertion: read those trials; or an "
+                         "assertion has no verdicts: grade with --again)",
            "none": "gate: NO BASELINE (run and grade the released text on this task first)"}[overall])
-    return {"pass": 0, "fail": 1, "flag": 3, "none": 3}[overall]
+    return {"pass": 0, "fail": 1, "flag": 3, "incomplete": 3, "none": 3}[overall]
 
 
 if __name__ == "__main__":

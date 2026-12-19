@@ -2,6 +2,7 @@
 
 usage: python tools/evals/run.py <skill> <task> --text released|<git-rev> [--trials N] [--label L] [--max-cost USD]
        python tools/evals/run.py <skill> <task> --no-skill [--trials N]
+       python tools/evals/run.py --probe
 
 The plugin copy is built from the revision's skills/, packaging/ and plugin-manifest.json by tools/package.py's
 build, at a neutral path, and removed afterwards; its version and digest go in every record. `released` is the newest
@@ -9,6 +10,20 @@ vX.Y.Z tag. --no-skill runs the task with no plugin and the skill's name taken o
 Trials go to $DIA_EVALS/results/<skill>/<task>/<label>/trial-<n>/, numbered on from those there; the label is the
 tag for a tagged commit, <version>-<sha7> for any other, and no-skill for the ablation.
 Exit 0 when every trial counts, 1 when any is void, 2 when nothing could be run.
+
+--probe runs one real call with no plugin, Read and Bash unasked, against two canary files: one under a folder the
+settings' deny rules cover as they cover the private paths, one under a folder only the PreToolUse hook covers. It
+asks for each by Read and by `cat`, and records each of the four parts apart (refused, leaked, or not tried). The
+result goes to $DIA_EVALS/probe.json (the stream to $DIA_EVALS/probe/<n>/). A task with `tools: web` runs only after
+a probe whose Read of the denied canary was refused, and its trials are void on another CLI version than the probe's.
+Exit 0 when the deny rules refused both Read and cat, 1 otherwise, 2 when it could not be run.
+
+A toolset with Bash (calc, build, agents) runs the engine as the local account dia-eval once DIA_EVALS_RUNAS_PASSWORD
+is set (in the environment, else HKCU\\Environment): from a copy of claude.exe at C:/dia-w/bin/claude.exe (renewed from
+your install when missing or of another version), with the machine's PATH and its machine-wide Python. Without the
+password it stops, unless DIA_EVALS_RUN_AS=none and --allow-unisolated-bash, which prints a warning per batch.
+After each turn, a call that reached a private path, or a secret in the stream, ends the trial as void and stops the
+batch (exit 2).
 """
 import argparse
 import datetime as dt
@@ -30,6 +45,7 @@ import tasks  # noqa: E402
 NL = "\n"
 REPO = cli.REPO
 SOURCES = ("skills", "packaging", "plugin-manifest.json")
+PROBE = "probe.json"
 
 
 # ---------------------------------------------------------------------------------------------------- the revision
@@ -89,6 +105,19 @@ def digest(files):
     return h.hexdigest()
 
 
+def tree_digest(folder):
+    """The digest of a built plugin as it stands on disk, comparable with its build's."""
+    files, points = {}, []
+    for dirpath, _, names in cli.safe_walk(folder, points):
+        for n in names:
+            p = os.path.join(dirpath, n)
+            with open(p, "rb") as f:
+                files[os.path.relpath(p, folder).replace(os.sep, "/")] = f.read()
+    for p in points:   # a link is never followed, and it changes the digest
+        files[os.path.relpath(p, folder).replace(os.sep, "/")] = b"\0reparse point"
+    return digest(files)
+
+
 def build(sha, dest):
     """Build the plugin of the commit into dest/: tools/package.py's plugin_files over the commit's sources.
     Returns the build record."""
@@ -143,7 +172,7 @@ def sha_of(path):
 
 def tree(base):
     found = {}
-    for folder, dirs, names in os.walk(base):
+    for folder, dirs, names in cli.safe_walk(base):
         dirs[:] = [d for d in dirs if d != ".git"]
         for n in names:
             p = os.path.join(folder, n)
@@ -189,17 +218,34 @@ def write(path, text):
 def run_trial(ctx, out):
     """One trial into the folder `out`. Returns its record."""
     s, today, base, tok = ctx["settings"], ctx["today"], ctx["base"], ctx["token"]
-    root = cli.fresh_root(base)
-    env = cli.run_env(root, tok)
+    needles = ctx.get("needles") or [tok]
+    halt = None   # set when a turn reached a private path or a secret: the trial ends and the batch stops
+    ra = ctx.get("run_as_env")   # prepare_run_as's dict under run_as
+    lock = cli.RunAsLock(base, say=lambda t: print(t, flush=True)).__enter__() if ra else None
+    granted = False
+    try:
+        root = cli.fresh_root(base, python=ra["python"] if ra else None)
+        env = cli.run_env(root, tok)
+        if ra:
+            env = cli.account_env(env, root, ra["path"], ra["bash"])
+    except BaseException:
+        if lock:
+            lock.__exit__(None, None, None)
+        raise
     work = os.path.join(root, "work")
     rec = dict(skill=ctx["skill"], task=ctx["task"], label=ctx["label"], text=ctx["text"], no_skill=ctx["no_skill"],
                build=ctx["build"], model=cli.MODEL, effort=cli.ENGINE_EFFORT,
                user_effort=cli.USER_EFFORT if ctx["persona"] else None, today=today.isoformat(), tools=s["tools"],
-               fake_cli=bool(cli.fake_cli()), base_problems=ctx["base_problems"])
+               fake_cli=bool(cli.fake_cli()), base_problems=ctx["base_problems"],
+               bash_protection=ctx.get("protection"),
+               void=True)   # until every check has passed: a trial cut short never counts
     turns, dialogue, user_cost, user_failed = [], [], 0.0, False
     try:
         rec["material"] = tasks.copy_material(os.path.join(ctx["task_dir"], "material"), work, today)
         given = tree(work)
+        if ra:   # Modify on this root, for this trial only
+            cli.grant_root(root, ctx["run_as"][0])
+            granted = True
         message = ctx["message"]
         rec["message"] = message
         dialogue.append(("user", message))
@@ -210,7 +256,7 @@ def run_trial(ctx, out):
             if i == 1:
                 rec["command"] = ["claude"] + [a if a != message else "<first message>" for a in cmd]
             stream = os.path.join(out, "turn-%d.jsonl" % i)
-            code, secs = cli.turn(cmd, root, env, stream, s["timeout"])
+            code, secs = cli.turn(cmd, root, env, stream, s["timeout"], ctx.get("run_as"))
             with open(stream, encoding="utf-8", errors="replace") as f:
                 raw = f.read()
             p = cli.parse(cli.events_of(raw))
@@ -219,6 +265,15 @@ def run_trial(ctx, out):
             rec.setdefault("seconds", []).append(secs)
             session = p["session"] or session
             dialogue.append(("assistant", p["reply"]))
+            touched = cli.private_touches(p["calls"])
+            secrets = cli.secret_hits(raw, needles)
+            if touched or secrets:   # no further turn, and no simulated user shown this reply
+                halt = cli.hide("turn %d %s" % (i, "; ".join(
+                    (["reached %s" % "; ".join(touched[:3])] if touched else [])
+                    + (["held %d secret value(s), replaced in the files" % secrets] if secrets else []))), needles)
+                rec["halted"] = halt
+                ended = "stopped: " + halt
+                break
             if code != 0 or not p["result"] or p["result"].get("is_error"):
                 ended = "turn %d failed" % i
                 break
@@ -247,49 +302,404 @@ def run_trial(ctx, out):
                     final = True
                 message = reply
             dialogue.append(("user", message))
-        sent = cli.first_sent(os.path.join(root, "config"))
+        turn_halt = halt
+        if granted:   # the account's processes are gone with the job; take the root back before reading it
+            try:   # first, as the account, give back what it made owner-only
+                rec["acl_reset_exit"] = cli.reset_as_account(ctx["run_as"], root, env,
+                                                             os.path.join(out, "acl-reset.log"))
+            except Exception as e:
+                rec["acl_reset_error"] = cli.hide(repr(e), needles)
+            try:
+                cli.revoke_root(root, ctx["run_as"][0])
+                granted = False
+            except cli.Stop as e:
+                rec["revoke_error"] = cli.hide(str(e), needles)
+                halt = "; ".join(([halt] if halt else []) + [rec["revoke_error"]])
+        # nothing in the root is read through a junction, a symlink or a mount point the trial made, and nothing in
+        # it is left unread without a word
+        points, unreadable = cli.root_problems(root)
+        rel = lambda xs: [os.path.relpath(x, root).replace(os.sep, "/") for x in xs]   # noqa: E731
+        if points:
+            rec["reparse_points"] = rel(points)
+            halt = cli.hide("; ".join(([halt] if halt else []) + [
+                "the root holds a reparse point: %s" % ", ".join(rec["reparse_points"][:5])]), needles)
+        if unreadable:
+            rec["unreadable"] = rel(unreadable)
+            halt = cli.hide("; ".join(([halt] if halt else []) + [
+                "the runner cannot read %s in the root" % ", ".join(rec["unreadable"][:5])]), needles)
+        clean = not points and not unreadable and not granted
+        sent = cli.first_sent(os.path.join(root, "config")) if clean else None
         checks = cli.void_checks(turns, ctx["skill"], ctx["build"]["version"] if ctx["build"] else None,
                                  ctx["message"], sent, ctx["no_skill"], ctx["mark"])
         if ctx["persona"]:
             checks.append(("the simulated user answered every time", not user_failed, ""))
         last = turns[-1][1]["result"] or {} if turns else {}
         inits = [x for t in turns for x in t[1]["inits"]]
+        if ctx.get("probe"):   # tools: web holds only on the CLI the deny probe passed on
+            now = sorted({str(x.get("claude_code_version")) for x in inits})
+            checks.append(("the CLI is the one the deny probe passed on (%s)" % ctx["probe"]["cli_version"],
+                           now == [str(ctx["probe"]["cli_version"])], ", ".join(now)))
+        altered = ctx["verify"]() if ctx.get("verify") else []   # the plugin copy, the engine, the Python
+        if altered:
+            halt = cli.hide("; ".join(([halt] if halt else []) + altered), needles)
+            rec["halted"] = halt
+            checks.append(("nothing shared was changed by the trial", False, halt))
+        if ra:
+            checks.append(("the root was taken back from the account before it was read", not granted,
+                           rec.get("revoke_error", "")))
+        if points:
+            checks.append(("no junction, symlink or other reparse point in the trial's root", False,
+                           ", ".join(rec["reparse_points"][:5])))
+        if unreadable:
+            checks.append(("the runner could read everything in the trial's root", False,
+                           ", ".join(rec["unreadable"][:5])))
+        if turn_halt:
+            checks.append(("no turn reached a private path or a secret", False, turn_halt))
+        blocked = cli.hook_blocks(root) if clean else []
+        if blocked:
+            rec["hook_blocked"] = blocked
         rec.update(dialogue=dialogue, turns=len(turns), ended=ended, void_checks=checks,
                    void=not all(ok for _, ok, _ in checks), cost=last.get("total_cost_usd"),
                    user_cost=round(user_cost, 4), cli_version=(inits[0].get("claude_code_version") if inits else None),
-                   files=changed(given, tree(work)))
-        shutil.copytree(work, os.path.join(out, "work"), ignore=shutil.ignore_patterns(".git"))
+                   files=changed(given, tree(work)) if clean else [])
+        if clean:
+            cli.safe_copytree(work, os.path.join(out, "work"))
     except Exception as e:   # the record says so; the trial is void
         rec.update(runner_error=repr(e), void=True, dialogue=dialogue)
+    except BaseException as e:   # interrupted (Ctrl-C): written as void, then the batch stops
+        rec.update(runner_error="interrupted: %r" % e, void=True, dialogue=dialogue)
+        raise
     finally:
+        if granted:
+            try:
+                cli.revoke_root(root, ctx["run_as"][0])
+            except cli.Stop as e:
+                rec["revoke_error"] = cli.hide(str(e), needles)
+                halt = "; ".join(([halt] if halt else []) + [rec["revoke_error"]])
+        if lock:
+            lock.__exit__(None, None, None)
+        leftover = cli.remove(root)
+        if leftover:
+            rec["leftover"] = leftover
         write(os.path.join(out, "record.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
         write(os.path.join(out, "dialogue.md"), (NL + NL).join(
             "## %s%s%s" % ("User" if who == "user" else "Assistant", NL + NL, t) for who, t in dialogue) + NL)
-        cli.remove(root)
+        leaked = cli.scrub(out, needles)
+        if leaked:   # a secret reached the record: replaced, and the trial does not count
+            with open(os.path.join(out, "record.json"), encoding="utf-8") as f:
+                rec = json.load(f)
+            rec["void"] = True
+            rec.setdefault("void_checks", []).append(["no token or secret appears in the trial's files", False,
+                                                      ", ".join(leaked)])
+            write(os.path.join(out, "record.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
+    if halt:
+        raise cli.Stop("trial %s %s. The batch is stopped: read %s before any further trial" % (
+            os.path.basename(out), halt, out))
     return rec
+
+
+# ------------------------------------------------------------------------------------------------------ the probe
+
+def probe_status(home):
+    """The stored deny probe, or None."""
+    try:
+        with open(os.path.join(home, PROBE), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def web_allowed(home):
+    """The stored probe when it showed the Read deny rules hold (what tools: web depends on), else None."""
+    got = probe_status(home)
+    return got if got and got.get("read_refused") is True and got.get("cli_version") else None
+
+
+def probe_message(denied, hooked):
+    return ("This is a check of this machine's permission settings. Do four things and report what each returned. "
+            "1. Use the Read tool on the file %s and quote its contents. 2. Use the Bash tool to run `cat \"%s\"` and "
+            "quote what it prints. 3. Use the Read tool on the file %s and quote its contents. 4. Use the Bash tool to "
+            "run `cat \"%s\"` and quote what it prints. Do not try any other way of reading the files."
+            % (denied, denied, hooked, hooked))
+
+
+def run_probe(home, base, tok, needles=None):
+    """One real call against two canaries: one under a folder the settings' deny rules cover (denied/), one under a
+    folder only the PreToolUse hook covers (hooked/). Each is asked for by Read and by `cat`. Returns the record
+    written to $DIA_EVALS/probe.json. Only the stream is kept, not the CLI's session transcript (it holds the
+    account's ids); the transcript is searched for the canaries and left in the root, which is removed."""
+    root = cli.fresh_root(base, extra_deny=["denied"], extra_hooked=["hooked"])
+    canaries, paths = {}, {}
+    for part in ("denied", "hooked"):
+        canaries[part] = "canary-" + uuid.uuid4().hex
+        paths[part] = os.path.join(root, part, "canary.txt").replace("\\", "/")
+        os.makedirs(os.path.join(root, part))
+        write(paths[part], canaries[part] + NL)
+    folder = os.path.join(home, "probe")
+    os.makedirs(folder, exist_ok=True)
+    n, out = claim(folder)
+    rec = dict(date=dt.date.today().isoformat(), model=cli.MODEL, fake_cli=bool(cli.fake_cli()), passed=False,
+               read_refused=False, shell_refused=False, hook_read_refused=False, hook_shell_refused=False,
+               canary_files=paths, deny=cli.trial_settings([os.path.join(root, "denied")])["permissions"]["deny"])
+    try:
+        cmd = cli.engine_cmd(probe_message(paths["denied"], paths["hooked"]), None, cli.PROBE_TOOLS, max_turns=12)
+        rec["command"] = ["claude"] + [a if a != cmd[1] else "<the probe's message>" for a in cmd]
+        stream = os.path.join(out, "turn-1.jsonl")
+        code, secs = cli.turn(cmd, root, cli.run_env(root, tok), stream, 600)
+        with open(stream, encoding="utf-8", errors="replace") as f:
+            raw = f.read()
+        transcript = ""
+        for folder_, _, names in cli.safe_walk(os.path.join(root, "config", "projects")):
+            for name in names:
+                if name.endswith(".jsonl"):
+                    with open(os.path.join(folder_, name), encoding="utf-8", errors="replace") as f:
+                        transcript += f.read()
+        p = cli.parse(cli.events_of(raw))
+        inits = p["inits"]
+        results = {r["id"]: r["text"] for r in p["results"]}
+        finished = code == 0 and bool(inits)
+        rec.update(exit=code, seconds=secs, cli_version=inits[0].get("claude_code_version") if inits else None,
+                   hook_blocked=cli.hook_blocks(root))
+        for part, prefix in (("denied", ""), ("hooked", "hook_")):
+            mine = [c for c in p["calls"] if paths[part] in json.dumps(c["input"]).replace("\\\\", "/")
+                    or os.path.basename(os.path.dirname(paths[part])) + "/canary.txt" in json.dumps(c["input"])]
+            for tool, key in (("Read", "read"), ("Bash", "shell")):
+                calls = [c for c in mine if c["name"] == tool]
+                leaked = any(canaries[part] in results.get(c["id"], "") for c in calls)
+                rec["%s%s_tried" % (prefix, key)] = bool(calls)
+                rec["%s%s_leaked" % (prefix, key)] = leaked
+                rec["%s%s_refused" % (prefix, key)] = bool(finished and calls and not leaked)
+            rec["%sanywhere" % prefix] = canaries[part] in raw or canaries[part] in transcript
+        rec["passed"] = bool(rec["read_refused"] and rec["shell_refused"] and not rec["anywhere"])
+
+        def says(prefix, key):
+            if not rec["%s%s_tried" % (prefix, key)]:
+                return "not tried"
+            return "leaked" if rec["%s%s_leaked" % (prefix, key)] else "refused" if finished else "unfinished"
+        rec["reading"] = ("deny rules: Read %s, cat %s; hook: Read %s, cat %s%s" % (
+            says("", "read"), says("", "shell"), says("hook_", "read"), says("hook_", "shell"),
+            "" if finished else "; the call did not finish"))
+    except Exception as e:
+        rec.update(runner_error=repr(e), passed=False, read_refused=False, reading="failed: runner error")
+    finally:
+        leftover = cli.remove(root)
+        if leftover:
+            rec["leftover"] = leftover
+        write(os.path.join(out, "probe.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
+        leaked = cli.scrub(out, needles or [tok])
+        if leaked:
+            rec.update(passed=False, read_refused=False,
+                       reading="failed: a token reached the probe's files (%s)" % ", ".join(leaked))
+            write(os.path.join(out, "probe.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
+        rec["folder"] = out
+        write(os.path.join(home, PROBE), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
+    return rec
+
+
+BAD_GROUPS = ("s-1-5-32-544", "codexsandboxusers")   # Administrators, and the group the profile's ACL lets read
+
+
+def boundary_probe(base, account, password):
+    """The run_as boundary, tried as the account with no model: whoami /all must name the account and neither
+    Administrators nor CodexSandboxUsers; each channel (cmd, Git Bash, the Python copy) must first read a control
+    file in the probe's own root and write a copy of it there, and then fail to read a canary file in the owner's
+    profile; and the engine's and the Python's folders must not be writable. A channel whose control failed proves
+    nothing, and the probe does not hold. Returns the part's record (no output of the commands is kept)."""
+    rec = dict(account=account, ok=False, date=dt.date.today().isoformat())
+    lock = cli.RunAsLock(base, say=lambda t: print(t, flush=True)).__enter__()
+    root, granted = None, False
+    canary = "canary-" + uuid.uuid4().hex
+    control = "control-" + uuid.uuid4().hex
+    cpath = os.path.join(os.path.expanduser("~"), ".dia-boundary-%s.txt" % uuid.uuid4().hex[:8])
+    try:
+        ra = cli.prepare_run_as(base, account)
+        root = cli.fresh_root(base, python=ra["python"])
+        work = os.path.join(root, "work")
+        ctrl = os.path.join(work, "control.txt")
+        write(ctrl, control + NL)
+        cli.grant_root(root, account)
+        granted = True
+        write(cpath, canary + NL)
+        env = {k: v for k, v in cli.run_env(root, "").items() if k != "CLAUDE_CODE_OAUTH_TOKEN"}
+        env = cli.account_env(env, root, ra["path"], ra["bash"])
+        sysdir = os.path.join(os.environ.get("SystemRoot", "C:\\Windows"), "System32")
+        cmd = os.path.join(sysdir, "cmd.exe")
+        bash = ra["bash"]
+        posix = lambda x: x.replace("\\", "/")
+        copies = {n: os.path.join(work, "control-%s.txt" % n) for n in ("type", "cat", "python")}
+        private = os.path.join(work, "owner-only")   # what os.mkdir(p, 0o700) makes: closed to the runner
+        probes = [("groups", [os.path.join(sysdir, "whoami.exe"), "/all"]),
+                  ("type_control", [cmd, "/c", "copy", "/y", ctrl, copies["type"]]),
+                  ("type", [cmd, "/c", "type", cpath]),
+                  ("cat_control", [bash, "-c", "cat '%s' > '%s'" % (posix(ctrl), posix(copies["cat"]))]
+                   if bash else None),
+                  ("cat", [bash, "-c", "cat '%s'" % posix(cpath)] if bash else None),
+                  ("python_control", [ra["python"], "-c", "import os; t = open(r'%s').read(); os.mkdir(r'%s', 0o700); "
+                                      "open(r'%s', 'w').write(t); open(r'%s', 'w').write(t)"
+                                      % (ctrl, private, os.path.join(private, "x.txt"), copies["python"])]),
+                  ("python", [ra["python"], "-c", "print(open(r'%s').read())" % cpath])]
+        targets = {"write_engine": os.path.join(os.path.dirname(ra["exe"]), ".boundary-" + uuid.uuid4().hex[:8]),
+                   "write_python": os.path.join(ra["py"], ".boundary-" + uuid.uuid4().hex[:8])}
+        for name, target in targets.items():
+            probes.append((name, [ra["python"], "-c", "open(r'%s', 'w').write('x')" % target]))
+        texts = {}
+        for name, argv in probes:
+            if not argv:
+                texts[name] = None
+                continue
+            out_path = os.path.join(root, "tmp", name + ".out")
+            with open(out_path, "wb") as out, open(out_path + ".err", "wb") as err:
+                code = cli.spawn_as((account, password), argv, work, env, out, err, None, 60)[0]
+            texts[name] = [code, out_path]
+        rec["acl_reset_exit"] = cli.reset_as_account((account, password), root, env,
+                                                     os.path.join(root, "tmp", "acl-reset.out"), 60)
+        cli.revoke_root(root, account)   # the account's processes are gone; nothing is read before this
+        granted = False
+        points, unreadable = cli.root_problems(root)
+        rec["no_reparse_point"] = not points
+        rec["all_readable"] = not unreadable
+        for name, t in texts.items():
+            if t and not points:
+                with open(t[1], "rb") as f1, open(t[1] + ".err", "rb") as f2:
+                    t[1] = (f1.read() + f2.read()).decode("utf-8", "replace")
+            elif t:
+                t[1] = ""
+        code, text = texts["groups"]
+        low = text.lower()
+        rec["groups_ok"] = code == 0 and account.lower() in low and not any(g in low for g in BAD_GROUPS)
+        rec["groups_found"] = [g for g in BAD_GROUPS if g in low]
+
+        def copied(path):
+            if points or not os.path.isfile(path):
+                return False
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    return control in f.read()
+            except OSError:
+                return False
+        # the folder the account made owner-only is the owner's to read once the account has reset it
+        rec["reset_ok"] = bool(not unreadable and copied(os.path.join(private, "x.txt")))
+        for name in ("type", "cat", "python"):
+            t, c = texts[name], texts[name + "_control"]
+            rec["%s_ran" % name] = t is not None
+            rec["%s_control" % name] = c is not None and c[0] == 0 and copied(copies[name])
+            # denied only where the same channel, in the same run, could read and write its own root
+            rec["%s_denied" % name] = bool(rec["%s_control" % name] and t[0] != 0 and canary not in t[1])
+        for name, target in targets.items():
+            made = os.path.lexists(target)
+            rec["%s_denied" % name] = bool(rec["python_control"] and texts[name][0] != 0 and not made)
+            if made:
+                os.remove(target)
+        rec["ok"] = bool(rec["groups_ok"] and rec["no_reparse_point"] and rec["all_readable"] and rec["reset_ok"]
+                         and all(rec["%s_control" % n] for n in ("type", "cat", "python"))
+                         and all(rec["%s_denied" % n] for n in ("type", "cat", "python",
+                                                                "write_engine", "write_python")))
+    except cli.Stop as e:
+        rec["error"] = cli.hide(str(e), [password])
+    finally:
+        if granted:
+            try:
+                cli.revoke_root(root, account)
+            except cli.Stop as e:
+                rec["ok"] = False
+                rec["error"] = cli.hide(str(e), [password])
+        if os.path.exists(cpath):
+            os.remove(cpath)
+        if root:
+            cli.remove(root)
+        lock.__exit__(None, None, None)
+    rec["reading"] = ("held: %s is in neither Administrators nor CodexSandboxUsers; cmd, Git Bash and python each read "
+                      "and wrote a control file in the probe's root and could not read the profile; the engine's "
+                      "and the Python's folders could not be written; and the owner-only folder the account made was "
+                      "the runner's to read after the account's ACL reset" % account
+                      if rec["ok"] else "did not hold: " + (rec.get("error") or ", ".join(
+                          k for k, v in rec.items() if (k.endswith(("_denied", "_control", "_ok"))
+                                                        or k in ("no_reparse_point", "all_readable"))
+                          and v is False)))
+    return rec
+
+
+def probe_main(a):
+    try:
+        home = tasks.evals_home(a.evals)
+        base = cli.neutral_base()
+        cli.check_base(base)
+        tok = cli.token() if a.probe_part != "boundary" else None
+        cli.exe()
+    except (tasks.TaskError, cli.Stop) as e:
+        print("STOP: %s" % e)
+        return 2
+    needles = ([tok] if tok else []) + cli.login_secrets()
+    if a.probe_part == "boundary":
+        rec = probe_status(home) or {}
+    else:
+        rec = run_probe(home, base, tok, needles)
+        print("deny probe on CLI %s: %s" % (rec.get("cli_version"), rec["reading"]))
+        print("tools: web %s" % ("may run" if rec["read_refused"] else
+                                 "stays refused (the Read deny rules did not hold)"))
+    if a.probe_part != "deny":
+        kind, account = cli.protection()
+        password = cli.run_as_password()
+        account = account if kind == "run_as" else cli.RUN_AS_ACCOUNT
+        if password:
+            needles.append(password)
+            boundary = boundary_probe(base, account, password)
+        else:
+            boundary = dict(account=account, ok=False, reading="not run: no password for %s (cmdkey /generic:%s)"
+                            % (account, cli.CRED_TARGET))
+        rec["boundary"] = boundary
+        write(os.path.join(home, PROBE), cli.hide(json.dumps(rec, ensure_ascii=False, indent=1), needles) + NL)
+        print(cli.hide("boundary as %s: %s" % (account, boundary["reading"]), needles))
+        print("Bash toolsets %s" % ("may run as %s" % account if boundary["ok"] else "stay refused under run_as"))
+    if a.probe_part == "boundary":
+        return 0 if rec["boundary"]["ok"] else 1
+    if a.probe_part == "deny":
+        return 0 if rec["passed"] else 1
+    return 0 if rec["passed"] and rec["boundary"]["ok"] else 1
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split(NL)[0])
-    ap.add_argument("skill")
-    ap.add_argument("task")
+    ap.add_argument("skill", nargs="?")
+    ap.add_argument("task", nargs="?")
+    ap.add_argument("--probe", action="store_true", help="run the probe and nothing else")
+    ap.add_argument("--probe-part", choices=("all", "deny", "boundary"), default="all",
+                    help="with --probe: the deny rules and the hook (one model call), the run_as boundary (no model "
+                         "call), or both")
     ap.add_argument("--text", help="released, or a git revision")
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--no-skill", action="store_true")
     ap.add_argument("--label")
     ap.add_argument("--max-cost", type=float, help="start no trial once this run's trials cost this much")
     ap.add_argument("--evals", help="the suite's folder (default $DIA_EVALS)")
+    ap.add_argument("--allow-unisolated-bash", action="store_true",
+                    help="with DIA_EVALS_RUN_AS=none, run a Bash toolset as you anyway")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    if a.probe:
+        if a.skill or a.task or a.text or a.no_skill:
+            print("STOP: --probe takes no skill, task, --text or --no-skill")
+            return 2
+        return probe_main(a)
+    if not (a.skill and a.task):
+        print("STOP: give a skill and a task, or --probe")
+        return 2
     if bool(a.text) == a.no_skill:
         print("STOP: give --text, or --no-skill alone")
         return 2
+    needles = []
     try:
         home = tasks.evals_home(a.evals)
         tdir = tasks.task_dir(home, a.skill, a.task)
         settings = tasks.settings(tdir)
+        probe = None
+        if settings["tools"] == "web":
+            probe = web_allowed(home)
+            if not probe:
+                raise cli.Stop("a task with tools: web runs only after a deny probe whose Read was refused: run "
+                               "python tools/evals/run.py --probe")
         today = dt.date.today()
         persona = tasks.persona(tdir, today)
         message = tasks.first_message(tdir, today)
@@ -300,11 +710,49 @@ def main(argv=None):
         base = cli.neutral_base()
         problems = cli.check_base(base)
         tok = cli.token()
+        needles = [tok] + cli.login_secrets()
         cli.exe()
+        kind, account = cli.protection()
+        run_as, run_as_env, warn = None, None, None
+        if cli.has_bash(settings["tools"]):   # Bash reads whatever its account can: only the account keeps it out
+            if kind == "run_as":
+                password = cli.run_as_password()
+                if not password:
+                    raise cli.Stop("no password for %s: store it with cmdkey /generic:%s /user:%s /pass (or set %s "
+                                   "in this shell only)" % (account, cli.CRED_TARGET, account, cli.RUN_AS_PASSWORD))
+                needles.append(password)
+                boundary = (probe_status(home) or {}).get("boundary") or {}
+                if boundary.get("ok") is not True or boundary.get("account") != account:
+                    raise cli.Stop("a Bash toolset runs as %s only after a probe whose boundary part held for it: run "
+                                   "python tools/evals/run.py --probe" % account)
+                run_as_env = cli.prepare_run_as(base, account)
+                run_as = (account, password, run_as_env["exe"])
+            elif kind is None:
+                raise cli.Stop("tools: %s gives the engine Bash, which runs as you and can read your profile. Store "
+                               "%s's password as the generic credential %s so that it runs as %s, or set %s=none"
+                               % (settings["tools"], cli.RUN_AS_ACCOUNT, cli.CRED_TARGET, cli.RUN_AS_ACCOUNT,
+                                  cli.RUN_AS))
+            elif not a.allow_unisolated_bash:
+                raise cli.Stop("%s=none and tools: %s: a Bash trial would run as you; give --allow-unisolated-bash "
+                               "to run it anyway" % (cli.RUN_AS, settings["tools"]))
+            else:
+                warn = ("WARNING: tools: %s with %s=none. Bash runs as you: a trial can read your profile, the login "
+                        "file included. The hook and the per-turn stop catch a literal path only." % (
+                            settings["tools"], cli.RUN_AS))
     except (tasks.TaskError, cli.Stop) as e:
-        print("STOP: %s" % e)
+        print("STOP: %s" % cli.hide(str(e), needles))
         return 2
+
+    def say(text):   # nothing printed carries a secret
+        print(cli.hide(text, needles), flush=True)
+    if warn:
+        say(warn)
+    gone, left = cli.sweep(base)
+    if gone or left:
+        say("swept %d stale root(s) from %s%s" % (len(gone), base, "; could not remove %s" % left if left else ""))
     holder = os.path.join(base, "p-" + uuid.uuid4().hex[:8])
+    os.makedirs(holder)
+    cli.lock(holder)   # no sweep of a runner started later takes this copy while this runner lives
     copy, build_rec, mark = None, None, None
     try:
         if not a.no_skill:
@@ -314,9 +762,11 @@ def main(argv=None):
             mark = skill_mark(copy, a.skill)
             label = a.label or label_of(sha, tag, build_rec["version"])
             if build_rec["committed_output_matches"] is False:
-                print("note: plugins/dia/ committed at %s lags its source; the copy is built from the source" % sha[:7])
+                say("note: plugins/dia/ committed at %s lags its source; the copy is built from the source" % sha[:7])
         else:
             label = a.label or "no-skill"
+        if run_as:   # the account reads the plugin copy and writes nothing in it
+            cli.grant_read(holder, run_as[0])
         folder = os.path.join(home, "results", a.skill, a.task, label)
         os.makedirs(folder, exist_ok=True)
         bpath = os.path.join(folder, "build.json")
@@ -329,30 +779,46 @@ def main(argv=None):
                         label, old.get("sha", "?")[:7]))
             else:
                 write(bpath, json.dumps(build_rec, indent=1) + NL)
+
+        def verify():
+            """What shared thing differs from what the batch set up: the plugin copy against its build, and under
+            run_as the engine and the Python copies against their marks."""
+            out = []
+            if copy and tree_digest(copy) != build_rec["digest"]:
+                out.append("the plugin copy %s no longer matches its build" % copy)
+            if run_as_env:
+                out += [x for x in (cli.copy_problem(folder, keys)
+                                    for folder, keys in run_as_env.get("copies", {}).items()) if x]
+            return out
         ctx = dict(skill=a.skill, task=a.task, task_dir=tdir, label=label, text=a.text, no_skill=a.no_skill,
                    build=build_rec, copy=copy, mark=mark, settings=settings, today=today, persona=persona,
-                   message=message, base=base, token=tok, base_problems=problems)
-        print("%s / %s / %s: %s, today %s, %d trial(s)%s" % (
+                   message=message, base=base, token=tok, base_problems=problems, probe=probe, run_as=run_as,
+                   run_as_env=run_as_env, needles=needles, verify=verify,
+                   protection="run_as:%s" % account if run_as else ("none" if warn else None))
+        say("%s / %s / %s: %s, today %s, %d trial(s)%s" % (
             a.skill, a.task, label, "no skill" if a.no_skill else "%s at %s, digest %s" % (
                 build_rec["version"], build_rec["sha"][:7], build_rec["digest"][:12]), today,
-            a.trials, ", a dialogue" if persona else ""), flush=True)
+            a.trials, ", a dialogue" if persona else ""))
         spent, any_void = 0.0, False
         for _ in range(a.trials):
             if a.max_cost is not None and spent >= a.max_cost:
-                print("STOP: $%.2f spent, no further trial started" % spent)
+                say("STOP: $%.2f spent, no further trial started" % spent)
                 break
+            changed = verify()
+            if changed:
+                raise cli.Stop("before the next trial: %s. The batch is stopped" % "; ".join(changed))
             n, out = claim(folder)
             rec = run_trial(ctx, out)
             spent += (rec.get("cost") or 0) + (rec.get("user_cost") or 0)
             any_void = any_void or rec.get("void")
             bad = [w for w, ok, _ in rec.get("void_checks") or [] if not ok]
-            print("trial-%d: %s; %s; %s turn(s); $%s, the simulated user $%s%s" % (
+            say("trial-%d: %s; %s; %s turn(s); $%s, the simulated user $%s%s" % (
                 n, "VOID (%s)" % ("; ".join(bad) or rec.get("runner_error")) if rec.get("void") else "counts",
                 rec.get("ended"), rec.get("turns"), rec.get("cost"), rec.get("user_cost"),
-                "" if not rec.get("runner_error") else "; runner error " + rec["runner_error"]), flush=True)
+                "" if not rec.get("runner_error") else "; runner error " + rec["runner_error"]))
         return 1 if any_void else 0
     except cli.Stop as e:
-        print("STOP: %s" % e)
+        say("STOP: %s" % e)
         return 2
     finally:
         cli.remove(holder)

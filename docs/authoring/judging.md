@@ -35,7 +35,7 @@ Every release runs the gate on each changed skill, and on `dia` when a contract 
 
 1. Two trials per task of a one-turn skill, one per task of a dialogue skill, of the new text.
 2. A task is **flagged** when a regression assertion that every stored trial of the released text meets is missed by the new text in at least one trial.
-3. A flagged task gets three more trials of each text; the released text runs again to guard against drift of the CLI.
+3. A flagged task gets more trials of each text until each has five on it; the released text runs again to guard against drift of the CLI.
 4. **The gate fails** when the new text misses a regression assertion in at least four of its five trials and the released text meets it in at least four of five.
 5. Capability and fault assertions are reported as rates beside the last release, and gate nothing.
 
@@ -57,7 +57,7 @@ Before the trials, the plan names what in the design causes the fault and fixes 
 
 - Five trials of each text on the same task and first message; the released text's five may be stored trials made since the engine or the CLI last changed.
 - Graders are not told which text a trial is and say themselves whether it is an instance; the session rules on none. A trial they leave unknown is counted both ways, and the removal is shown only where it holds under both.
-- The removal is shown when Fisher's exact test, one-sided, on the two counts of instances is under 0.05: with five a side, no instance against four or five, or one against five.
+- The removal is shown when Fisher's exact test, one-sided, on the two counts of instances is under 0.05: with five a side, no instance against four or five, or one against five. `tools/evals/report.py` computes the count on an assertion of role fault-n, written so that a miss is an instance.
 - The trial in which the fault was first seen is counted on neither side.
 - Where fewer than four of the released text's five are instances, the count stops, because five a side can then show nothing; the change may then go as another change, and the record says that the fault's removal is not shown. The new text's trials stop as soon as the counts can no longer show the removal.
 - Where the changed sentence stands in several skills, the five a side may be spread over them, each skill on its own task, as many trials of one text as of the other; a showing covers the skills that were run.
