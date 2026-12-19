@@ -296,7 +296,10 @@ def assertions(path):
         elif a.get("kind") not in ("code", "model"):
             problems.append(where + ": kind must be code or model")
         if a.get("role") and not ROLE_RE.match(str(a["role"])):
-            problems.append(where + ": role must be regression, capability or fault-<n>")
+            problems.append(where + ": role must be regression, capability or fault-<n> (a fault-<n> assertion is "
+                                    "written so that a miss is an instance of the fault)")
+        if "quote_from" in a and (a.get("kind") != "model" or a["quote_from"] != "results"):
+            problems.append(where + ": quote_from may only be results, on a model assertion")
         a["id"] = str(a.get("id"))
     if problems:
         raise TaskError("; ".join(problems))

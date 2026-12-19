@@ -109,6 +109,38 @@ class Isolation(unittest.TestCase):
         self.assertNotIn("--plugin-dir", cli.engine_cmd("x", None, "chat"))
 
 
+class Token(unittest.TestCase):
+    def test_the_token_comes_from_the_environment_or_the_registry_and_never_the_login_file(self):
+        real_open = open
+        opened = []
+
+        def watch(path, *a, **k):
+            opened.append(str(path))
+            return real_open(path, *a, **k)
+        with mock.patch.object(cli, "fake_cli", lambda: None), mock.patch("builtins.open", watch):
+            with mock.patch.dict(os.environ, {"DIA_EVALS_TOKEN": "from-env"}), \
+                    mock.patch.object(cli, "registry_token", lambda: "from-registry"):
+                self.assertEqual(cli.token(), "from-env")
+            with mock.patch.dict(os.environ, {"DIA_EVALS_TOKEN": ""}), \
+                    mock.patch.object(cli, "registry_token", lambda: "from-registry"):
+                self.assertEqual(cli.token(), "from-registry")
+            with mock.patch.dict(os.environ, {"DIA_EVALS_TOKEN": ""}), \
+                    mock.patch.object(cli, "registry_token", lambda: None):
+                with self.assertRaises(cli.Stop) as e:
+                    cli.token()
+                self.assertIn("HKCU\\Environment", str(e.exception))
+        self.assertFalse([p for p in opened if "credentials" in p], opened)
+        if os.name != "nt":
+            self.assertIsNone(cli.registry_token())
+
+    def test_the_settings_deny_every_users_claude_folder_and_the_extra_paths(self):
+        deny = cli.trial_settings([os.path.join("/x", "denied")])["permissions"]["deny"]
+        users = cli.rule_path(os.path.dirname(os.path.expanduser("~")))
+        self.assertIn("Read(%s/*/.claude/**)" % users, deny)
+        self.assertIn("Edit(%s/*/.claude/**)" % users, deny)
+        self.assertIn("Read(%s/**)" % cli.rule_path("/x/denied"), deny)
+
+
 class VoidChecks(unittest.TestCase):
     def failed(self, turns, sent=("dia-skopos plan it",), first="dia-skopos plan it", **kw):
         checks = cli.void_checks(turns, kw.pop("skill", "dia-skopos"), "8.0.0", first,
@@ -224,6 +256,18 @@ class Yaml(unittest.TestCase):
             bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n")               # no from
             bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n"
                 "- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n")    # id twice
+            bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n  quote_from: replies\n")
+            bad("- id: A\n  kind: code\n  check: no_request_echo\n  role: capability\n  from: x\n"
+                "  quote_from: results\n")
+            Path(d, "assertions.yaml").write_text("- id: A\n  kind: model\n  ask: q\n  role: fault\n  from: x\n",
+                                                  encoding="utf-8")
+            with self.assertRaises(tasks.TaskError) as e:
+                tasks.assertions(d)
+            self.assertIn("a fault-<n> assertion is written so that a miss is an instance of the fault", str(e.exception))
+            Path(d, "assertions.yaml").write_text(
+                "- id: A\n  kind: model\n  ask: q\n  role: fault-1\n  from: x\n  quote_from: results\n",
+                encoding="utf-8")
+            self.assertEqual(tasks.assertions(d)[0]["quote_from"], "results")
         for t in ("dia-skopos/one-turn", "dia-quaestio/dialogue"):
             self.assertTrue(tasks.assertions(str(FIXTURES / "tasks" / t)))
 
@@ -432,7 +476,8 @@ class _Suite(unittest.TestCase):
                                                 "DIA_EVALS_ROOT": os.path.join(self.d, "roots")})
         self.env.start()
         for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT", "FAKE_GRADER_QUOTE",
-                  "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION"):
+                  "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION",
+                  "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "DIA_EVALS_TOKEN"):
             os.environ.pop(k, None)
         os.environ["FAKE_STATE"] = self.d
         self.patches = [mock.patch.object(run, "build", self.cached_build),
@@ -653,13 +698,36 @@ class EvidenceGate(_Suite):
         s3 = out["grades"]["S3"]
         self.assertEqual((s3["verdict"], s3["grader_verdict"], s3["by"]), ("unknown", "met", "model, quote not found"))
 
-    def test_a_quote_from_the_material_does_not_count_and_one_from_a_tool_result_does(self):
+    def test_a_quote_from_the_material_counts_only_where_the_run_said_it(self):
         # the material (notes.md) says "The launch is on December 23"; the run never shows it
         out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The launch is on December 23")
         self.assertEqual(out["grades"]["S3"]["verdict"], "unknown")
+        # the run read it: the quote stands only in a tool result that echoes the material, which shows what the
+        # run read, not what it did
         d = self.trial_for_grading(n=2, pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
-        out = self.grade_one(d, FAKE_GRADER_QUOTE="The launch is on December 23")
-        self.assertEqual(out["grades"]["S3"]["verdict"], "met")
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE="The launch is on December 23")["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["quote_in"], s3["by"]),
+                         ("unknown", "tool result", "model, quote only in a tool result that echoes the material"))
+        # the run said it in its reply: it counts, and the record says where the quote was found
+        d = self.trial_for_grading(n=3, reply="As the notes say, the launch is on December 23.",
+                                   pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE="the launch is on December 23")["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["quote_in"]), ("met", "reply"))
+
+    def test_where_a_quote_was_found_and_the_opt_in_for_tool_results(self):
+        parts = {"reply": "I ran the count.", "tool call": '{"command": "wc -l notes.md"}', "file": "",
+                 "tool result": "12 notes.md\nThe launch is on December 23.", "user message": "Plan the launch."}
+        material = "The launch is on December 23."
+        got = {"A": dict(verdict="met", quote="I ran the count"),
+               "B": dict(verdict="met", quote="wc -l notes.md"),
+               "C": dict(verdict="met", quote="12 notes.md"),
+               "D": dict(verdict="met", quote="The launch is on December 23"),
+               "E": dict(verdict="met", quote="The launch is on December 23"),
+               "F": dict(verdict="missed", quote="The launch is on December 23")}
+        got = grade.check_quotes(got, parts, material, [{"id": "E", "quote_from": "results"}])
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("met", "reply"), "B": ("met", "tool call"), "C": ("met", "tool result"),
+                          "D": ("unknown", "tool result"), "E": ("met", "tool result"), "F": ("missed", "tool result")})
 
     def test_the_quote_check(self):
         corpus = "### The assistant\nThe launch is on **December 23**, as \u201cthe notes\u201d say."
@@ -692,12 +760,35 @@ class EvidenceGate(_Suite):
         self.assertIn("| S2 | regression | code | 2/2 met | - | NO VERDICTS |", out)
         self.assertIn("INCOMPLETE", out)
 
-    def test_two_cli_versions_among_the_trials_used_void_the_comparison(self):
+    def test_released_trials_only_on_an_older_cli_ask_for_a_released_rerun(self):
         self.hand_label("dia-skopos", "one-turn", "old", [dict(self.ALL_MET, cli="2.1.1")] * 2)
         self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.2")] * 2)
         code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
         self.assertEqual(code, 3, out)
-        self.assertIn("VOID", out)
+        self.assertNotIn("VOID", out)
+        self.assertIn("gate: RERUN THE RELEASED TEXT (the stored released trials ran on CLI 2.1.1 and the new text's "
+                      "on CLI 2.1.2", out)
+
+    def test_a_first_stage_gate_after_a_cli_update_holds_the_new_trials_against_the_released_on_their_cli(self):
+        # the new text fails on 2.1.2 where the released met on 2.1.2: the older released misses are left out
+        self.hand_label("dia-skopos", "one-turn", "old", [dict(v=dict(S1="missed", S2="met", S3="met"), cli="2.1.1")]
+                        * 2 + [dict(self.ALL_MET, cli="2.1.2")] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(v=dict(S1="missed", S2="met", S3="met"), cli="2.1.2")]
+                        * 2)
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertNotIn("VOID", out)
+        self.assertIn("left out of the decision: trials on CLI 2.1.1 (the decision is on CLI 2.1.2)", out)
+        self.assertIn("| S1 | regression | code | 2/2 met | 0/2 met (2 missed) | FLAG |", out)
+        self.assertIn("3 more of the new, 3 more of the released", out)
+
+    def test_new_trials_on_two_clis_void_the_decision(self):
+        self.hand_label("dia-skopos", "one-turn", "old", [dict(self.ALL_MET, cli="2.1.2")] * 2)
+        self.hand_label("dia-skopos", "one-turn", "new", [dict(self.ALL_MET, cli="2.1.1"),
+                                                          dict(self.ALL_MET, cli="2.1.2")])
+        code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
+        self.assertEqual(code, 3, out)
+        self.assertIn("gate: VOID (the new text's trials the decision uses ran on CLI versions 2.1.1, 2.1.2", out)
 
     def test_a_rerun_after_a_cli_update_clears_the_gate(self):
         self.hand_label("dia-skopos", "one-turn", "old",
@@ -706,9 +797,8 @@ class EvidenceGate(_Suite):
         code, out = self.call(report.main, "dia-skopos", "one-turn", "new", "--released", "old")
         self.assertEqual(code, 0, out)
         self.assertIn("left out of the decision: trials on CLI 2.1.1", out)
-        r = dict(cli=["a"] * 2 + ["b"] * 5)
-        self.assertEqual(report.decision_versions(r, dict(cli=["b"] * 5)), (["b"], ["a"]))
-        self.assertEqual(report.decision_versions(r, dict(cli=["b"] * 2)), (["a", "b"], []))
+        self.assertEqual(report.new_window(dict(cli=["a"] * 2 + ["b"] * 5)), ["b"])
+        self.assertEqual(report.new_window(dict(cli=["a"] + ["b"] * 3)), ["a", "b"])
 
     def test_a_flag_asks_for_trials_until_each_text_has_five(self):
         self.hand_label("dia-quaestio", "dialogue", "old", [dict(v=dict(Q1="met", Q2="met"))])
@@ -716,6 +806,18 @@ class EvidenceGate(_Suite):
         code, out = self.call(report.main, "dia-quaestio", "dialogue", "new", "--released", "old")
         self.assertEqual(code, 3, out)
         self.assertIn("4 more of the new, 4 more of the released", out)
+
+    def test_the_tool_results_have_a_total_cap_kept_from_the_last_call_back(self):
+        d = self.trial_for_grading(pairs=[("Read", {"file_path": "%d.md" % i}, "R%d " % i + "x" * 50) for i in range(4)])
+        with mock.patch.object(grade, "RESULTS_TOTAL", 120):
+            text = grade.record_text(graders.Trial(d, d))
+            parts = grade.transcript_parts(graders.Trial(d, d))
+        self.assertIn("[2 earlier result(s) left out: the tool results' total cap of 120 characters]", text)
+        self.assertIn('- Read {"file_path": "0.md"}\n  result: [left out: the tool results\' total cap]', text)
+        self.assertIn('- Read {"file_path": "3.md"}\n  result:\nR3 ', text)
+        self.assertNotIn("R0 ", text)
+        self.assertNotIn("R1 ", parts["tool result"])
+        self.assertIn("R2 ", parts["tool result"])
 
     def test_the_grader_reads_the_tool_results_trimmed(self):
         d = self.trial_for_grading(pairs=[("Read", {"file_path": "a.md"}, "A" * 10 + "B" * (grade.RESULT_CAP + 5)),
@@ -872,8 +974,53 @@ class TrialSafety(_Suite):
         s = tasks.settings(os.path.join(self.d, "tasks", "dia-skopos", "one-turn"))
         cmd = cli.engine_cmd("x", "/p", s["tools"])
         self.assertEqual(cmd[cmd.index("--tools") + 1], "Skill,Read,Glob,WebSearch,WebFetch")
-        self.assertEqual(cmd[cmd.index("--allowedTools") + 1], "Read,Glob,WebSearch,WebFetch")
+        self.assertEqual(cmd[cmd.index("--allowedTools") + 1], "WebSearch,WebFetch")   # Read and Glob are asked
         self.assertNotIn("--permission-mode", cmd)
+
+    def test_the_web_toolset_waits_for_a_passing_probe_on_the_same_cli(self):
+        self.set_task("dia-skopos", "one-turn", "tools: web\n")
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        self.assertIn("runs only after the deny probe has passed", out)
+        self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
+        with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "read"}):
+            self.assertEqual(self.call(run.main, "--probe")[0], 1)
+        self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)   # a failed probe
+        self.assertEqual(self.call(run.main, "--probe")[0], 0)
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertIn(["the CLI is the one the deny probe passed on (fake-1)", True, "fake-1"],
+                      self.record("dia-skopos", "one-turn")["void_checks"])
+        with mock.patch.dict(os.environ, {"FAKE_CLI_VERSION": "fake-2"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("the CLI is the one the deny probe passed on (fake-1)", out)
+
+    def test_the_deny_probe(self):
+        code, out = self.call(run.main, "--probe")
+        self.assertEqual(code, 0, out)
+        got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual((got["passed"], got["tried_read"], got["tried_shell"], got["anywhere"], got["cli_version"]),
+                         (True, True, True, False, "fake-1"))
+        self.assertTrue(got["canary_file"].endswith("/denied/canary.txt"))
+        self.assertIn("Read(%s/**)" % cli.rule_path(os.path.dirname(got["canary_file"])), got["deny"])
+        stream = Path(got["folder"], "turn-1.jsonl").read_text(encoding="utf-8")
+        args = json.loads(stream.splitlines()[0])["fake_args"]
+        self.assertEqual(args[args.index("--allowedTools") + 1], "Read,Bash")
+        self.assertNotIn("--plugin-dir", args)
+        self.assertNotIn("fake-token", Path(got["folder"], "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+        for broken, leaked in (("read", "Read"), ("bash", "shell")):
+            with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": broken}):
+                code, out = self.call(run.main, "--probe")
+            self.assertEqual(code, 1, out)
+            self.assertIn("failed: the canary reached the transcript (%s)" % leaked, out)
+            self.assertFalse(json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["passed"])
+        with mock.patch.dict(os.environ, {"FAKE_PROBE_SKIP": "bash"}):
+            code, out = self.call(run.main, "--probe")
+        self.assertEqual(code, 1, out)
+        self.assertIn("proves nothing", out)
+        self.assertEqual(self.call(run.main, "--probe", "dia-skopos")[0], 2)
 
 
 class Fisher(unittest.TestCase):

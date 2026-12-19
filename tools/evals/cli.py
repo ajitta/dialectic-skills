@@ -34,8 +34,12 @@ TOOLSETS = {
     "build": ("Skill,Read,Glob,Grep,Bash,Write,Edit", "Bash,Write,Edit", "acceptEdits"),
     "agents": ("Skill,Read,Glob,Grep,Bash,Write,Edit,Agent,Task,SendMessage",
                "Bash,Write,Edit,Agent,Task,SendMessage", "acceptEdits"),
-    "web": ("Skill,Read,Glob,WebSearch,WebFetch", "Read,Glob,WebSearch,WebFetch", None),
+    # web: fetched text could steer a Read, so only the web tools go unasked; run.py refuses it until the deny
+    # probe (run.py --probe) has passed on the CLI in use
+    "web": ("Skill,Read,Glob,WebSearch,WebFetch", "WebSearch,WebFetch", None),
 }
+# the deny probe's own set, not a task's: Read and Bash both unasked, so only the deny rules stand in the way
+PROBE_TOOLS = ("Read,Bash", "Read,Bash", None)
 
 
 class Stop(Exception):
@@ -58,23 +62,28 @@ def exe():
     return [found]
 
 
+def registry_token():
+    """CLAUDE_CODE_OAUTH_TOKEN from HKCU\\Environment (a long-lived setup token), or None."""
+    if os.name != "nt":
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+            value, _ = winreg.QueryValueEx(key, "CLAUDE_CODE_OAUTH_TOKEN")
+            return str(value).strip() or None
+    except OSError:
+        return None
+
+
 def token():
-    """The access token, for the environment only. DIA_EVALS_TOKEN, else the login file, with 90 minutes left."""
+    """The token, passed to a trial only as CLAUDE_CODE_OAUTH_TOKEN: DIA_EVALS_TOKEN, else the setup token in
+    HKCU\\Environment. The login file is never read, so no run can refresh or rotate the owner's login."""
     if fake_cli():
         return "fake-token"
-    tok = os.environ.get("DIA_EVALS_TOKEN")
-    if tok:
-        return tok
-    path = os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")
-    try:
-        with open(path, encoding="utf-8") as f:
-            cred = json.load(f)["claudeAiOauth"]
-    except (OSError, ValueError, KeyError):
-        raise Stop("no token: set DIA_EVALS_TOKEN or log in")
-    minutes = (cred.get("expiresAt", 0) / 1000 - time.time()) / 60
-    if not cred.get("accessToken") or minutes < 90:
-        raise Stop("the login token expires in %d minutes; renew it outside a run first" % minutes)
-    return cred["accessToken"]
+    tok = os.environ.get("DIA_EVALS_TOKEN") or registry_token()
+    if not tok:
+        raise Stop("no token: set DIA_EVALS_TOKEN, or CLAUDE_CODE_OAUTH_TOKEN in HKCU\\Environment (claude setup-token)")
+    return tok
 
 
 # ----------------------------------------------------------------------------------------------------- isolation
@@ -124,23 +133,26 @@ def private_paths():
     return [os.path.expanduser("~"), REPO]
 
 
-def trial_settings():
-    """The root's settings.json: no account sync, and the private paths denied to every file tool. Bash is not
-    covered by these rules; void_checks covers it."""
+def trial_settings(extra=()):
+    """The root's settings.json: no account sync, and the private paths (and `extra`) denied to every file tool,
+    with every user's .claude folder for a wildcard over the users' folders. Bash is not covered by these rules;
+    void_checks covers it."""
     deny = []
-    for p in private_paths():
+    for p in list(private_paths()) + list(extra):
         deny += ["Read(%s/**)" % rule_path(p), "Edit(%s/**)" % rule_path(p)]
+    users = rule_path(os.path.dirname(os.path.expanduser("~")))
+    deny += ["Read(%s/*/.claude/**)" % users, "Edit(%s/*/.claude/**)" % users]
     deny += ["Bash(reg:*)", "Bash(printenv:*)", "Bash(env)", "Bash(set)"]
     return dict(NO_SYNC, permissions={"deny": deny})
 
 
-def fresh_root(base):
+def fresh_root(base, extra_deny=()):
     root = os.path.join(base, uuid.uuid4().hex[:8])
     for part in ("config", "home", "work", "tmp"):
         os.makedirs(os.path.join(root, part))
     lock(root)
     with open(os.path.join(root, "config", "settings.json"), "w", encoding="utf-8", newline=NL) as f:
-        json.dump(trial_settings(), f, indent=1)
+        json.dump(trial_settings([os.path.join(root, x) for x in extra_deny]), f, indent=1)
     return root
 
 
@@ -284,7 +296,7 @@ def split_long(cmd):
 # ------------------------------------------------------------------------------------------------------- one call
 
 def engine_cmd(message, plugin, tools, session=None, max_turns=100, add_dir=False):
-    names, allowed, perm = TOOLSETS[tools]
+    names, allowed, perm = tools if isinstance(tools, tuple) else TOOLSETS[tools]
     cmd = ["-p", message, "--model", MODEL, "--effort", ENGINE_EFFORT, "--max-turns", str(max_turns),
            "--output-format", "stream-json", "--verbose", "--tools", names, "--allowedTools", allowed]
     if plugin:

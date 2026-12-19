@@ -26,6 +26,7 @@ NL = "\n"
 MATERIAL_CAP = 60000
 CALL_CAP = 400
 RESULT_CAP = 4000
+RESULTS_TOTAL = 120000   # all tool results together, kept from the last call back
 FILE_CAP = 20000
 
 INSTRUCTIONS = """You grade one recorded run of an AI assistant against a list of assertions. Each assertion asks one
@@ -80,22 +81,68 @@ def trimmed(text, cap):
     return text if len(text) <= cap else text[:cap] + NL + "[cut: %d more characters]" % (len(text) - cap)
 
 
+def shown_results(trial):
+    """{call id: result text as the grader sees it}: each trimmed to RESULT_CAP, and all together held to
+    RESULTS_TOTAL from the last call back, so the newest results stay. Returns (shown, ids left out)."""
+    calls = [c for c in trial.calls if c["main"]]
+    results = {r["id"]: r["text"] for r in trial.results if r["main"]}
+    shown, left, total = {}, [], 0
+    for c in reversed(calls):
+        if c["id"] not in results:
+            continue
+        text = trimmed(results[c["id"]], RESULT_CAP)
+        if total + len(text) > RESULTS_TOTAL:
+            left.append(c["id"])
+            continue
+        shown[c["id"]] = text
+        total += len(text)
+    return shown, left
+
+
+def call_lines(trial):
+    """The main conversation's tool calls, each with what came back to it as the grader sees it."""
+    shown, left = shown_results(trial)
+    out = []
+    for c in (c for c in trial.calls if c["main"]):
+        line = "- %s %s" % (c["name"], json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP])
+        if c["id"] in shown:
+            line += NL + "  result:" + NL + shown[c["id"]]
+        elif c["id"] in left:
+            line += NL + "  result: [left out: the tool results' total cap]"
+        out.append(line)
+    return out, shown, left
+
+
 def record_text(trial):
     """The transcript as the grader reads it: the dialogue, then the main conversation's tool calls in order, each
-    with what came back to it (each result trimmed to RESULT_CAP, the trim marked)."""
+    with what came back to it (each result trimmed to RESULT_CAP, all to RESULTS_TOTAL, the cuts marked)."""
     out = []
     for n, (who, text) in enumerate(trial.dialogue):
         out.append("### %s%s%s" % ("The user" if who == "user" else "The assistant", NL, text))
-    calls = [c for c in trial.calls if c["main"]]
-    if calls:
-        results = {r["id"]: r["text"] for r in trial.results if r["main"]}
-        out.append("### The assistant's tool calls in order, each with what came back to it")
-        for c in calls:
-            line = "- %s %s" % (c["name"], json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP])
-            if c["id"] in results:
-                line += NL + "  result:" + NL + trimmed(results[c["id"]], RESULT_CAP)
-            out.append(line)
+    lines, _, left = call_lines(trial)
+    if lines:
+        head = "### The assistant's tool calls in order, each with what came back to it"
+        if left:
+            head += NL + "[%d earlier result(s) left out: the tool results' total cap of %d characters]" % (
+                len(left), RESULTS_TOTAL)
+        out.append(head)
+        out += lines
     return (NL + NL).join(out)
+
+
+def transcript_parts(trial):
+    """Where a quote can stand, in the order it is looked for: the replies, the tool calls, the files changed, the
+    tool results (as the grader saw them), the user's messages, and last the whole record, for a quote that runs
+    across two of them."""
+    _, shown, _ = call_lines(trial)
+    calls = [json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP] for c in trial.calls if c["main"]]
+    files = changed_files_text(trial)
+    return {"reply": NL.join(t for who, t in trial.dialogue if who == "assistant"),
+            "tool call": NL.join(calls),
+            "file": files,
+            "tool result": NL.join(shown.values()),
+            "user message": NL.join(t for who, t in trial.dialogue if who == "user"),
+            "transcript": NL.join([record_text(trial), files])}
 
 
 def prompt_for(trial, model_items, task_dir, today):
@@ -159,15 +206,30 @@ def quote_found(quote, corpus_norm, corpus_loose, piece=8):
     return all(p in corpus_norm or (graders._loose(p) and graders._loose(p) in corpus_loose) for p in pieces)
 
 
-def check_quotes(got, corpus):
-    """A model verdict counts only where its quote checks against the transcript (judging.md): its replies, tool
-    calls and tool results, and the files it changed. A met or missed whose quote is not found there becomes
-    unknown."""
-    norm = graders._norm(corpus)
-    loose = graders._loose(norm)
-    for g in got.values():
-        if g["verdict"] in ("met", "missed") and not quote_found(g["quote"], norm, loose):
+def check_quotes(got, parts, material="", items=None):
+    """A model verdict counts only where its quote checks against the transcript (judging.md). `parts` maps where
+    a quote can stand to its text (transcript_parts; a plain string is one part). Each quote gets `quote_in`, the
+    first part that holds it. A met or missed whose quote is in no part becomes unknown. A met whose quote stands
+    only in a tool result that echoes the task's material becomes unknown too, since the grader then quoted what
+    the run read, not what it did; an assertion with `quote_from: results` opts out."""
+    if isinstance(parts, str):
+        parts = {"transcript": parts}
+    normed = {k: graders._norm(v) for k, v in parts.items()}
+    loose = {k: graders._loose(v) for k, v in normed.items()}
+    mat = graders._norm(material)
+    mat_loose = graders._loose(mat)
+    by_id = {str(a["id"]): a for a in items or []}
+    for i, g in got.items():
+        if g["verdict"] not in ("met", "missed"):
+            continue
+        where = next((k for k in parts if quote_found(g["quote"], normed[k], loose[k])), None)
+        g["quote_in"] = where
+        if where is None:
             g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found")
+        elif where == "tool result" and g["verdict"] == "met" and mat and quote_found(g["quote"], mat, mat_loose) \
+                and by_id.get(i, {}).get("quote_from") != "results":
+            g.update(grader_verdict="met", verdict="unknown", by="model, quote only in a tool result that echoes "
+                                                                 "the material")
     return got
 
 
@@ -192,7 +254,9 @@ def grade_trial(folder, task_dir, items, base, tok):
     if model_items:
         prompt = redact(prompt_for(trial, model_items, task_dir, today), trial.record)
         # the transcript only: a quote of the material or the persona shows nothing the run did
-        corpus = redact(NL.join([record_text(trial), changed_files_text(trial)]), trial.record)
+        parts = {k: redact(v, trial.record) for k, v in transcript_parts(trial).items()}
+        material = redact(NL.join([material_text(task_dir, today), tasks.persona(task_dir, today) or ""]),
+                          trial.record)
         got = None
         while got is None and tries < GRADER_TRIES:
             tries += 1
@@ -201,7 +265,7 @@ def grade_trial(folder, task_dir, items, base, tok):
             got = parse_answer(text, [a["id"] for a in model_items]) if text else None
         if got is None:
             return None
-        grades.update(check_quotes(got, corpus))
+        grades.update(check_quotes(got, parts, material, model_items))
     out = dict(grades=grades, grader_model=cli.MODEL if model_items else None,
                grader_effort=cli.GRADER_EFFORT if model_items else None, grader_cost=cost, grader_calls=tries,
                graded_on=dt.date.today().isoformat())

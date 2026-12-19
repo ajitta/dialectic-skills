@@ -14,8 +14,10 @@ is INCOMPLETE until the trials are read. Capability assertions are reported as r
 so that a miss is an instance of the fault, gets the count of judging.md: one-sided Fisher's exact test on the last
 five of each side, an unknown counted as an instance and as none, shown only where both are under 0.05.
 The gate never passes on missing evidence: a label with no trial that counts fails; an ungraded trial on either
-side or an assertion without verdicts leaves it incomplete, and two CLI versions among the trials the decision uses
-void it (older trials it does not use are named and left out).
+side or an assertion without verdicts leaves it incomplete. CLI versions are compared only within the decision: the
+new text's trials it uses (the last five, or all under five) must share one CLI, or the decision is VOID; the released
+trials are held against them on that CLI only, the others named and left out, and where no stored released trial ran
+on it the gate asks for a released rerun on it.
 Exit 0 when the gate passes, 1 when it fails, 3 when it is flagged or undecided.
 """
 import argparse
@@ -37,7 +39,7 @@ MET, MISSED, UNKNOWN = "met", "missed", "unknown"
 def verdicts(folder):
     """What a label's folder holds: {assertion id: [verdicts in trial order]} of the graded trials that count,
     the number of trials, void and ungraded ones, and the CLI version of each graded trial in order."""
-    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[])
+    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
     for _, path in trials_of(folder):
         out["trials"] += 1
         with open(os.path.join(path, "record.json"), encoding="utf-8") as f:
@@ -51,8 +53,24 @@ def verdicts(folder):
             continue
         out["cli"].append(str(rec.get("cli_version")))
         with open(gpath, encoding="utf-8") as f:
-            for k, g in json.load(f)["grades"].items():
-                out["verdicts"].setdefault(k, []).append(g["verdict"])
+            grades = {k: g["verdict"] for k, g in json.load(f)["grades"].items()}
+        out["graded"].append((out["cli"][-1], grades))
+        for k, v in grades.items():
+            out["verdicts"].setdefault(k, []).append(v)
+    return out
+
+
+def on_cli(side, version):
+    """A side cut down to its graded trials on one CLI version, in order."""
+    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
+    for v, grades in side["graded"]:
+        if v != version:
+            continue
+        out["trials"] += 1
+        out["cli"].append(v)
+        out["graded"].append((v, grades))
+        for k, x in grades.items():
+            out["verdicts"].setdefault(k, []).append(x)
     return out
 
 
@@ -145,14 +163,9 @@ def report(items, released, new):
     return NL.join(rows), overall
 
 
-def decision_versions(r, n):
-    """The CLI versions of the trials a decision uses (the last five of each side once both have five, else all),
-    and those of the trials it leaves out. Older trials on another CLI do not void a decision that does not use
-    them, so a rerun after an update can clear the gate."""
-    k = FIVE if len(r["cli"]) >= FIVE and len(n["cli"]) >= FIVE else None
-    used = (r["cli"][-k:] + n["cli"][-k:]) if k else (r["cli"] + n["cli"])
-    left = (r["cli"][:-k] + n["cli"][:-k]) if k else []
-    return sorted(set(used)), sorted(set(left))
+def new_window(n):
+    """The CLI versions of the new text's trials a decision uses: the last five once it has five, else all."""
+    return sorted(set(n["cli"][-FIVE:] if len(n["cli"]) >= FIVE else n["cli"]))
 
 
 def to_five(side):
@@ -187,18 +200,26 @@ def main(argv=None):
         return 1
     print("trials: released %d (%d void, %d ungraded); new %d (%d void, %d ungraded)" % (
         r["trials"], r["void"], r["ungraded"], n["trials"], n["void"], n["ungraded"]))
-    table, overall = report(items, r["verdicts"], n["verdicts"])
-    print(table)
     if r["ungraded"] or n["ungraded"]:
         print("gate: INCOMPLETE (grade the ungraded trials first; the gate does not pass on missing evidence)")
         return 3
-    used, left = decision_versions(r, n)
-    if left:
-        print("left out of the decision: trials on CLI %s" % ", ".join(left))
-    if len(used) > 1:
-        print("gate: VOID (the trials the decision uses ran on CLI versions %s: run more trials of each text on one "
-              "CLI until the trials used are all on it)" % ", ".join(used))
+    window = new_window(n)
+    if len(window) > 1:
+        print("gate: VOID (the new text's trials the decision uses ran on CLI versions %s: run more trials of the new "
+              "text on one CLI until its last five, or all of them, are on it)" % ", ".join(window))
         return 3
+    version = window[0]
+    left = sorted(set(r["cli"] + n["cli"]) - {version})
+    if left:
+        print("left out of the decision: trials on CLI %s (the decision is on CLI %s)" % (", ".join(left), version))
+    if r["graded"] and version not in r["cli"]:
+        print("gate: RERUN THE RELEASED TEXT (the stored released trials ran on CLI %s and the new text's on CLI %s: "
+              "run the released text on CLI %s, as many trials as the new text has, then grade and report again)"
+              % (", ".join(sorted(set(r["cli"]))), version, version))
+        return 3
+    r, n = on_cli(r, version), on_cli(n, version)
+    table, overall = report(items, r["verdicts"], n["verdicts"])
+    print(table)
     print({"pass": "gate: pass",
            "fail": "gate: FAIL (the new text misses in at least 4 of 5 where the released meets in at least 4 of 5, "
                    "or the new text has no counted trial)",
