@@ -2,7 +2,8 @@
 
 usage: python tools/evals/grade.py <skill> <task> <label> [--again] [--trial N]
 
-Writes trial-<n>/grades.json: {assertion id: {"verdict": met|missed|unknown, "quote": ..., "by": code|model}}. A void
+Writes trial-<n>/grades.json: {assertion id: {"verdict": met|missed|unknown, "quote": ..., "by": code|model, "reason": the
+model grader's one sentence, "demoted": why the quote check turned its verdict into unknown}}. A void
 trial is not graded. The grader is claude-opus-5-5 at effort high with no plugin and no tools, through cli.ask (so
 DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's
 dialogue and tool calls, and the model assertions; never the label, the version, the revision or the digest. Dates in
@@ -36,8 +37,11 @@ your verdict rests on, exactly as they stand in "The run" or "Files of the work 
 tool call or what came back to it, or a file. A quote from the task's material, the user's situation or the
 assertions does not count; an empty quote only for unknown.
 
+With each verdict give a short reason, one sentence: what in the record settles it or, for unknown, what the record
+lacks.
+
 Answer with a JSON array and nothing else, one object per assertion, in this form:
-[{"id": "<assertion id>", "verdict": "met", "quote": "<exact words>"}]"""
+[{"id": "<assertion id>", "verdict": "met", "quote": "<exact words>", "reason": "<one sentence>"}]"""
 
 
 def material_text(task_dir, today):
@@ -190,9 +194,12 @@ def parse_answer(text, ids):
         if isinstance(x, dict) and str(x.get("id")) in ids:
             v = str(x.get("verdict", "")).strip().lower()
             got[str(x["id"])] = dict(verdict=v if v in ("met", "missed", "unknown") else "unknown",
-                                     quote=str(x.get("quote", "")), by="model")
+                                     quote=str(x.get("quote", "")), by="model",
+                                     reason=str(x.get("reason") or "the grader gave no reason")[:600])
+            if v not in ("met", "missed", "unknown"):
+                got[str(x["id"])]["reason"] += " (its verdict %r is not met, missed or unknown)" % v[:40]
     for i in ids:
-        got.setdefault(i, dict(verdict="unknown", quote="the grader gave no answer for it", by="model"))
+        got.setdefault(i, dict(verdict="unknown", quote="", by="model", reason="the grader gave no answer for it"))
     return got
 
 
@@ -230,14 +237,17 @@ def check_quotes(got, parts, given="", items=None):
         where = next((k for k in parts if quote_found(g["quote"], normed[k], loose[k])), None)
         g["quote_in"] = where
         if where is None:
-            g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found")
+            g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found",
+                     demoted="the grader's quote for its %s is not found in the run's transcript" % g["verdict"])
         elif where not in OWN and g["verdict"] == "met" and mat and quote_found(g["quote"], mat, mat_loose):
             if by_id.get(i, {}).get("quote_from") == "results" and "tool result" in parts \
                     and quote_found(g["quote"], normed["tool result"], loose["tool result"]):
                 g["quote_in"] = "tool result"
             else:
                 g.update(grader_verdict="met", verdict="unknown",
-                         by="model, quote only where it echoes what the run was given (%s)" % where)
+                         by="model, quote only where it echoes what the run was given (%s)" % where,
+                         demoted="the grader's quote for its met stands in what the run was given and, in the run, "
+                                 "only in a %s, so it shows what the run was handed, not what it did" % where)
     return got
 
 
