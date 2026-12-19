@@ -125,7 +125,6 @@ dialectic-skills/
 │       ├── references/*.md          optional
 │       └── agents/openai.yaml
 ├── plugin-manifest.json             source for the plugin manifests
-├── plugin-release.json              digest record for the current version (not shipped)
 ├── packaging/                       source: plugin README, OpenAI listing fields and images
 ├── .claude-plugin/marketplace.json  marketplace "dialectic-skills" -> ./plugins/dia
 ├── plugins/dia/                     generated, shipped (committed)
@@ -140,14 +139,14 @@ dialectic-skills/
 
 ## 9. Verification
 
-`python tools/package.py --check`, `python -m unittest discover -s tests -v`, `claude plugin validate --strict plugins/dia` and `claude plugin validate --strict .` (the marketplace) pass before a release; CI runs all four. Together they check:
+`python tools/package.py --check`, `python -m unittest discover -s tests -v`, `claude plugin validate --strict plugins/dia` and `claude plugin validate --strict .` (the marketplace) pass before a release; CI runs all four, with the Claude Code CLI pinned in `check.yml` and raised on purpose. Together they check:
 
-- the frontmatter keys, the name and the description length (§7.2), and that `metadata` holds the version only;
-- that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
+- the frontmatter keys, the name and the description length (§7.2), that `metadata` holds the version only, and that every skill allows implicit invocation (§7.3);
+- that the skills are the fourteen of §4, that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
 - that only `dia` names another skill;
-- the Hangul boundary (§6) and the forbidden paths and files (§7.1);
+- the Hangul boundary (§6) and the forbidden paths and files (§7.1), and that nothing under `tools/` or `tests/` is shipped;
 - that `plugins/dia/` and both zips match the source byte for byte (the zips are reproducible: fixed timestamps and modes, LF line endings, stored entries);
-- that changed shipped files come with a new plugin `version`, because Claude Code updates an installed plugin only when its version changes;
+- that, against `git merge-base HEAD origin/main` (or `HEAD^1` on `main`), changed shipped sources (`skills/`, `packaging/`, `plugin-manifest.json`) come with a new plugin `version`, because Claude Code updates an installed plugin only when its version changes, and each changed skill with a new `metadata.version`; without git or `origin/main` this check is skipped with a notice;
 - that every description carries its gate, that the table of contracts in `dia` and in the plugin README are one table, and that `README.ko.md` keeps `README.md`'s structure;
 - that the READMEs, the site and the manifests name no retired form.
 

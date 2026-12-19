@@ -49,7 +49,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - The table of contracts lives in `skills/dia/SKILL.md`, and `packaging/plugin-README.md` carries the same lines; a test holds them equal.
 - `plugins/dia/` and `releases/` are generated from `skills/`, `plugin-manifest.json` and `packaging/`. Edit the source, then regenerate; never edit generated output by hand.
 - A change to any shipped file (a skill file or `packaging/`) needs a new plugin `version` in `plugin-manifest.json`, and a changed skill also needs a new `metadata.version`.
-- To edit a skill again on an unreleased branch after its version bump: `tools/package.py` refuses, because `plugin-release.json` records the earlier digest, and with its output silenced the refusal is easy to miss. Delete `plugin-release.json`, rebuild, and confirm the new text is in `plugins/dia/` (grep or a hash) before any run, because runs load a copy of `plugins/dia/`, not `skills/`.
+- `tools/package.py --check` holds the rule above against `git merge-base HEAD origin/main`; the build only warns, so a branch bumps once and can be rebuilt after it. Runs load a copy of `plugins/dia/`, not `skills/`: rebuild and confirm the new text is in `plugins/dia/` (grep or a hash) before any run.
 - Text files use LF line endings (`.gitattributes`). On Windows, write files with LF explicitly.
 
 ## Changing a skill
