@@ -9,9 +9,9 @@ only into the generated output (docs/spec.md §7.5):
       .claude-plugin/plugin.json       from plugin-manifest.json
       README.md                        from packaging/plugin-README.md (directory listings need it)
       skills/<skill>/...               copied from skills/
-    releases/dialectic-skills.zip      the same under one top-level dia/ folder (committed)
     releases/dialectic-skills-openai.zip
-                                       OpenAI directory upload: the same files, but
+                                       OpenAI directory upload (committed): the same files under
+                                       one top-level dia/ folder, but
                                        .codex-plugin/plugin.json (manifest + packaging/openai/
                                        interface.json) instead of .claude-plugin/, plus assets/
 
@@ -27,7 +27,7 @@ metadata.version. Without git or origin/main (a zip download) the comparison is 
 a notice. The build prints the same findings as warnings and writes its output anyway.
 
 Usage:
-    python tools/package.py           validate, then write plugins/dia/ and both zips
+    python tools/package.py           validate, then write plugins/dia/ and the OpenAI zip
     python tools/package.py --check   validate, and check the committed output is current
 """
 
@@ -45,7 +45,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 PLUGINS = ROOT / "plugins"
 DIST = ROOT / "releases"
-ZIP_NAME = "dialectic-skills.zip"
 OPENAI_ZIP_NAME = "dialectic-skills-openai.zip"
 PACKAGING = ROOT / "packaging"
 PLUGIN_README = PACKAGING / "plugin-README.md"
@@ -540,19 +539,19 @@ def check_release(root: Path = ROOT) -> list[str]:
 
 
 def check_generated(files: dict[str, bytes]) -> list[str]:
-    """plugins/dia/ and the zip match the source byte for byte (spec §9)."""
+    """plugins/dia/ and the OpenAI zip match the source byte for byte, and releases/ holds nothing else (spec §9)."""
     errors = []
     out = PLUGINS / plugin_name()
     on_disk = {f.relative_to(out).as_posix(): f.read_bytes() for f in out.rglob("*") if f.is_file()} if out.is_dir() else {}
     if on_disk != files:
         stale = sorted(set(on_disk) ^ set(files)) + sorted(k for k in files if k in on_disk and on_disk[k] != files[k])
         errors.append(f"plugins/{plugin_name()}/ lags the source ({', '.join(stale[:5]) or 'missing'}): run tools/package.py")
-    zpath = DIST / ZIP_NAME
-    if not zpath.is_file() or zpath.read_bytes() != zip_bytes(files):
-        errors.append(f"releases/{ZIP_NAME} lags the source: run tools/package.py")
     opath = DIST / OPENAI_ZIP_NAME
     if not opath.is_file() or opath.read_bytes() != zip_bytes(openai_files(files)):
         errors.append(f"releases/{OPENAI_ZIP_NAME} lags the source: run tools/package.py")
+    extra = sorted(f.name for f in DIST.iterdir() if f.name != OPENAI_ZIP_NAME) if DIST.is_dir() else []
+    if extra:
+        errors.append(f"releases/ holds files that are not built: {', '.join(extra)}")
     return errors
 
 
@@ -566,7 +565,6 @@ def write_outputs(files: dict[str, bytes]) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
     DIST.mkdir(parents=True, exist_ok=True)
-    (DIST / ZIP_NAME).write_bytes(zip_bytes(files))
     (DIST / OPENAI_ZIP_NAME).write_bytes(zip_bytes(openai_files(files)))
 
 
@@ -607,7 +605,7 @@ def main(argv: list[str]) -> int:
         print("ok", s.name)
     if not check_only:
         write_outputs(files)
-        print(f"-> plugins/{plugin_name()}/ + releases/{ZIP_NAME} + releases/{OPENAI_ZIP_NAME}")
+        print(f"-> plugins/{plugin_name()}/ + releases/{OPENAI_ZIP_NAME}")
     return 0
 
 

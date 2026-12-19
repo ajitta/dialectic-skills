@@ -217,6 +217,7 @@ class TestRules(unittest.TestCase):
 class TestZip(unittest.TestCase):
     def test_reproducible_and_rooted(self):
         files = pkg.plugin_files(pkg.skill_dirs())
+        files = pkg.openai_files(files)
         a, b = pkg.zip_bytes(files), pkg.zip_bytes(files)
         self.assertEqual(a, b)
         with zipfile.ZipFile(io.BytesIO(a)) as zf:
@@ -224,7 +225,7 @@ class TestZip(unittest.TestCase):
                 self.assertTrue(info.filename.startswith("dia/"), info.filename)
                 self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
                 self.assertEqual(info.create_system, 3)
-            self.assertIn("dia/.claude-plugin/plugin.json", zf.namelist())
+            self.assertIn("dia/.codex-plugin/plugin.json", zf.namelist())
 
 
 
