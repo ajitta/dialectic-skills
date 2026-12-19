@@ -25,7 +25,7 @@ updates an installed plugin only when its version changes. Before a version is f
 released, delete the record and rebuild.
 
 Usage:
-    python tools/package.py           validate, then write plugins/dia/ and the zip
+    python tools/package.py           validate, then write plugins/dia/ and both zips
     python tools/package.py --check   validate, and check the committed output is current
 """
 
@@ -217,9 +217,9 @@ def validate_skill(skill_dir: Path) -> list[str]:
     for ko in sorted((skill_dir / "references" / "ko").glob("*.md")):
         head = ko.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")[:4]
         if tuple(line.split(":")[0] + ":" for line in head) != KO_HEADER:
-            errors.append(f"references/ko/{ko.name}: must start with {', '.join(KO_HEADER)} (spec L4)")
+            errors.append(f"references/ko/{ko.name}: must start with {', '.join(KO_HEADER)} (spec §6)")
         if f"references/ko/{ko.name}" not in body:
-            errors.append(f"references/ko/{ko.name} is not named in SKILL.md (spec L5)")
+            errors.append(f"references/ko/{ko.name} is not named in SKILL.md (spec §6)")
     return [f"{skill_dir.name}: {e}" for e in errors]
 
 
@@ -252,7 +252,7 @@ def validate_manifest() -> list[str]:
     if "skills" in data:
         errors.append("'skills' key: skills/ is scanned by default")
     if HANGUL_RE.search(json.dumps(data, ensure_ascii=False)):
-        errors.append("contains Hangul (spec L1)")
+        errors.append("contains Hangul (spec §6)")
     return [f"plugin-manifest.json: {e}" for e in errors]
 
 
@@ -369,7 +369,7 @@ def shipped_violations(files: dict[str, bytes]) -> list[str]:
             errors.append(f"{rel}: not UTF-8 text")
             continue
         if KO_DIR not in "/" + rel and HANGUL_RE.search(text):
-            errors.append(f"{rel}: Hangul outside references/ko/ (spec L1)")
+            errors.append(f"{rel}: Hangul outside references/ko/ (spec §6)")
     return errors
 
 
@@ -503,7 +503,7 @@ def record_release(files: dict[str, bytes]) -> list[str]:
 
 
 def check_generated(files: dict[str, bytes]) -> list[str]:
-    """plugins/dia/ and the zip match the source byte for byte (spec §12.1)."""
+    """plugins/dia/ and the zip match the source byte for byte (spec §9)."""
     errors = []
     out = PLUGINS / plugin_name()
     on_disk = {f.relative_to(out).as_posix(): f.read_bytes() for f in out.rglob("*") if f.is_file()} if out.is_dir() else {}

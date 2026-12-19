@@ -198,9 +198,6 @@ class TestZip(unittest.TestCase):
             self.assertIn("dia/.claude-plugin/plugin.json", zf.namelist())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TestReadmeTranslations(unittest.TestCase):
     """README.ko.md mirrors README.md's structure."""
@@ -306,3 +303,7 @@ class TestDirectoryPackages(unittest.TestCase):
         for field in ("shortDescription", "category", "defaultPrompt"):
             self.assertTrue(any(field in e for e in errs), (field, errs))
         self.assertTrue(pkg.validate_openai_interface(dict(interface, logo="./assets/missing.svg"), assets))
+
+
+if __name__ == "__main__":
+    unittest.main()

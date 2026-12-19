@@ -3,7 +3,7 @@ name: Release
 # Push an annotated tag vX.Y.Z (X.Y.Z = plugin-manifest.json version) and this workflow
 # checks the committed build and attaches both zips to the GitHub release:
 #   releases/dialectic-skills.zip         Claude (claude.ai upload) and any Agent Skills host
-#   releases/dialectic-skills-openai.zip  ChatGPT / OpenAI directory upload (spec D32)
+#   releases/dialectic-skills-openai.zip  ChatGPT / OpenAI directory upload
 # A tag vX.Y.Z-<suffix> makes a pre-release. The release notes are the tag's message.
 # If the release already exists, the assets are replaced.
 
