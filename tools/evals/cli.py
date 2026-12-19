@@ -6,6 +6,8 @@ HOME and USERPROFILE point at it), `work/` (the working folder) and `tmp/`. Ever
 the caller is dropped; the token goes in as CLAUDE_CODE_OAUTH_TOKEN and nowhere else; ENABLE_CLAUDEAI_MCP_SERVERS is
 false. Set DIA_EVALS_CLI to a fake CLI (a .py file or an executable) to run all of it offline.
 """
+import functools
+import hashlib
 import json
 import re
 import signal
@@ -127,9 +129,13 @@ def login_secrets():
 
 RUN_AS = "DIA_EVALS_RUN_AS"                     # none, or an account other than the default
 RUN_AS_ACCOUNT = "dia-eval"                     # the local standard account Bash trials run under
-RUN_AS_PASSWORD = "DIA_EVALS_RUNAS_PASSWORD"    # read here only, never written, logged or passed on
+RUN_AS_PASSWORD = "DIA_EVALS_RUNAS_PASSWORD"    # an override in the launching shell only; never written or logged
+CRED_TARGET = "dia-evals-runas"                 # the generic credential in Windows Credential Manager
 RUN_AS_EXE = "DIA_EVALS_CLAUDE_EXE"             # the copy of claude.exe the account can reach
 RUN_AS_EXE_DEFAULT = "C:/dia-w/bin/claude.exe"
+PY_DIR = "DIA_EVALS_PYTHON_DIR"                 # the copy of the owner's Python the account can reach
+PY_DIR_DEFAULT = "C:/dia-w/py"
+MARK = ".dia-copy.json"                         # in a copy: what was copied, and the SHA-256 of its key files
 
 
 def has_bash(tools):
@@ -137,15 +143,50 @@ def has_bash(tools):
     return "Bash" in names.split(",")
 
 
+def credential(target=CRED_TARGET):
+    """The password of a generic credential in Windows Credential Manager (cmdkey /generic:<target> /user:dia-eval
+    /pass), or None. Read through CredReadW; never written or logged."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class CREDENTIALW(ctypes.Structure):
+        _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR),
+                    ("Comment", wintypes.LPWSTR), ("LastWritten", wintypes.FILETIME),
+                    ("CredentialBlobSize", wintypes.DWORD), ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
+                    ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD), ("Attributes", ctypes.c_void_p),
+                    ("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR)]
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    advapi32.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                   ctypes.POINTER(ctypes.POINTER(CREDENTIALW))]
+    advapi32.CredReadW.restype = wintypes.BOOL
+    advapi32.CredFree.argtypes = [ctypes.c_void_p]
+    cred = ctypes.POINTER(CREDENTIALW)()
+    if not advapi32.CredReadW(target, 1, 0, ctypes.byref(cred)):   # CRED_TYPE_GENERIC
+        return None
+    try:
+        blob = ctypes.string_at(cred.contents.CredentialBlob, cred.contents.CredentialBlobSize)
+    finally:
+        advapi32.CredFree(cred)
+    try:
+        text = blob.decode("utf-16-le")
+    except UnicodeDecodeError:
+        text = blob.decode("utf-8", "replace")
+    return text or None
+
+
 def run_as_password():
-    """DIA_EVALS_RUNAS_PASSWORD from the process environment, else from HKCU\\Environment; None when neither."""
-    return os.environ.get(RUN_AS_PASSWORD) or registry_value(RUN_AS_PASSWORD)
+    """DIA_EVALS_RUNAS_PASSWORD in this process's environment (an override), else the generic credential
+    dia-evals-runas in Windows Credential Manager; None when neither. Never read from HKCU\\Environment, whose values
+    reach every process the owner starts."""
+    return os.environ.get(RUN_AS_PASSWORD) or credential()
 
 
 def protection():
     """What stands between a trial's Bash and the owner's profile: ("run_as", account), ("none", None), or
     (None, None). DIA_EVALS_RUN_AS=none chooses none and another name another account; unset, the engine runs as
-    dia-eval once its password is set, and nothing is chosen while it is not."""
+    dia-eval once its password is found, and nothing is chosen while it is not."""
     v = (os.environ.get(RUN_AS) or "").strip()
     if v:
         return ("none", None) if v.lower() == "none" else ("run_as", v)
@@ -153,7 +194,7 @@ def protection():
 
 
 def version_of(path):
-    """What `<path> --version` prints, or None when it does not run."""
+    """What `<path> --version` prints, or None when it does not run. Only ever run on the owner's own install."""
     try:
         p = subprocess.run([path, "--version"], capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
@@ -161,56 +202,269 @@ def version_of(path):
     return p.stdout.decode("utf-8", "replace").strip() or None if p.returncode == 0 else None
 
 
+def sha256_of(path):
+    if not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_mark(folder):
+    try:
+        with open(os.path.join(folder, MARK), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def copy_problem(folder, keys):
+    """None when the key files of a copy still have the SHA-256 its mark gives, else what differs. A copy is
+    never executed by the owner to find this out: a trial's account might have replaced it."""
+    mark = read_mark(folder)
+    if not mark:
+        return "%s has no %s" % (folder, MARK)
+    have = {k: sha256_of(os.path.join(folder, k)) for k in keys}
+    changed = sorted(k for k in keys if have[k] != mark.get("sha256", {}).get(k))
+    return "%s changed since it was copied: %s" % (folder, ", ".join(changed)) if changed else None
+
+
+def ensure_copy(src_dir, dest, keys, version, copy_into, check=None):
+    """Keep `dest` a copy of `src_dir` (made by copy_into(new_folder)) whose key files match the source's SHA-256
+    and whose version is `version`. A copy whose key files no longer match its own mark was changed by someone
+    else: stop, and never run it. A copy that matches its mark but not the source (the owner updated) is made
+    again, in a new folder swapped in. `check(new_folder)` may add to the mark or stop. Returns the mark."""
+    want = {k: sha256_of(os.path.join(src_dir, k)) for k in keys}
+    missing = [k for k, v in want.items() if v is None]
+    if missing:
+        raise Stop("%s has no %s" % (src_dir, ", ".join(missing)))
+    mark = read_mark(dest)
+    if mark and os.path.isdir(dest):
+        problem = copy_problem(dest, keys)
+        if problem:
+            raise Stop("%s: a trial may have written there. Read it, then delete %s to have it copied again"
+                       % (problem, dest))
+        if mark.get("sha256") == want and mark.get("version") == version:
+            return mark
+    new, old = dest + ".new", dest + ".old"
+    for x in (new, old):
+        if os.path.exists(x) and remove(x):
+            raise Stop("could not remove %s" % x)
+    copy_into(new)
+    if {k: sha256_of(os.path.join(new, k)) for k in keys} != want:
+        raise Stop("the new copy at %s does not match %s" % (new, src_dir))
+    mark = dict(version=version, sha256=want, **((check(new) or {}) if check else {}))
+    with open(os.path.join(new, MARK), "w", encoding="utf-8", newline=NL) as f:
+        json.dump(mark, f, indent=1)
+    try:
+        if os.path.exists(dest):
+            os.rename(dest, old)
+        os.rename(new, dest)
+    except OSError as e:
+        raise Stop("could not put the new copy at %s (%s): is a run still using it?" % (dest, e))
+    remove(old)
+    return mark
+
+
+def _outside_home(path, what):
+    path = os.path.abspath(path)
+    if _inside(path, os.path.expanduser("~")):
+        raise Stop("%s %s is inside your home folder, which the run_as account cannot reach" % (what, path))
+    return path
+
+
 def run_as_exe():
-    """The claude.exe a run_as account launches: a copy outside the owner's profile, which the account cannot
-    traverse (DIA_EVALS_CLAUDE_EXE, default C:/dia-w/bin/claude.exe). It is copied from the owner's install when it
-    is missing or its version differs. Returns (path, version). With a fake CLI, the fake."""
+    """The claude.exe a run_as account launches: a copy outside the owner's profile (DIA_EVALS_CLAUDE_EXE, default
+    C:/dia-w/bin/claude.exe), made again from the owner's install when that install's version or SHA-256 changed.
+    Returns (path, version). With a fake CLI, the fake."""
     if fake_cli():
         return exe()[-1], "fake"
-    dest = os.path.abspath(os.environ.get(RUN_AS_EXE) or RUN_AS_EXE_DEFAULT)
-    if _inside(dest, os.path.expanduser("~")):
-        raise Stop("%s is inside your home folder, which the run_as account cannot reach: set %s outside it, such "
-                   "as %s" % (dest, RUN_AS_EXE, RUN_AS_EXE_DEFAULT))
+    dest = _outside_home(os.environ.get(RUN_AS_EXE) or RUN_AS_EXE_DEFAULT, "The engine's copy")
     src = exe()[0]
     if not src.lower().endswith(".exe"):
         raise Stop("your claude (%s) is not one executable: run_as copies claude.exe" % src)
-    want = version_of(src)
-    if not want:
+    version = version_of(src)
+    if not version:
         raise Stop("%s --version did not answer" % src)
-    if not os.path.isfile(dest) or version_of(dest) != want:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        tmp = dest + ".new"
+    name = os.path.basename(dest)
+
+    def copy_into(new):
+        os.makedirs(new)
+        shutil.copyfile(src, os.path.join(new, name))
+    with_name = os.path.join(os.path.dirname(src), name)
+    if os.path.normcase(with_name) != os.path.normcase(src):   # the copy keeps the name DIA_EVALS_CLAUDE_EXE gives
+        raise Stop("DIA_EVALS_CLAUDE_EXE must end in %s" % os.path.basename(src))
+    ensure_copy(os.path.dirname(src), os.path.dirname(dest), [name], version, copy_into)
+    return dest, version
+
+
+def home_variants():
+    """The owner's home folder as bytes, in the spellings a file may hold it (lower case)."""
+    h = os.path.expanduser("~").lower()
+    out = []
+    for v in {h, h.replace("\\", "/"), h.replace("/", "\\")}:
+        out += [v.encode("utf-8"), v.encode("utf-16-le")]
+    return out
+
+
+def names_home(path, variants, cap=64 << 20):
+    try:
+        if os.path.getsize(path) > cap:
+            return False
+        with open(path, "rb") as f:
+            data = f.read().lower()
+    except OSError:
+        return False
+    return any(v in data for v in variants)
+
+
+PY_TEXT = (".pth", ".json", ".cfg", ".ini", ".txt", ".toml")
+
+
+def copy_python(src, new, dropped):
+    """Copy the interpreter folder `src` to `new`, leaving out what names or reaches the owner's profile: compiled
+    caches (__pycache__, whose code objects hold the source paths), the docs, pyvenv.cfg, and any .pth, metadata or
+    Scripts launcher whose text names the home folder (an editable install's path, a launcher's #! line). User
+    site-packages and the pip cache live outside the folder and are never copied."""
+    variants = home_variants()
+
+    def ignore(folder, names):
+        out = set()
+        for n in names:
+            p = os.path.join(folder, n)
+            if n == "__pycache__" or n == "pyvenv.cfg" or (n == "Doc" and os.path.samefile(folder, src)):
+                out.add(n)
+            elif os.path.isfile(p) and (n.lower().endswith(PY_TEXT) or os.path.basename(folder).lower() == "scripts"
+                                        or n.lower().endswith("._pth")) and names_home(p, variants):
+                out.add(n)
+                dropped.append(os.path.relpath(p, src).replace(os.sep, "/"))
+        return out
+    shutil.copytree(src, new, ignore=ignore)
+
+
+def python_sys_path(python, scratch):
+    """sys.path of `python` started as a trial's Python starts: no user site, no PYTHON* variable, the home and
+    AppData in `scratch`."""
+    os.makedirs(scratch, exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT")}
+    env.update(PYTHONNOUSERSITE="1", HOME=scratch, USERPROFILE=scratch, APPDATA=scratch, LOCALAPPDATA=scratch,
+               TEMP=scratch, TMP=scratch, PATH=os.path.dirname(python))
+    p = subprocess.run([python, "-c", "import json, sys; print(json.dumps(sys.path))"], capture_output=True,
+                       env=env, cwd=scratch, timeout=120)
+    if p.returncode:
+        raise Stop("the copied Python did not start: %s" % p.stderr.decode("utf-8", "replace")[-300:])
+    return json.loads(p.stdout.decode("utf-8"))
+
+
+def python_keys(src):
+    return ["python.exe"] + sorted(n for n in os.listdir(src) if re.fullmatch(r"python3\d*\.dll", n, re.I))
+
+
+def run_as_python():
+    """The copy of the owner's per-user Python (sys.base_prefix) at DIA_EVALS_PYTHON_DIR, default C:/dia-w/py, made
+    again when it is missing, its version differs, or the install's key files changed. A new copy must start with
+    every sys.path entry inside the copy (checked once, as the owner, before any trial can reach it). Returns the
+    folder. With a fake CLI, this Python's folder."""
+    if fake_cli():
+        return os.path.dirname(sys.executable)
+    src = sys.base_prefix
+    dest = _outside_home(os.environ.get(PY_DIR) or PY_DIR_DEFAULT, "The Python copy")
+    dropped = []
+
+    def check(new):
+        scratch = os.path.join(os.path.dirname(new), "py-check-" + uuid.uuid4().hex[:8])
         try:
-            shutil.copyfile(src, tmp)
-            os.replace(tmp, dest)
-        except OSError as e:
-            raise Stop("could not copy %s to %s (%s): is a run still using the copy?" % (src, dest, e))
-        if version_of(dest) != want:
-            raise Stop("the copy at %s does not report %s" % (dest, want))
-    return dest, want
+            paths = python_sys_path(os.path.join(new, "python.exe"), scratch)
+        finally:
+            remove(scratch)
+        outside = [x for x in paths if x and not _inside(x, new)]
+        if outside:
+            remove(new)
+            raise Stop("the copied Python reaches outside its folder: %s" % ", ".join(outside[:3]))
+        return dict(dropped=dropped)
+    ensure_copy(src, dest, python_keys(src), sys.version, lambda new: copy_python(src, new, dropped), check)
+    return dest
 
 
-def account_path(extra=()):
-    """The PATH the engine sees under run_as: the machine's PATH (not the owner's), without any folder of the
-    owner's profile, and `extra` (the copy's folder) after it."""
+@functools.lru_cache(maxsize=None)
+def git_bash(path=None):
+    """Git for Windows' bash.exe (not C:/Windows/System32/bash.exe, the WSL launcher), or None."""
+    tried = []
+    for var in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
+        if os.environ.get(var):
+            tried.append(os.path.join(os.environ[var], "Git", "bin", "bash.exe"))
+    git = shutil.which("git", path=path)
+    if git:
+        tried.append(os.path.join(os.path.dirname(os.path.dirname(git)), "bin", "bash.exe"))
+    return next((x for x in tried if os.path.isfile(x)), None)
+
+
+def _icacls(args):
+    """icacls, as the owner; (exit code, output)."""
+    p = subprocess.run(["icacls"] + args, capture_output=True)
+    return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")
+
+
+def owner_sid():
+    p = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True)
+    sid = p.stdout.decode("utf-8", "replace").strip().split(",")[-1].strip('"')
+    if not sid.startswith("S-1-"):
+        raise Stop("could not read your SID from whoami")
+    return sid
+
+
+def protect_base(base, account):
+    """The base's ACL, at its top with inheritance broken: the owner and SYSTEM full control, the account read and
+    execute only, inherited by all below (the copies, the plugin copies, the roots). C:/ grants Authenticated Users
+    Modify on new folders; this takes it away, so that no trial can change the engine, the Python or the plugin
+    copy a later trial uses."""
+    code, out = _icacls([base, "/inheritance:r", "/grant:r", "*%s:(OI)(CI)F" % owner_sid(), "*S-1-5-18:(OI)(CI)F",
+                         "%s:(OI)(CI)RX" % account])
+    if code:
+        raise Stop("could not set the ACL of %s: %s" % (base, out.strip()[-300:]))
+
+
+def grant_root(root, account):
+    """The account may change its own trial's root, and nothing else under the base."""
+    code, out = _icacls([root, "/grant", "%s:(OI)(CI)M" % account])
+    if code:
+        raise Stop("could not grant %s its root %s: %s" % (account, root, out.strip()[-300:]))
+
+
+def prepare_run_as(base, account):
+    """Everything a run_as batch or the boundary probe needs, made safe first: the base's ACL, the engine's copy,
+    the Python copy, the account's PATH and the hook's Python. Both copies must be inside the base, whose ACL
+    protects them (a parent the account could write would let it swap the folder)."""
+    exe_copy, version = run_as_exe()
+    py = run_as_python()
+    if not fake_cli():
+        for x in (exe_copy, py):
+            if not _inside(x, base):
+                raise Stop("%s is not inside %s, whose ACL protects the copies" % (x, base))
+        protect_base(base, account)
+    path = account_path([py, os.path.join(py, "Scripts"), os.path.dirname(exe_copy)])
+    copies = {} if fake_cli() else {os.path.dirname(exe_copy): [os.path.basename(exe_copy)], py: python_keys(py)}
+    return dict(exe=exe_copy, exe_version=version, py=py, python=os.path.join(py, "python.exe"), path=path,
+                bash=git_bash(path), copies=copies)
+
+
+def account_path(first=()):
+    """The PATH the engine sees under run_as: `first` (the Python copy, its Scripts, the engine's folder), then the
+    machine's PATH (not the owner's), without any folder of the owner's profile."""
     raw = registry_value("Path", machine=True) or ""
     if not raw and os.name != "nt":
         raw = os.environ.get("PATH", "")
     home = os.path.expanduser("~")
     parts = [os.path.expandvars(x) for x in raw.split(os.pathsep) if x.strip()]
-    parts = [x for x in parts if not _inside(x, home)] + list(extra)
+    parts = list(first) + [x for x in parts if not _inside(x, home)]
     return os.pathsep.join(dict.fromkeys(parts))
 
 
-def machine_python(path):
-    """The Python found on that PATH, outside the owner's profile; None when there is none."""
-    found = shutil.which("python", path=path)
-    return found if found and not _inside(found, os.path.expanduser("~")) else None
-
-
-def account_env(env, root, path):
-    """The environment of a run_as engine: run_env's, with the account's PATH, AppData under the root's home, and no
-    variable that points into the owner's profile."""
+def account_env(env, root, path, bash=None):
+    """The environment of a run_as engine: run_env's, with the account's PATH, AppData and Python's caches under the
+    root, no user site-packages, Git Bash named, and no variable that points into the owner's profile."""
     home = os.path.expanduser("~")
     keep = {"HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR", "CLAUDE_CONFIG_DIR"}
     out = {k: v for k, v in env.items() if k in keep or not (os.path.isabs(v) and _inside(v, home))}
@@ -219,7 +473,10 @@ def account_env(env, root, path):
     local = os.path.join(root, "home", "AppData", "Local")
     for d in (roaming, local):
         os.makedirs(d, exist_ok=True)
-    out.update(PATH=path, APPDATA=roaming, LOCALAPPDATA=local)
+    out.update(PATH=path, APPDATA=roaming, LOCALAPPDATA=local, PYTHONNOUSERSITE="1",
+               PYTHONPYCACHEPREFIX=os.path.join(root, "tmp", "pycache"))
+    if bash:
+        out["CLAUDE_CODE_GIT_BASH_PATH"] = bash
     return out
 
 
@@ -300,7 +557,7 @@ def _logon_spawn(account, password, argv, cwd, env, stdout, stderr, data=None, t
         si.hStdInput, si.hStdOutput, si.hStdError = handles
         block = env_block(env)
         user, domain = split_account(account)
-        flags = 0x400 | 0x200 | 0x4 | 0x08000000   # unicode env, new process group, suspended, no window
+        flags = 0x400 | 0x200 | 0x4   # unicode env, new process group, suspended
         ok = advapi32.CreateProcessWithLogonW(
             ctypes.c_wchar_p(user), ctypes.c_wchar_p(domain), ctypes.c_wchar_p(password), 1,   # LOGON_WITH_PROFILE
             ctypes.c_wchar_p(argv[0]), ctypes.create_unicode_buffer(subprocess.list2cmdline(argv)), flags,
@@ -509,7 +766,11 @@ def run_env(root, tok, base_env=None):
                    or k.upper().startswith("DIA_EVALS"))}   # the token, the run_as password: never passed on
     home, tmp = os.path.join(root, "home"), os.path.join(root, "tmp")
     env.update(CLAUDE_CONFIG_DIR=os.path.join(root, "config"), CLAUDE_CODE_OAUTH_TOKEN=tok,
-               ENABLE_CLAUDEAI_MCP_SERVERS="false", HOME=home, USERPROFILE=home, TMP=tmp, TEMP=tmp, TMPDIR=tmp)
+               ENABLE_CLAUDEAI_MCP_SERVERS="false", DISABLE_AUTOUPDATER="1", HOME=home, USERPROFILE=home, TMP=tmp,
+               TEMP=tmp, TMPDIR=tmp)
+    bash = git_bash()   # the CLI's shell; on the machine PATH `bash` is the WSL launcher
+    if bash:
+        env["CLAUDE_CODE_GIT_BASH_PATH"] = bash
     if fake_cli():   # the fake reads it to find a test's knobs; the real CLI never sees it
         env["DIA_EVALS_CLI"] = fake_cli()
     return env
@@ -814,6 +1075,14 @@ def private_touches(calls, paths=None):
                 out.append("%s: %s" % (c.get("name"), s[:120].replace(NL, " ")))
                 break
     return out
+
+
+def hide(text, needles):
+    """text with every secret replaced, for what is printed or raised."""
+    for n in needles or []:
+        if n:
+            text = text.replace(n, "<token>")
+    return text
 
 
 def secret_hits(text, needles):

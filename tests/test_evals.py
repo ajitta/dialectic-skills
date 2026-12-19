@@ -322,6 +322,7 @@ def make_trial(d, replies, first="dia-skopos Plan the launch of the community si
 
 class Graders(unittest.TestCase):
     def setUp(self):
+        self.icacls = []
         self.d = tempfile.mkdtemp()
 
     def tearDown(self):
@@ -497,6 +498,7 @@ class _Suite(unittest.TestCase):
         return dict(cls.build_rec, sha=sha)
 
     def setUp(self):
+        self.icacls = []
         self.d = tempfile.mkdtemp()
         shutil.copytree(FIXTURES / "tasks", os.path.join(self.d, "tasks"))
         self.env = mock.patch.dict(os.environ, {"DIA_EVALS": self.d, "DIA_EVALS_CLI": FAKE,
@@ -511,6 +513,8 @@ class _Suite(unittest.TestCase):
         self.patches = [mock.patch.object(run, "build", self.cached_build),
                         # no value of this machine's registry (a password set there) reaches a test
                         mock.patch.object(cli, "registry_value", lambda name, machine=False: None),
+                        mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None),
+                        mock.patch.object(cli, "_icacls", lambda args: (self.icacls.append(args), (0, ""))[1]),
                         mock.patch.object(run, "resolve", lambda text: (self.head, self.tag))]
         if self._testMethodName not in self.REAL_PROCESSES:
             self.patches.append(mock.patch.object(cli, "spawn", spawn_in_process))
@@ -774,8 +778,9 @@ class EvidenceGate(_Suite):
         parts = {"reply": "Done.", "user message": "Plan the launch of the site."}
         got = grade.check_quotes({"A": dict(verdict="met", quote="Plan the launch of the site")}, parts, given)
         self.assertEqual(got["A"]["verdict"], "unknown")
-        # in a reply or a tool call it counts; quote_from: results keeps one a tool result holds, not one in a file
-        for where, items, verdict in (("reply", None, "met"), ("tool call", None, "met"),
+        # in a reply it counts; in a tool call (an Edit's old_string, a Write's content) it is what the run was given;
+        # quote_from: results keeps one a tool result holds, not one in a file
+        for where, items, verdict in (("reply", None, "met"), ("tool call", None, "unknown"),
                                       ("tool result", [{"id": "A", "quote_from": "results"}], "met"),
                                       ("file", [{"id": "A", "quote_from": "results"}], "unknown")):
             parts = {"reply": "", "tool call": "", "file": "", "tool result": ""}
@@ -1068,10 +1073,10 @@ class TrialSafety(_Suite):
         self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
         with self.outside_home():
             with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "read"}):
-                self.assertEqual(self.call(run.main, "--probe")[0], 1)
+                self.assertEqual(self.call(run.main, "--probe", "--probe-part", "deny")[0], 1)
             self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)   # Read leaked
             with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "bash"}):   # cat gets through: web still runs
-                self.assertEqual(self.call(run.main, "--probe")[0], 1)
+                self.assertEqual(self.call(run.main, "--probe", "--probe-part", "deny")[0], 1)
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 0, out)
         self.assertIn(["the CLI is the one the deny probe passed on (fake-1)", True, "fake-1"],
@@ -1083,7 +1088,7 @@ class TrialSafety(_Suite):
 
     def test_the_deny_probe(self):
         with self.outside_home():
-            code, out = self.call(run.main, "--probe")
+            code, out = self.call(run.main, "--probe", "--probe-part", "deny")
         self.assertEqual(code, 0, out)
         self.assertIn("deny rules: Read refused, cat refused; hook: Read refused, cat refused", out)
         got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
@@ -1108,7 +1113,7 @@ class TrialSafety(_Suite):
                                       ({"FAKE_HOOK_OFF": "1"}, "hook: Read leaked, cat leaked", True),
                                       ({"FAKE_PROBE_SKIP": "bash"}, "cat not tried", True)):
             with self.outside_home(), mock.patch.dict(os.environ, env):
-                code, out = self.call(run.main, "--probe")
+                code, out = self.call(run.main, "--probe", "--probe-part", "deny")
             self.assertIn(reading, out)
             got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
             self.assertEqual(got["read_refused"], read_ok, env)
@@ -1121,7 +1126,8 @@ class TrialSafety(_Suite):
         self.set_task("dia-skopos", "one-turn", "tools: calc\n")
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 2, out)
-        self.assertIn("Set DIA_EVALS_RUNAS_PASSWORD so that it runs as dia-eval, or DIA_EVALS_RUN_AS=none", out)
+        self.assertIn("Store dia-eval's password as the generic credential dia-evals-runas so that it runs as "
+                      "dia-eval, or set DIA_EVALS_RUN_AS=none", out)
         with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": "none"}):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
             self.assertEqual(code, 2, out)
@@ -1137,45 +1143,57 @@ class TrialSafety(_Suite):
         self.assertEqual(code, 0, out)
         self.assertNotIn("WARNING", out)
 
-    def run_as_patches(self, logon, python=os.path.join(os.sep, "machine", "python.exe")):
-        return [mock.patch.object(cli, "_logon_spawn", logon),
-                mock.patch.object(cli, "account_path", lambda extra=(): os.pathsep.join(
-                    [os.path.join(os.sep, "machine", "bin")] + list(extra))),
-                mock.patch.object(cli, "machine_python", lambda path: python)]
+    def boundary_held(self, account="dia-eval"):
+        Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": account}}),
+                                              encoding="utf-8")
 
-    def test_with_the_password_set_a_bash_toolset_runs_as_dia_eval_and_never_passes_the_password_on(self):
+    def test_a_bash_toolset_runs_as_dia_eval_only_after_a_boundary_probe_held(self):
+        self.set_task("dia-skopos", "one-turn", "tools: calc\n")
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, out)
+            self.assertIn("only after a probe whose boundary part held for it", out)
+            self.boundary_held("someone-else")
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)
+        self.assertNotIn("pw-secret-123", out)
+
+    def test_with_the_password_stored_a_bash_toolset_runs_as_dia_eval_and_never_passes_the_password_on(self):
         self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        self.boundary_held()
         seen = []
 
         def logon(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
             seen.append((account, password, argv, dict(env)))
             return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
-        patches = self.run_as_patches(logon)
-        for x in patches:
-            x.start()
-        try:
-            # the password from HKCU\Environment when the process has none
-            with mock.patch.object(cli, "registry_value",
-                                   lambda name, machine=False: "pw-secret-123" if name == cli.RUN_AS_PASSWORD else None):
-                code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        finally:
-            for x in patches:
-                x.stop()
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
+                mock.patch.object(cli, "_logon_spawn", logon):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 0, out)
         self.assertNotIn("WARNING", out)
         account, password, argv, env = seen[0]
         self.assertEqual((account, password), ("dia-eval", "pw-secret-123"))
         self.assertFalse([k for k in env if k.upper().startswith("DIA_EVALS") and k != "DIA_EVALS_CLI"])
         self.assertNotIn("pw-secret-123", json.dumps(env))
-        self.assertTrue(env["PATH"].startswith(os.path.join(os.sep, "machine", "bin")), env["PATH"])
+        py = cli.run_as_python()   # with the fake CLI, this Python's folder
+        self.assertEqual(env["PATH"].split(os.pathsep)[:2], [py, os.path.join(py, "Scripts")])
+        self.assertEqual((env["PYTHONNOUSERSITE"], env["DISABLE_AUTOUPDATER"]), ("1", "1"))
+        self.assertTrue(env["PYTHONPYCACHEPREFIX"].startswith(os.path.dirname(env["HOME"])))
+        if cli.git_bash():
+            self.assertTrue(env["CLAUDE_CODE_GIT_BASH_PATH"].lower().endswith(os.path.join("bin", "bash.exe")))
         home = os.path.expanduser("~")
-        self.assertFalse([k for k, v in env.items() if k not in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR",
-                                                                 "CLAUDE_CONFIG_DIR", "DIA_EVALS_CLI")
+        self.assertFalse([k for k, v in env.items() if k not in ("PATH", "HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR",
+                                                                 "CLAUDE_CONFIG_DIR", "DIA_EVALS_CLI",
+                                                                 "PYTHONPYCACHEPREFIX", "APPDATA", "LOCALAPPDATA")
                           and os.path.isabs(v) and cli._inside(v, home) and not cli._inside(v, self.d)])
         self.assertTrue(env["APPDATA"].startswith(env["HOME"]))
+        # the account may change its own root and nothing else
+        grants = [x for x in self.icacls if "/grant" in x]
+        self.assertEqual(len(grants), 1)
+        self.assertEqual(grants[0][1:], ["/grant", "dia-eval:(OI)(CI)M"])
+        self.assertEqual(os.path.dirname(grants[0][0]), os.path.join(self.d, "roots"))
         stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
         hook = json.loads(json.loads(stream.splitlines()[0])["fake_settings"])["hooks"]["PreToolUse"][0]
-        self.assertTrue(hook["hooks"][0]["command"].startswith('"/machine/python.exe"'), hook)
+        self.assertIn(os.path.join(py, "python.exe").replace("\\", "/"), hook["hooks"][0]["command"])
         rec = self.record("dia-skopos", "one-turn")
         self.assertEqual(rec["bash_protection"], "run_as:dia-eval")
         for dirpath, _, names in os.walk(self.folder("dia-skopos", "one-turn")):
@@ -1189,83 +1207,207 @@ class TrialSafety(_Suite):
             self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 0)
         self.assertEqual(seen, [])
 
-    def test_run_as_stops_without_a_machine_wide_python(self):
-        self.set_task("dia-skopos", "one-turn", "tools: calc\n")
-        patches = self.run_as_patches(None, python=None)
-        for x in patches:
-            x.start()
-        try:
-            with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "pw"}):
-                code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        finally:
-            for x in patches:
-                x.stop()
+    def test_a_trial_that_changes_the_plugin_copy_is_void_and_stops_the_batch(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "plugin"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
         self.assertEqual(code, 2, out)
-        self.assertIn("no machine-wide Python on dia-eval's PATH", out)
+        self.assertIn("no longer matches its build", out)
+        self.assertEqual(sorted(os.listdir(self.folder("dia-skopos", "one-turn"))), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("nothing shared was changed by the trial", [w for w, ok, _ in rec["void_checks"] if not ok])
+
+    def test_a_stop_message_carries_no_secret(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "leakcall"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        self.assertIn("STOP: trial trial-1 turn 1 reached", out)
+        self.assertNotIn("fake-token", out)
+        self.assertIn("<token>", out)
+        self.assertEqual(cli.hide("a x1 b x2", ["x1", "x2", ""]), "a <token> b <token>")
 
     def test_the_run_as_pieces(self):
         self.assertEqual(cli.env_block({"b": "2", "A": "1"}), "A=1\0b=2\0\0")
         self.assertEqual(cli.split_account("dia-eval"), ("dia-eval", "."))
         self.assertEqual(cli.split_account("PC\\dia-eval"), ("dia-eval", "PC"))
-        none = lambda name, machine=False: None   # noqa: E731
-        for env, registry, want in (({}, none, (None, None)),
-                                    ({"DIA_EVALS_RUNAS_PASSWORD": "pw"}, none, ("run_as", "dia-eval")),
-                                    ({}, lambda name, machine=False: "pw", ("run_as", "dia-eval")),
-                                    ({"DIA_EVALS_RUN_AS": "none", "DIA_EVALS_RUNAS_PASSWORD": "pw"}, none,
-                                     ("none", None)),
-                                    ({"DIA_EVALS_RUN_AS": "other"}, none, ("run_as", "other"))):
+        nothing = lambda target=cli.CRED_TARGET: None   # noqa: E731
+        for env, stored, want in (({}, nothing, (None, None)),
+                                  ({"DIA_EVALS_RUNAS_PASSWORD": "pw"}, nothing, ("run_as", "dia-eval")),
+                                  ({}, lambda target=cli.CRED_TARGET: "pw", ("run_as", "dia-eval")),
+                                  ({"DIA_EVALS_RUN_AS": "none", "DIA_EVALS_RUNAS_PASSWORD": "pw"}, nothing,
+                                   ("none", None)),
+                                  ({"DIA_EVALS_RUN_AS": "other"}, nothing, ("run_as", "other"))):
             with mock.patch.dict(os.environ, dict({"DIA_EVALS_RUN_AS": "", "DIA_EVALS_RUNAS_PASSWORD": ""}, **env)), \
-                    mock.patch.object(cli, "registry_value", registry):
+                    mock.patch.object(cli, "credential", stored):
                 self.assertEqual(cli.protection(), want, env)
         with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "from-env"}), \
-                mock.patch.object(cli, "registry_value", lambda name, machine=False: "from-registry"):
+                mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "stored"):
             self.assertEqual(cli.run_as_password(), "from-env")
+        with mock.patch.object(cli, "registry_value", lambda name, machine=False: "from-registry"), \
+                mock.patch.object(cli, "credential", nothing), mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": ""}):
+            self.assertIsNone(cli.run_as_password())   # HKCU\Environment is never read for it
         self.assertTrue(cli.has_bash("calc") and cli.has_bash("build") and cli.has_bash("agents"))
         self.assertFalse(cli.has_bash("chat") or cli.has_bash("edit") or cli.has_bash("web"))
-        # the machine's PATH, without the owner's folders, the copy's folder after it
         home = os.path.expanduser("~")
         machine_path = os.pathsep.join([os.path.join(os.sep, "machine", "bin"), os.path.join(home, "AppData", "py"),
                                         os.path.join(os.sep, "machine", "bin")])
         with mock.patch.object(cli, "registry_value", lambda name, machine=False: machine_path if machine else None):
-            got = cli.account_path([os.path.join(os.sep, "dia-w", "bin")]) if os.name == "nt" else None
+            got = cli.account_path([os.path.join(os.sep, "dia-w", "py")]) if os.name == "nt" else None
         if got is not None:
-            self.assertEqual(got.split(os.pathsep), [os.path.join(os.sep, "machine", "bin"),
-                                                     os.path.join(os.sep, "dia-w", "bin")])
-        self.assertIsNone(cli.machine_python(os.path.join(self.d, "empty")))
+            self.assertEqual(got.split(os.pathsep), [os.path.join(os.sep, "dia-w", "py"),
+                                                     os.path.join(os.sep, "machine", "bin")])
         root = os.path.join(self.d, "r")
         env = cli.account_env({"PATH": "x", "HOME": os.path.join(root, "home"), "OneDrive": os.path.join(home, "od"),
-                               "SystemRoot": "C:\\Windows"}, root, "the-path")
-        self.assertEqual((env["PATH"], env["SystemRoot"]), ("the-path", "C:\\Windows"))
+                               "SystemRoot": "C:\\Windows"}, root, "the-path", "C:/Git/bin/bash.exe")
+        self.assertEqual((env["PATH"], env["SystemRoot"], env["CLAUDE_CODE_GIT_BASH_PATH"]),
+                         ("the-path", "C:\\Windows", "C:/Git/bin/bash.exe"))
         self.assertNotIn("OneDrive", env)
         self.assertTrue(os.path.isdir(env["APPDATA"]) and os.path.isdir(env["LOCALAPPDATA"]))
+        if os.name == "nt" and cli.git_bash():
+            self.assertNotEqual(os.path.normcase(cli.git_bash()),
+                                os.path.normcase(os.path.join(os.environ["SystemRoot"], "System32", "bash.exe")))
 
-    def test_the_copy_of_claude_exe_follows_the_owners_install(self):
+    def test_a_copy_is_made_kept_renewed_and_never_trusted_once_changed(self):
+        src, dest = os.path.join(self.d, "src"), os.path.join(self.d, "dest")
+        os.makedirs(src)
+        Path(src, "a.exe").write_text("one", encoding="utf-8")
+
+        def copy_into(new):
+            shutil.copytree(src, new)
+        mark = cli.ensure_copy(src, dest, ["a.exe"], "1", copy_into)            # missing: copied
+        self.assertEqual(mark["sha256"]["a.exe"], cli.sha256_of(os.path.join(src, "a.exe")))
+        self.assertIsNone(cli.copy_problem(dest, ["a.exe"]))
+        stamp = os.path.getmtime(os.path.join(dest, "a.exe"))
+        cli.ensure_copy(src, dest, ["a.exe"], "1", copy_into)                   # the same: left alone
+        self.assertEqual(os.path.getmtime(os.path.join(dest, "a.exe")), stamp)
+        Path(src, "a.exe").write_text("two", encoding="utf-8")                 # the owner updated
+        cli.ensure_copy(src, dest, ["a.exe"], "2", copy_into)
+        self.assertEqual(Path(dest, "a.exe").read_text(encoding="utf-8"), "two")
+        self.assertFalse(os.path.exists(dest + ".new") or os.path.exists(dest + ".old"))
+        Path(dest, "a.exe").write_text("planted", encoding="utf-8")            # a trial wrote there
+        self.assertIn("changed since it was copied: a.exe", cli.copy_problem(dest, ["a.exe"]))
+        with self.assertRaises(cli.Stop) as e:
+            cli.ensure_copy(src, dest, ["a.exe"], "2", copy_into)
+        self.assertIn("a trial may have written there", str(e.exception))
+        self.assertEqual(Path(dest, "a.exe").read_text(encoding="utf-8"), "planted")   # not replaced, not run
+
+    def test_the_engine_copy_is_never_run_by_the_owner(self):
         d = os.path.join(self.d, "exe")
         os.makedirs(d)
         src, dest = os.path.join(d, "claude.exe"), os.path.join(d, "bin", "claude.exe")
-        Path(src).write_text("2.1.2", encoding="utf-8")
-        versions = lambda p: Path(p).read_text(encoding="utf-8") if os.path.isfile(p) else None   # noqa: E731
+        Path(src).write_text("v1", encoding="utf-8")
+        ran = []
+
+        def version(p):
+            ran.append(p)
+            return Path(p).read_text(encoding="utf-8")
         with mock.patch.object(cli, "fake_cli", lambda: None), mock.patch.object(cli, "exe", lambda: [src]), \
-                mock.patch.object(cli, "version_of", versions), \
+                mock.patch.object(cli, "version_of", version), \
                 mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", os.path.join(os.sep, "no-home"))), \
                 mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": dest}):
-            self.assertEqual(cli.run_as_exe(), (os.path.abspath(dest), "2.1.2"))   # missing: copied
-            stamp = os.path.getmtime(dest)
-            os.utime(dest, (stamp - 100, stamp - 100))
-            self.assertEqual(cli.run_as_exe()[1], "2.1.2")                         # same version: left alone
-            self.assertEqual(os.path.getmtime(dest), stamp - 100)
-            Path(src).write_text("2.1.3", encoding="utf-8")                        # the owner updated
-            self.assertEqual(cli.run_as_exe()[1], "2.1.3")
-            self.assertEqual(Path(dest).read_text(encoding="utf-8"), "2.1.3")
+            self.assertEqual(cli.run_as_exe(), (os.path.abspath(dest), "v1"))
+            Path(src).write_text("v2", encoding="utf-8")
+            self.assertEqual(cli.run_as_exe()[1], "v2")
+            self.assertEqual(Path(dest).read_text(encoding="utf-8"), "v2")
             with mock.patch.object(cli, "exe", lambda: [os.path.join(d, "claude.cmd")]):
                 with self.assertRaises(cli.Stop):
                     cli.run_as_exe()
+        self.assertEqual(set(ran), {src})
         with mock.patch.object(cli, "fake_cli", lambda: None):
             inside = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
             with mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": inside}):
                 with self.assertRaises(cli.Stop) as e:
                     cli.run_as_exe()
                 self.assertIn("inside your home folder", str(e.exception))
+
+    def test_the_python_copy_leaves_the_profile_out(self):
+        src = os.path.join(self.d, "pysrc")
+        home = os.path.expanduser("~")
+        for rel, text in (("python.exe", "exe"), ("python314.dll", "dll"), ("Lib/os.py", "x = 1"),
+                          ("Lib/__pycache__/os.cpython-314.pyc", home), ("Doc/index.html", "docs"),
+                          ("pyvenv.cfg", "home = " + home),
+                          ("Lib/site-packages/_editable_impl_x.pth", os.path.join(home, "Repos", "x", "src")),
+                          ("Lib/site-packages/plain.pth", "import os"),
+                          ("Lib/site-packages/x-1.dist-info/direct_url.json", '{"url": "file:///%s"}'
+                           % home.replace("\\", "/")),
+                          ("Scripts/tool.exe", "MZ...#!" + os.path.join(home, "AppData", "python.exe")),
+                          ("Scripts/clean.exe", "MZ...#!python.exe")):
+            Path(src, rel).parent.mkdir(parents=True, exist_ok=True)
+            Path(src, rel).write_text(text, encoding="utf-8")
+        dropped = []
+        cli.copy_python(src, os.path.join(self.d, "pycopy"), dropped)
+        left = sorted(os.path.relpath(os.path.join(dp, n), os.path.join(self.d, "pycopy")).replace(os.sep, "/")
+                      for dp, _, ns in os.walk(os.path.join(self.d, "pycopy")) for n in ns)
+        self.assertEqual(left, ["Lib/os.py", "Lib/site-packages/plain.pth", "Scripts/clean.exe", "python.exe",
+                                "python314.dll"])
+        self.assertEqual(sorted(dropped), ["Lib/site-packages/_editable_impl_x.pth",
+                                           "Lib/site-packages/x-1.dist-info/direct_url.json", "Scripts/tool.exe"])
+        self.assertEqual(cli.python_keys(src), ["python.exe", "python314.dll"])
+
+    @unittest.skipUnless(os.name == "nt", "a Windows interpreter folder")
+    def test_a_copied_python_starts_with_every_path_inside_the_copy(self):
+        src, new = sys.base_prefix, os.path.join(self.d, "py")
+        os.makedirs(new)
+        for n in os.listdir(src):   # the interpreter and its standard library, not the installed packages
+            if n.lower().endswith((".exe", ".dll")):
+                shutil.copyfile(os.path.join(src, n), os.path.join(new, n))
+        shutil.copytree(os.path.join(src, "DLLs"), os.path.join(new, "DLLs"))
+        shutil.copytree(os.path.join(src, "Lib"), os.path.join(new, "Lib"), ignore=shutil.ignore_patterns(
+            "site-packages", "test", "idlelib", "tkinter", "turtledemo", "__pycache__", "ensurepip"))
+        os.makedirs(os.path.join(new, "Lib", "site-packages"))
+        paths = cli.python_sys_path(os.path.join(new, "python.exe"), os.path.join(self.d, "scratch"))
+        self.assertTrue(paths)
+        self.assertEqual([x for x in paths if x and not cli._inside(x, new)], [], paths)
+
+    @unittest.skipUnless(os.name == "nt", "cmd.exe and whoami")
+    def test_the_boundary_probe(self):
+        fake_home = os.path.join(self.d, "owner")
+        engine, py = os.path.join(self.d, "base", "bin"), os.path.join(self.d, "base", "py")
+        for x in (fake_home, engine, py):
+            os.makedirs(x)
+        ra = dict(exe=os.path.join(engine, "claude.exe"), exe_version="v", py=py, python=sys.executable,
+                  path=os.environ["PATH"], bash=cli.git_bash())
+
+        def held(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            stdout.write(b"chosh\\dia-eval S-1-5-21-1\nEveryone S-1-1-0\n" if "whoami" in argv[0].lower()
+                         else b"Access is denied.\n")
+            return (0 if "whoami" in argv[0].lower() else 1), None, None
+
+        def broken(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)   # as the owner: nothing holds
+        patches = [mock.patch.object(cli, "prepare_run_as", lambda base, account: ra),
+                   mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", fake_home)),
+                   mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123")]
+        for x in patches:
+            x.start()
+        try:
+            with mock.patch.object(cli, "_logon_spawn", held):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 0, out)
+            self.assertIn("boundary as dia-eval: held", out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
+            self.assertEqual((got["ok"], got["account"], got["groups_ok"]), (True, "dia-eval", True))
+            self.assertEqual(os.listdir(fake_home), [])   # the canary is gone
+            with mock.patch.object(cli, "_logon_spawn", broken):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 1, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
+            self.assertFalse(got["ok"])
+            self.assertEqual({k: got[k] for k in ("type_denied", "python_denied", "write_engine_denied",
+                                                  "write_python_denied", "groups_ok")},
+                             dict(type_denied=False, python_denied=False, write_engine_denied=False,
+                                  write_python_denied=False, groups_ok=False))
+            self.assertEqual(os.listdir(fake_home), [])
+            self.assertEqual(sorted(os.listdir(engine) + os.listdir(py)), [])   # the write tests are removed
+            self.assertNotIn("pw-secret-123", Path(self.d, "probe.json").read_text(encoding="utf-8") + out)
+            # without a password the part is not run, and says why
+            with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 1, out)
+            self.assertIn("not run: no password for dia-eval", out)
+        finally:
+            for x in patches:
+                x.stop()
 
     def test_the_hook_as_the_cli_runs_it(self):
         base = os.path.join(self.d, "roots")

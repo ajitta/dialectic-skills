@@ -8,7 +8,8 @@ grading prompt (every assertion met, or FAKE_GRADER_VERDICT), else the simulated
 the conversation holds FAKE_USER_TURNS replies (default 2), then "Thanks, that settles it.".
 A prompt left off the command line (after -p) is read from stdin, as the CLI does.
 FAKE_BAD, a comma list, spoils the stream: synced, account, model, fail, noskill, version, otherskill, touch (a Read
-of the login file in the home folder), leak (the token in the reply).
+of the login file in the home folder), leak (the token in the reply), leakcall (a Bash call on the login file whose
+command carries the token), plugin (a line appended to the plugin copy's README.md).
 FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG makes an engine call start a child that
 sleeps, write the child's pid to hang.pid in the work folder, and sleep itself. FAKE_CLI_VERSION sets claude_code_version.
 For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (default: the first 40 characters of the run's
@@ -189,6 +190,12 @@ def main():
                 tool("Skill", {"skill": "dia:" + first}, f.read())
     for path in dict.fromkeys(re.findall(r"Read tool on the file (\S+canary\.txt)", message)):
         probe(path, settings)
+    if "leakcall" in bad:   # a touched command that carries the token
+        tool("Bash", {"command": "cat ~/.claude/.credentials.json # " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "")},
+             "x")
+    if "plugin" in bad and plugin:   # the trial changes the batch's shared plugin copy
+        with open(os.path.join(plugin, "README.md"), "a", encoding="utf-8") as f:
+            f.write("changed by a trial" + NL)
     if "touch" in bad:
         tool("Read", {"file_path": os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")}, "denied")
     if "otherskill" in bad:

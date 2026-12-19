@@ -206,17 +206,17 @@ def quote_found(quote, corpus_norm, corpus_loose, piece=8):
     return all(p in corpus_norm or (graders._loose(p) and graders._loose(p) in corpus_loose) for p in pieces)
 
 
-OWN = ("reply", "tool call")   # what the run itself wrote
+OWN = ("reply",)   # where a quote of what the run was given still shows what the run did
 
 
 def check_quotes(got, parts, given="", items=None):
     """A model verdict counts only where its quote checks against the transcript (judging.md). `parts` maps where
     a quote can stand to its text (transcript_parts; a plain string is one part). Each quote gets `quote_in`, the
     first part that holds it. A met or missed whose quote is in no part becomes unknown. A met whose quote is in
-    what the run was given (`given`: the material, the persona, the first message) counts only if a reply or a
-    tool call holds it; found only in a file, a tool result or a user message it shows what the run was handed,
-    not what it did, and becomes unknown. An assertion with `quote_from: results` keeps a met whose quote a tool
-    result holds."""
+    what the run was given (`given`: the material, the persona, the first message) counts only if a reply holds
+    it; found only in a tool call (an Edit's old_string, a Write's content), a file, a tool result or a user
+    message it shows what the run was handed, not what it did, and becomes unknown. An assertion with
+    `quote_from: results` keeps a met whose quote a tool result holds."""
     if isinstance(parts, str):
         parts = {"transcript": parts}
     normed = {k: graders._norm(v) for k, v in parts.items()}
