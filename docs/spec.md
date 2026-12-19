@@ -111,8 +111,8 @@ One per skill: `interface.display_name`, `interface.short_description` (25 to 64
 As the owner observed them.
 
 - A marketplace install updates when the plugin version on `main` changes and the surface refreshes its copy of the marketplace. A running session keeps its version.
-- Web installs are saved to the account and reach its web and mobile apps: claude.ai (Add marketplace, or a zip upload) and chatgpt.com (a zip upload only). Desktop installs stay on that computer: Claude desktop (Customize › Plugins) and Codex in the ChatGPT desktop app.
-- An uploaded zip does not update: upload it again on each release. claude.ai with Add marketplace updates on Check for updates, or by itself with Sync automatically on.
+- Web installs are saved to the account and reach its web and mobile apps: claude.ai (Add marketplace; no zip is needed; Claude desktop and the mobile app add the repository the same way) and chatgpt.com (a zip upload only, which also reaches ChatGPT mobile). Desktop installs stay on that computer: Claude desktop (Customize › Plugins) and Codex in the ChatGPT desktop app.
+- An uploaded zip (chatgpt.com) does not update: upload it again on each release. claude.ai with Add marketplace updates on Check for updates, or by itself with Sync automatically on.
 - Claude mobile: the `/` menu lists no plugin skills, but a message that starts with a skill's name starts it.
 
 ## 8. Repository layout

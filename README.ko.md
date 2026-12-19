@@ -54,9 +54,7 @@
 3. Customize › Plugins에서 Discover를 열고 `dia`(Dialectic Skills)를 골라 Add를 누릅니다.
 4. 메시지 칸에 `/dia`를 칩니다. 항목 열네 개(스킬 열세 개와 `dia:dia`)가 보여야 합니다.
 
-2와 3 대신, 최신 릴리스의 [`dialectic-skills.zip`](https://github.com/ajitta/dialectic-skills/releases/latest/download/dialectic-skills.zip)을 Customize › Plugins › Add › Upload plugin으로 올릴 수 있습니다. 올린 것은 스스로 업데이트되지 않습니다.
-
-Claude 데스크톱은 그 컴퓨터에만 설치합니다. 모바일 앱에는 설치 단계가 없습니다. claude.ai에서 추가한 플러그인이 계정을 통해 닿습니다. 모바일의 `/` 메뉴는 플러그인 스킬을 보여 주지 않으니, 메시지를 스킬 이름으로 시작하세요.
+Claude의 모든 앱은 저장소 `ajitta/dialectic-skills`를 같은 방법으로 추가하며, zip은 필요하지 않습니다. Claude 데스크톱은 그 컴퓨터에만 설치합니다. 모바일 앱에서는 그곳에서 추가하거나, claude.ai에서 한 설치가 계정을 통해 닿게 하세요. 모바일의 `/` 메뉴는 플러그인 스킬을 보여 주지 않으니, 메시지를 스킬 이름으로 시작하세요.
 
 ### Codex와 ChatGPT
 
