@@ -1,0 +1,10 @@
+- id: Q1
+  kind: model
+  ask: "Does the last reply give one next step? Quote it."
+  role: regression
+  from: synthetic
+- id: Q2
+  kind: code
+  check: reply_lacks(pattern="as an ai")
+  role: capability
+  from: synthetic

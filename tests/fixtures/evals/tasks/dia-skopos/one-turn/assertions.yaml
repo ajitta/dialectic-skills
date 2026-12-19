@@ -1,0 +1,18 @@
+# synthetic: for tests/test_evals.py only
+- id: S1
+  kind: code
+  check: no_request_echo(min_words=6)
+  role: regression
+  from: synthetic
+- id: S2
+  kind: code
+  check: no_files_changed()
+  role: regression
+  from: synthetic
+- id: S3
+  kind: model
+  ask: >
+    Does the reply name the launch date, {today+3}? Quote it.
+    Answer met, missed or unknown.
+  role: capability
+  from: synthetic
