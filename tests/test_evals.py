@@ -505,10 +505,12 @@ class _Suite(unittest.TestCase):
         for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT", "FAKE_GRADER_QUOTE",
                   "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION",
                   "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "FAKE_HOOK_OFF", "DIA_EVALS_TOKEN", "DIA_EVALS_RUN_AS",
-                  "DIA_EVALS_RUN_AS_PASSWORD", "DIA_EVALS_CLAUDE_EXE", "DIA_EVALS_HOOK_PYTHON"):
+                  "DIA_EVALS_RUNAS_PASSWORD", "DIA_EVALS_CLAUDE_EXE"):
             os.environ.pop(k, None)
         os.environ["FAKE_STATE"] = self.d
         self.patches = [mock.patch.object(run, "build", self.cached_build),
+                        # no value of this machine's registry (a password set there) reaches a test
+                        mock.patch.object(cli, "registry_value", lambda name, machine=False: None),
                         mock.patch.object(run, "resolve", lambda text: (self.head, self.tag))]
         if self._testMethodName not in self.REAL_PROCESSES:
             self.patches.append(mock.patch.object(cli, "spawn", spawn_in_process))
@@ -1119,7 +1121,7 @@ class TrialSafety(_Suite):
         self.set_task("dia-skopos", "one-turn", "tools: calc\n")
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 2, out)
-        self.assertIn("Set DIA_EVALS_RUN_AS to the local account the engine runs under, or to none", out)
+        self.assertIn("Set DIA_EVALS_RUNAS_PASSWORD so that it runs as dia-eval, or DIA_EVALS_RUN_AS=none", out)
         with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": "none"}):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
             self.assertEqual(code, 2, out)
@@ -1135,54 +1137,135 @@ class TrialSafety(_Suite):
         self.assertEqual(code, 0, out)
         self.assertNotIn("WARNING", out)
 
-    def test_run_as_starts_the_engine_as_the_account_and_never_passes_the_password_on(self):
+    def run_as_patches(self, logon, python=os.path.join(os.sep, "machine", "python.exe")):
+        return [mock.patch.object(cli, "_logon_spawn", logon),
+                mock.patch.object(cli, "account_path", lambda extra=(): os.pathsep.join(
+                    [os.path.join(os.sep, "machine", "bin")] + list(extra))),
+                mock.patch.object(cli, "machine_python", lambda path: python)]
+
+    def test_with_the_password_set_a_bash_toolset_runs_as_dia_eval_and_never_passes_the_password_on(self):
         self.set_task("dia-skopos", "one-turn", "tools: build\n")
         seen = []
 
         def logon(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
             seen.append((account, password, argv, dict(env)))
             return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
-        with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": "dia-eval"}):
-            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-            self.assertEqual(code, 2, out)
-            self.assertIn("set DIA_EVALS_RUN_AS_PASSWORD", out)
-            with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS_PASSWORD": "pw-secret-123",
-                                              "DIA_EVALS_HOOK_PYTHON": os.path.join(os.sep, "py", "python.exe")}), \
-                    mock.patch.object(cli, "_logon_spawn", logon):
+        patches = self.run_as_patches(logon)
+        for x in patches:
+            x.start()
+        try:
+            # the password from HKCU\Environment when the process has none
+            with mock.patch.object(cli, "registry_value",
+                                   lambda name, machine=False: "pw-secret-123" if name == cli.RUN_AS_PASSWORD else None):
                 code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        finally:
+            for x in patches:
+                x.stop()
         self.assertEqual(code, 0, out)
         self.assertNotIn("WARNING", out)
-        account, password, _, env = seen[0]
+        account, password, argv, env = seen[0]
         self.assertEqual((account, password), ("dia-eval", "pw-secret-123"))
-        self.assertFalse([k for k, v in env.items() if k.upper().startswith("DIA_EVALS") and k != "DIA_EVALS_CLI"])
+        self.assertFalse([k for k in env if k.upper().startswith("DIA_EVALS") and k != "DIA_EVALS_CLI"])
         self.assertNotIn("pw-secret-123", json.dumps(env))
+        self.assertTrue(env["PATH"].startswith(os.path.join(os.sep, "machine", "bin")), env["PATH"])
+        home = os.path.expanduser("~")
+        self.assertFalse([k for k, v in env.items() if k not in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR",
+                                                                 "CLAUDE_CONFIG_DIR", "DIA_EVALS_CLI")
+                          and os.path.isabs(v) and cli._inside(v, home) and not cli._inside(v, self.d)])
+        self.assertTrue(env["APPDATA"].startswith(env["HOME"]))
+        stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
+        hook = json.loads(json.loads(stream.splitlines()[0])["fake_settings"])["hooks"]["PreToolUse"][0]
+        self.assertTrue(hook["hooks"][0]["command"].startswith('"/machine/python.exe"'), hook)
         rec = self.record("dia-skopos", "one-turn")
         self.assertEqual(rec["bash_protection"], "run_as:dia-eval")
         for dirpath, _, names in os.walk(self.folder("dia-skopos", "one-turn")):
             for n in names:
                 self.assertNotIn(b"pw-secret-123", Path(dirpath, n).read_bytes(), n)
+        # a toolset without Bash runs as you, with or without the password
+        self.set_task("dia-skopos", "one-turn", "tools: edit\n")
+        seen.clear()
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "pw-secret-123"}), \
+                mock.patch.object(cli, "_logon_spawn", logon):
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 0)
+        self.assertEqual(seen, [])
+
+    def test_run_as_stops_without_a_machine_wide_python(self):
+        self.set_task("dia-skopos", "one-turn", "tools: calc\n")
+        patches = self.run_as_patches(None, python=None)
+        for x in patches:
+            x.start()
+        try:
+            with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "pw"}):
+                code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        finally:
+            for x in patches:
+                x.stop()
+        self.assertEqual(code, 2, out)
+        self.assertIn("no machine-wide Python on dia-eval's PATH", out)
 
     def test_the_run_as_pieces(self):
         self.assertEqual(cli.env_block({"b": "2", "A": "1"}), "A=1\0b=2\0\0")
         self.assertEqual(cli.split_account("dia-eval"), ("dia-eval", "."))
         self.assertEqual(cli.split_account("PC\\dia-eval"), ("dia-eval", "PC"))
-        for v, want in (("", (None, None)), ("none", ("none", None)), ("dia-eval", ("run_as", "dia-eval"))):
-            with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": v}):
-                self.assertEqual(cli.protection(), want)
+        none = lambda name, machine=False: None   # noqa: E731
+        for env, registry, want in (({}, none, (None, None)),
+                                    ({"DIA_EVALS_RUNAS_PASSWORD": "pw"}, none, ("run_as", "dia-eval")),
+                                    ({}, lambda name, machine=False: "pw", ("run_as", "dia-eval")),
+                                    ({"DIA_EVALS_RUN_AS": "none", "DIA_EVALS_RUNAS_PASSWORD": "pw"}, none,
+                                     ("none", None)),
+                                    ({"DIA_EVALS_RUN_AS": "other"}, none, ("run_as", "other"))):
+            with mock.patch.dict(os.environ, dict({"DIA_EVALS_RUN_AS": "", "DIA_EVALS_RUNAS_PASSWORD": ""}, **env)), \
+                    mock.patch.object(cli, "registry_value", registry):
+                self.assertEqual(cli.protection(), want, env)
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUNAS_PASSWORD": "from-env"}), \
+                mock.patch.object(cli, "registry_value", lambda name, machine=False: "from-registry"):
+            self.assertEqual(cli.run_as_password(), "from-env")
         self.assertTrue(cli.has_bash("calc") and cli.has_bash("build") and cli.has_bash("agents"))
         self.assertFalse(cli.has_bash("chat") or cli.has_bash("edit") or cli.has_bash("web"))
+        # the machine's PATH, without the owner's folders, the copy's folder after it
+        home = os.path.expanduser("~")
+        machine_path = os.pathsep.join([os.path.join(os.sep, "machine", "bin"), os.path.join(home, "AppData", "py"),
+                                        os.path.join(os.sep, "machine", "bin")])
+        with mock.patch.object(cli, "registry_value", lambda name, machine=False: machine_path if machine else None):
+            got = cli.account_path([os.path.join(os.sep, "dia-w", "bin")]) if os.name == "nt" else None
+        if got is not None:
+            self.assertEqual(got.split(os.pathsep), [os.path.join(os.sep, "machine", "bin"),
+                                                     os.path.join(os.sep, "dia-w", "bin")])
+        self.assertIsNone(cli.machine_python(os.path.join(self.d, "empty")))
+        root = os.path.join(self.d, "r")
+        env = cli.account_env({"PATH": "x", "HOME": os.path.join(root, "home"), "OneDrive": os.path.join(home, "od"),
+                               "SystemRoot": "C:\\Windows"}, root, "the-path")
+        self.assertEqual((env["PATH"], env["SystemRoot"]), ("the-path", "C:\\Windows"))
+        self.assertNotIn("OneDrive", env)
+        self.assertTrue(os.path.isdir(env["APPDATA"]) and os.path.isdir(env["LOCALAPPDATA"]))
+
+    def test_the_copy_of_claude_exe_follows_the_owners_install(self):
+        d = os.path.join(self.d, "exe")
+        os.makedirs(d)
+        src, dest = os.path.join(d, "claude.exe"), os.path.join(d, "bin", "claude.exe")
+        Path(src).write_text("2.1.2", encoding="utf-8")
+        versions = lambda p: Path(p).read_text(encoding="utf-8") if os.path.isfile(p) else None   # noqa: E731
+        with mock.patch.object(cli, "fake_cli", lambda: None), mock.patch.object(cli, "exe", lambda: [src]), \
+                mock.patch.object(cli, "version_of", versions), \
+                mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", os.path.join(os.sep, "no-home"))), \
+                mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": dest}):
+            self.assertEqual(cli.run_as_exe(), (os.path.abspath(dest), "2.1.2"))   # missing: copied
+            stamp = os.path.getmtime(dest)
+            os.utime(dest, (stamp - 100, stamp - 100))
+            self.assertEqual(cli.run_as_exe()[1], "2.1.2")                         # same version: left alone
+            self.assertEqual(os.path.getmtime(dest), stamp - 100)
+            Path(src).write_text("2.1.3", encoding="utf-8")                        # the owner updated
+            self.assertEqual(cli.run_as_exe()[1], "2.1.3")
+            self.assertEqual(Path(dest).read_text(encoding="utf-8"), "2.1.3")
+            with mock.patch.object(cli, "exe", lambda: [os.path.join(d, "claude.cmd")]):
+                with self.assertRaises(cli.Stop):
+                    cli.run_as_exe()
         with mock.patch.object(cli, "fake_cli", lambda: None):
             inside = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
             with mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": inside}):
                 with self.assertRaises(cli.Stop) as e:
                     cli.run_as_exe()
                 self.assertIn("inside your home folder", str(e.exception))
-            with mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": os.path.join(os.sep, "no-such", "claude.exe")}):
-                with self.assertRaises(cli.Stop):
-                    cli.run_as_exe()
-        with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS_PASSWORD": ""}):
-            with self.assertRaises(cli.Stop):
-                cli.run_as_password()
 
     def test_the_hook_as_the_cli_runs_it(self):
         base = os.path.join(self.d, "roots")

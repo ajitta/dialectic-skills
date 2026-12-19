@@ -62,17 +62,24 @@ def exe():
     return [found]
 
 
-def registry_token():
-    """CLAUDE_CODE_OAUTH_TOKEN from HKCU\\Environment (a long-lived setup token), or None."""
+def registry_value(name, machine=False):
+    """A value of HKCU\\Environment (or, with machine, of the machine's environment), or None off Windows."""
     if os.name != "nt":
         return None
     import winreg
+    hive, key_path = ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
+                      if machine else (winreg.HKEY_CURRENT_USER, "Environment"))
     try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-            value, _ = winreg.QueryValueEx(key, "CLAUDE_CODE_OAUTH_TOKEN")
+        with winreg.OpenKey(hive, key_path) as key:
+            value, _ = winreg.QueryValueEx(key, name)
             return str(value).strip() or None
     except OSError:
         return None
+
+
+def registry_token():
+    """CLAUDE_CODE_OAUTH_TOKEN from HKCU\\Environment (a long-lived setup token), or None."""
+    return registry_value("CLAUDE_CODE_OAUTH_TOKEN")
 
 
 def token():
@@ -118,8 +125,9 @@ def login_secrets():
 
 # ------------------------------------------------------------------------------------------------- the protection
 
-RUN_AS = "DIA_EVALS_RUN_AS"                     # a local account the engine runs under, or none
-RUN_AS_PASSWORD = "DIA_EVALS_RUN_AS_PASSWORD"   # read here only, never written, logged or passed on
+RUN_AS = "DIA_EVALS_RUN_AS"                     # none, or an account other than the default
+RUN_AS_ACCOUNT = "dia-eval"                     # the local standard account Bash trials run under
+RUN_AS_PASSWORD = "DIA_EVALS_RUNAS_PASSWORD"    # read here only, never written, logged or passed on
 RUN_AS_EXE = "DIA_EVALS_CLAUDE_EXE"             # the copy of claude.exe the account can reach
 RUN_AS_EXE_DEFAULT = "C:/dia-w/bin/claude.exe"
 
@@ -129,34 +137,90 @@ def has_bash(tools):
     return "Bash" in names.split(",")
 
 
+def run_as_password():
+    """DIA_EVALS_RUNAS_PASSWORD from the process environment, else from HKCU\\Environment; None when neither."""
+    return os.environ.get(RUN_AS_PASSWORD) or registry_value(RUN_AS_PASSWORD)
+
+
 def protection():
     """What stands between a trial's Bash and the owner's profile: ("run_as", account), ("none", None), or
-    (None, None) when DIA_EVALS_RUN_AS is not set."""
+    (None, None). DIA_EVALS_RUN_AS=none chooses none and another name another account; unset, the engine runs as
+    dia-eval once its password is set, and nothing is chosen while it is not."""
     v = (os.environ.get(RUN_AS) or "").strip()
-    if not v:
-        return None, None
-    return ("none", None) if v.lower() == "none" else ("run_as", v)
+    if v:
+        return ("none", None) if v.lower() == "none" else ("run_as", v)
+    return ("run_as", RUN_AS_ACCOUNT) if run_as_password() else (None, None)
+
+
+def version_of(path):
+    """What `<path> --version` prints, or None when it does not run."""
+    try:
+        p = subprocess.run([path, "--version"], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout.decode("utf-8", "replace").strip() or None if p.returncode == 0 else None
 
 
 def run_as_exe():
     """The claude.exe a run_as account launches: a copy outside the owner's profile, which the account cannot
-    traverse. With a fake CLI, the fake."""
+    traverse (DIA_EVALS_CLAUDE_EXE, default C:/dia-w/bin/claude.exe). It is copied from the owner's install when it
+    is missing or its version differs. Returns (path, version). With a fake CLI, the fake."""
     if fake_cli():
-        return exe()[-1]
-    path = os.path.abspath(os.environ.get(RUN_AS_EXE) or RUN_AS_EXE_DEFAULT)
-    if _inside(path, os.path.expanduser("~")):
-        raise Stop("%s is inside your home folder, which the run_as account cannot reach: copy claude.exe to a "
-                   "neutral folder such as %s" % (path, RUN_AS_EXE_DEFAULT))
-    if not os.path.isfile(path):
-        raise Stop("no claude.exe at %s: copy it there, or set %s" % (path, RUN_AS_EXE))
-    return path
+        return exe()[-1], "fake"
+    dest = os.path.abspath(os.environ.get(RUN_AS_EXE) or RUN_AS_EXE_DEFAULT)
+    if _inside(dest, os.path.expanduser("~")):
+        raise Stop("%s is inside your home folder, which the run_as account cannot reach: set %s outside it, such "
+                   "as %s" % (dest, RUN_AS_EXE, RUN_AS_EXE_DEFAULT))
+    src = exe()[0]
+    if not src.lower().endswith(".exe"):
+        raise Stop("your claude (%s) is not one executable: run_as copies claude.exe" % src)
+    want = version_of(src)
+    if not want:
+        raise Stop("%s --version did not answer" % src)
+    if not os.path.isfile(dest) or version_of(dest) != want:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        tmp = dest + ".new"
+        try:
+            shutil.copyfile(src, tmp)
+            os.replace(tmp, dest)
+        except OSError as e:
+            raise Stop("could not copy %s to %s (%s): is a run still using the copy?" % (src, dest, e))
+        if version_of(dest) != want:
+            raise Stop("the copy at %s does not report %s" % (dest, want))
+    return dest, want
 
 
-def run_as_password():
-    pw = os.environ.get(RUN_AS_PASSWORD)
-    if not pw:
-        raise Stop("no password for the run_as account: set %s in the runner's environment" % RUN_AS_PASSWORD)
-    return pw
+def account_path(extra=()):
+    """The PATH the engine sees under run_as: the machine's PATH (not the owner's), without any folder of the
+    owner's profile, and `extra` (the copy's folder) after it."""
+    raw = registry_value("Path", machine=True) or ""
+    if not raw and os.name != "nt":
+        raw = os.environ.get("PATH", "")
+    home = os.path.expanduser("~")
+    parts = [os.path.expandvars(x) for x in raw.split(os.pathsep) if x.strip()]
+    parts = [x for x in parts if not _inside(x, home)] + list(extra)
+    return os.pathsep.join(dict.fromkeys(parts))
+
+
+def machine_python(path):
+    """The Python found on that PATH, outside the owner's profile; None when there is none."""
+    found = shutil.which("python", path=path)
+    return found if found and not _inside(found, os.path.expanduser("~")) else None
+
+
+def account_env(env, root, path):
+    """The environment of a run_as engine: run_env's, with the account's PATH, AppData under the root's home, and no
+    variable that points into the owner's profile."""
+    home = os.path.expanduser("~")
+    keep = {"HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR", "CLAUDE_CONFIG_DIR"}
+    out = {k: v for k, v in env.items() if k in keep or not (os.path.isabs(v) and _inside(v, home))}
+    out = {k: v for k, v in out.items() if k.upper() != "PATH"}
+    roaming = os.path.join(root, "home", "AppData", "Roaming")
+    local = os.path.join(root, "home", "AppData", "Local")
+    for d in (roaming, local):
+        os.makedirs(d, exist_ok=True)
+    out.update(PATH=path, APPDATA=roaming, LOCALAPPDATA=local)
+    return out
 
 
 def env_block(env):
@@ -333,13 +397,7 @@ def private_paths():
 HOOK_DIR = ("config", "hook")   # under a root: hook.py, a copy of this module, private.json, blocked.log
 
 
-def hook_python():
-    """The Python that runs the hook: DIA_EVALS_HOOK_PYTHON, else this one. A run_as account needs one it can
-    reach, outside the owner's profile."""
-    return os.environ.get("DIA_EVALS_HOOK_PYTHON") or sys.executable
-
-
-def trial_settings(extra=(), root=None):
+def trial_settings(extra=(), root=None, python=None):
     """The root's settings.json: no account sync, and the private paths (and `extra`) denied to every file tool,
     with every user's .claude folder for a wildcard over the users' folders. Bash is not covered by these rules.
     With a root, its config/ is denied to Edit, and a PreToolUse hook (hook.py, runner-side, never shipped) blocks a
@@ -355,13 +413,14 @@ def trial_settings(extra=(), root=None):
         deny.append("Edit(%s/**)" % rule_path(os.path.join(root, "config")))
         hook = os.path.join(root, *HOOK_DIR, "hook.py").replace("\\", "/")
         out["hooks"] = {"PreToolUse": [{"matcher": "*", "hooks": [
-            {"type": "command", "command": '"%s" "%s"' % (hook_python().replace("\\", "/"), hook)}]}]}
+            {"type": "command", "command": '"%s" "%s"' % ((python or sys.executable).replace("\\", "/"), hook)}]}]}
     return out
 
 
-def fresh_root(base, extra_deny=(), extra_hooked=()):
+def fresh_root(base, extra_deny=(), extra_hooked=(), python=None):
     """A new root under base. `extra_deny` (names under the root) are denied by the settings' rules as the private
-    paths are; `extra_hooked` are added to the hook's paths only (the deny probe tells the two apart)."""
+    paths are; `extra_hooked` are added to the hook's paths only (the deny probe tells the two apart). `python`
+    runs the hook (a run_as engine needs the machine's; default this one)."""
     root = os.path.join(base, uuid.uuid4().hex[:8])
     for part in ("config", "home", "work", "tmp"):
         os.makedirs(os.path.join(root, part))
@@ -374,7 +433,7 @@ def fresh_root(base, extra_deny=(), extra_hooked=()):
     with open(os.path.join(hook, "private.json"), "w", encoding="utf-8", newline=NL) as f:
         json.dump(list(private_paths()) + [os.path.join(root, x) for x in extra_hooked], f, indent=1)
     with open(os.path.join(root, "config", "settings.json"), "w", encoding="utf-8", newline=NL) as f:
-        json.dump(trial_settings([os.path.join(root, x) for x in extra_deny], root), f, indent=1)
+        json.dump(trial_settings([os.path.join(root, x) for x in extra_deny], root, python), f, indent=1)
     return root
 
 
@@ -544,15 +603,15 @@ def engine_cmd(message, plugin, tools, session=None, max_turns=100, add_dir=Fals
 
 def turn(cmd, root, env, stream_path, timeout=1800, run_as=None):
     """One engine turn; the raw stream is written to stream_path, anything on stderr beside it (.stderr.txt).
-    With run_as (account, password), the engine is the copy of run_as_exe() started as that account.
+    With run_as (account, password, the copy of claude.exe), the engine is that copy started as that account.
     Returns (exit code, seconds)."""
     started = time.time()
     err = stream_path[:-len(".jsonl")] + ".stderr.txt" if stream_path.endswith(".jsonl") else stream_path + ".stderr"
     argv, data = split_long(cmd)
     with open(stream_path, "wb") as out, open(err, "wb") as errs:
         if run_as:
-            code = spawn_as(run_as, exe()[:-1] + [run_as_exe()] + argv, os.path.join(root, "work"), env, out, errs,
-                            data, timeout)[0]
+            code = spawn_as(run_as[:2], exe()[:-1] + [run_as[2]] + argv, os.path.join(root, "work"), env, out,
+                            errs, data, timeout)[0]
         else:
             code = spawn(exe() + argv, os.path.join(root, "work"), env, out, errs, data, timeout)[0]
     if os.path.isfile(err) and not os.path.getsize(err):

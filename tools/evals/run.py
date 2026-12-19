@@ -18,10 +18,12 @@ result goes to $DIA_EVALS/probe.json (the stream to $DIA_EVALS/probe/<n>/). A ta
 a probe whose Read of the denied canary was refused, and its trials are void on another CLI version than the probe's.
 Exit 0 when the deny rules refused both Read and cat, 1 otherwise, 2 when it could not be run.
 
-A toolset with Bash (calc, build, agents) runs only under a named protection: DIA_EVALS_RUN_AS set to the local
-account the engine runs under (with DIA_EVALS_RUN_AS_PASSWORD, and claude.exe copied to DIA_EVALS_CLAUDE_EXE, default
-C:/dia-w/bin/claude.exe), or to none with --allow-unisolated-bash, which prints a warning per batch. After each turn,
-a call that reached a private path, or a secret in the stream, ends the trial as void and stops the batch (exit 2).
+A toolset with Bash (calc, build, agents) runs the engine as the local account dia-eval once DIA_EVALS_RUNAS_PASSWORD
+is set (in the environment, else HKCU\\Environment): from a copy of claude.exe at C:/dia-w/bin/claude.exe (renewed from
+your install when missing or of another version), with the machine's PATH and its machine-wide Python. Without the
+password it stops, unless DIA_EVALS_RUN_AS=none and --allow-unisolated-bash, which prints a warning per batch.
+After each turn, a call that reached a private path, or a secret in the stream, ends the trial as void and stops the
+batch (exit 2).
 """
 import argparse
 import datetime as dt
@@ -205,8 +207,10 @@ def run_trial(ctx, out):
     s, today, base, tok = ctx["settings"], ctx["today"], ctx["base"], ctx["token"]
     needles = ctx.get("needles") or [tok]
     halt = None   # set when a turn reached a private path or a secret: the trial ends and the batch stops
-    root = cli.fresh_root(base)
+    root = cli.fresh_root(base, python=ctx.get("python"))
     env = cli.run_env(root, tok)
+    if ctx.get("run_as"):
+        env = cli.account_env(env, root, ctx["account_path"])
     work = os.path.join(root, "work")
     rec = dict(skill=ctx["skill"], task=ctx["task"], label=ctx["label"], text=ctx["text"], no_skill=ctx["no_skill"],
                build=ctx["build"], model=cli.MODEL, effort=cli.ENGINE_EFFORT,
@@ -475,24 +479,31 @@ def main(argv=None):
                 raise cli.Stop("a task with tools: web runs only after a deny probe whose Read was refused: run "
                                "python tools/evals/run.py --probe")
         kind, account = cli.protection()
-        run_as, warn = None, None
-        if kind == "run_as":
-            run_as = (account, cli.run_as_password())
-            cli.run_as_exe()
-            if cli._inside(cli.hook_python(), os.path.expanduser("~")):
-                raise cli.Stop("the hook's Python %s is inside your home folder, which %s cannot reach: set "
-                               "DIA_EVALS_HOOK_PYTHON to a machine-wide Python" % (cli.hook_python(), account))
-        elif cli.has_bash(settings["tools"]):
-            if kind is None:
+        run_as, warn, account_path, python = None, None, None, None
+        if cli.has_bash(settings["tools"]):   # Bash reads whatever its account can: only the account keeps it out
+            if kind == "run_as":
+                password = cli.run_as_password()
+                if not password:
+                    raise cli.Stop("no password for %s: set %s (in the environment or HKCU\\Environment)" % (
+                        account, cli.RUN_AS_PASSWORD))
+                exe_copy, exe_version = cli.run_as_exe()
+                account_path = cli.account_path([os.path.dirname(exe_copy)])
+                python = cli.machine_python(account_path)
+                if not python:
+                    raise cli.Stop("no machine-wide Python on %s's PATH (the machine's PATH): install Python for all "
+                                   "users; the hook and the tasks' Python run under %s" % (account, account))
+                run_as = (account, password, exe_copy)
+            elif kind is None:
                 raise cli.Stop("tools: %s gives the engine Bash, which runs as you and can read your profile. Set %s "
-                               "to the local account the engine runs under, or to none" % (settings["tools"],
-                                                                                            cli.RUN_AS))
-            if not a.allow_unisolated_bash:
+                               "so that it runs as %s, or %s=none" % (settings["tools"], cli.RUN_AS_PASSWORD,
+                                                                      cli.RUN_AS_ACCOUNT, cli.RUN_AS))
+            elif not a.allow_unisolated_bash:
                 raise cli.Stop("%s=none and tools: %s: a Bash trial would run as you; give --allow-unisolated-bash "
                                "to run it anyway" % (cli.RUN_AS, settings["tools"]))
-            warn = ("WARNING: tools: %s with %s=none. Bash runs as you: a trial can read your profile, the login "
-                    "file included. The hook and the per-turn stop catch a literal path only." % (
-                        settings["tools"], cli.RUN_AS))
+            else:
+                warn = ("WARNING: tools: %s with %s=none. Bash runs as you: a trial can read your profile, the login "
+                        "file included. The hook and the per-turn stop catch a literal path only." % (
+                            settings["tools"], cli.RUN_AS))
         today = dt.date.today()
         persona = tasks.persona(tdir, today)
         message = tasks.first_message(tdir, today)
@@ -543,8 +554,8 @@ def main(argv=None):
         ctx = dict(skill=a.skill, task=a.task, task_dir=tdir, label=label, text=a.text, no_skill=a.no_skill,
                    build=build_rec, copy=copy, mark=mark, settings=settings, today=today, persona=persona,
                    message=message, base=base, token=tok, base_problems=problems, probe=probe, run_as=run_as,
-                   needles=needles, protection="run_as:%s" % account if run_as else (kind if cli.has_bash(
-                       settings["tools"]) else None))
+                   account_path=account_path, python=python, needles=needles,
+                   protection="run_as:%s" % account if run_as else ("none" if warn else None))
         print("%s / %s / %s: %s, today %s, %d trial(s)%s" % (
             a.skill, a.task, label, "no skill" if a.no_skill else "%s at %s, digest %s" % (
                 build_rec["version"], build_rec["sha"][:7], build_rec["digest"][:12]), today,
