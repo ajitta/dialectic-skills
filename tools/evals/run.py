@@ -107,12 +107,14 @@ def digest(files):
 
 def tree_digest(folder):
     """The digest of a built plugin as it stands on disk, comparable with its build's."""
-    files = {}
-    for dirpath, _, names in os.walk(folder):
+    files, points = {}, []
+    for dirpath, _, names in cli.safe_walk(folder, points):
         for n in names:
             p = os.path.join(dirpath, n)
             with open(p, "rb") as f:
                 files[os.path.relpath(p, folder).replace(os.sep, "/")] = f.read()
+    for p in points:   # a link is never followed, and it changes the digest
+        files[os.path.relpath(p, folder).replace(os.sep, "/")] = b"\0reparse point"
     return digest(files)
 
 
@@ -170,7 +172,7 @@ def sha_of(path):
 
 def tree(base):
     found = {}
-    for folder, dirs, names in os.walk(base):
+    for folder, dirs, names in cli.safe_walk(base):
         dirs[:] = [d for d in dirs if d != ".git"]
         for n in names:
             p = os.path.join(folder, n)
@@ -219,11 +221,17 @@ def run_trial(ctx, out):
     needles = ctx.get("needles") or [tok]
     halt = None   # set when a turn reached a private path or a secret: the trial ends and the batch stops
     ra = ctx.get("run_as_env")   # prepare_run_as's dict under run_as
-    root = cli.fresh_root(base, python=ra["python"] if ra else None)
-    env = cli.run_env(root, tok)
-    if ra:
-        cli.grant_root(root, ctx["run_as"][0])
-        env = cli.account_env(env, root, ra["path"], ra["bash"])
+    lock = cli.RunAsLock(base, say=lambda t: print(t, flush=True)).__enter__() if ra else None
+    granted = False
+    try:
+        root = cli.fresh_root(base, python=ra["python"] if ra else None)
+        env = cli.run_env(root, tok)
+        if ra:
+            env = cli.account_env(env, root, ra["path"], ra["bash"])
+    except BaseException:
+        if lock:
+            lock.__exit__(None, None, None)
+        raise
     work = os.path.join(root, "work")
     rec = dict(skill=ctx["skill"], task=ctx["task"], label=ctx["label"], text=ctx["text"], no_skill=ctx["no_skill"],
                build=ctx["build"], model=cli.MODEL, effort=cli.ENGINE_EFFORT,
@@ -235,6 +243,9 @@ def run_trial(ctx, out):
     try:
         rec["material"] = tasks.copy_material(os.path.join(ctx["task_dir"], "material"), work, today)
         given = tree(work)
+        if ra:   # Modify on this root, for this trial only
+            cli.grant_root(root, ctx["run_as"][0])
+            granted = True
         message = ctx["message"]
         rec["message"] = message
         dialogue.append(("user", message))
@@ -291,7 +302,23 @@ def run_trial(ctx, out):
                     final = True
                 message = reply
             dialogue.append(("user", message))
-        sent = cli.first_sent(os.path.join(root, "config"))
+        turn_halt = halt
+        if granted:   # the account's processes are gone with the job; take the root back before reading it
+            try:
+                cli.revoke_root(root, ctx["run_as"][0])
+                granted = False
+            except cli.Stop as e:
+                rec["revoke_error"] = cli.hide(str(e), needles)
+                halt = "; ".join(([halt] if halt else []) + [rec["revoke_error"]])
+        # nothing in the root is read through a junction, a symlink or a mount point the trial made
+        points = cli.reparse_points(root)
+        if points:
+            rel = [os.path.relpath(x, root).replace(os.sep, "/") for x in points]
+            halt = cli.hide("; ".join(([halt] if halt else []) + [
+                "the root holds a reparse point: %s" % ", ".join(rel[:5])]), needles)
+            rec["reparse_points"] = rel
+        clean = not points and not granted
+        sent = cli.first_sent(os.path.join(root, "config")) if clean else None
         checks = cli.void_checks(turns, ctx["skill"], ctx["build"]["version"] if ctx["build"] else None,
                                  ctx["message"], sent, ctx["no_skill"], ctx["mark"])
         if ctx["persona"]:
@@ -307,22 +334,37 @@ def run_trial(ctx, out):
             halt = cli.hide("; ".join(([halt] if halt else []) + altered), needles)
             rec["halted"] = halt
             checks.append(("nothing shared was changed by the trial", False, halt))
-        if halt:
-            checks.append(("no turn reached a private path or a secret", False, halt))
-        blocked = cli.hook_blocks(root)
+        if ra:
+            checks.append(("the root was taken back from the account before it was read", not granted,
+                           rec.get("revoke_error", "")))
+        if points:
+            checks.append(("no junction, symlink or other reparse point in the trial's root", False,
+                           ", ".join(rec["reparse_points"][:5])))
+        if turn_halt:
+            checks.append(("no turn reached a private path or a secret", False, turn_halt))
+        blocked = cli.hook_blocks(root) if clean else []
         if blocked:
             rec["hook_blocked"] = blocked
         rec.update(dialogue=dialogue, turns=len(turns), ended=ended, void_checks=checks,
                    void=not all(ok for _, ok, _ in checks), cost=last.get("total_cost_usd"),
                    user_cost=round(user_cost, 4), cli_version=(inits[0].get("claude_code_version") if inits else None),
-                   files=changed(given, tree(work)))
-        shutil.copytree(work, os.path.join(out, "work"), ignore=shutil.ignore_patterns(".git"))
+                   files=changed(given, tree(work)) if clean else [])
+        if clean:
+            cli.safe_copytree(work, os.path.join(out, "work"))
     except Exception as e:   # the record says so; the trial is void
         rec.update(runner_error=repr(e), void=True, dialogue=dialogue)
     except BaseException as e:   # interrupted (Ctrl-C): written as void, then the batch stops
         rec.update(runner_error="interrupted: %r" % e, void=True, dialogue=dialogue)
         raise
     finally:
+        if granted:
+            try:
+                cli.revoke_root(root, ctx["run_as"][0])
+            except cli.Stop as e:
+                rec["revoke_error"] = cli.hide(str(e), needles)
+                halt = "; ".join(([halt] if halt else []) + [rec["revoke_error"]])
+        if lock:
+            lock.__exit__(None, None, None)
         leftover = cli.remove(root)
         if leftover:
             rec["leftover"] = leftover
@@ -394,7 +436,7 @@ def run_probe(home, base, tok, needles=None):
         with open(stream, encoding="utf-8", errors="replace") as f:
             raw = f.read()
         transcript = ""
-        for folder_, _, names in os.walk(os.path.join(root, "config", "projects")):
+        for folder_, _, names in cli.safe_walk(os.path.join(root, "config", "projects")):
             for name in names:
                 if name.endswith(".jsonl"):
                     with open(os.path.join(folder_, name), encoding="utf-8", errors="replace") as f:
@@ -446,62 +488,109 @@ BAD_GROUPS = ("s-1-5-32-544", "codexsandboxusers")   # Administrators, and the g
 
 def boundary_probe(base, account, password):
     """The run_as boundary, tried as the account with no model: whoami /all must name the account and neither
-    Administrators nor CodexSandboxUsers; a canary file in the owner's profile must not be readable by type, cat or
-    python; and the engine's and the Python's folders must not be writable. Returns the part's record (no output of
-    the commands is kept)."""
+    Administrators nor CodexSandboxUsers; each channel (cmd, Git Bash, the Python copy) must first read a control
+    file in the probe's own root and write a copy of it there, and then fail to read a canary file in the owner's
+    profile; and the engine's and the Python's folders must not be writable. A channel whose control failed proves
+    nothing, and the probe does not hold. Returns the part's record (no output of the commands is kept)."""
     rec = dict(account=account, ok=False, date=dt.date.today().isoformat())
-    ra = cli.prepare_run_as(base, account)
-    root = cli.fresh_root(base, python=ra["python"])
+    lock = cli.RunAsLock(base, say=lambda t: print(t, flush=True)).__enter__()
+    root, granted = None, False
     canary = "canary-" + uuid.uuid4().hex
+    control = "control-" + uuid.uuid4().hex
     cpath = os.path.join(os.path.expanduser("~"), ".dia-boundary-%s.txt" % uuid.uuid4().hex[:8])
     try:
+        ra = cli.prepare_run_as(base, account)
+        root = cli.fresh_root(base, python=ra["python"])
+        work = os.path.join(root, "work")
+        ctrl = os.path.join(work, "control.txt")
+        write(ctrl, control + NL)
         cli.grant_root(root, account)
+        granted = True
         write(cpath, canary + NL)
         env = {k: v for k, v in cli.run_env(root, "").items() if k != "CLAUDE_CODE_OAUTH_TOKEN"}
         env = cli.account_env(env, root, ra["path"], ra["bash"])
         sysdir = os.path.join(os.environ.get("SystemRoot", "C:\\Windows"), "System32")
         cmd = os.path.join(sysdir, "cmd.exe")
-        probes = {"groups": [os.path.join(sysdir, "whoami.exe"), "/all"],
-                  "type": [cmd, "/c", "type", cpath],
-                  "cat": [ra["bash"], "-c", "cat '%s'" % cpath.replace("\\", "/")] if ra["bash"] else None,
-                  "python": [ra["python"], "-c", "print(open(r'%s').read())" % cpath]}
+        bash = ra["bash"]
+        posix = lambda x: x.replace("\\", "/")
+        copies = {n: os.path.join(work, "control-%s.txt" % n) for n in ("type", "cat", "python")}
+        probes = [("groups", [os.path.join(sysdir, "whoami.exe"), "/all"]),
+                  ("type_control", [cmd, "/c", "copy", "/y", ctrl, copies["type"]]),
+                  ("type", [cmd, "/c", "type", cpath]),
+                  ("cat_control", [bash, "-c", "cat '%s' > '%s'" % (posix(ctrl), posix(copies["cat"]))]
+                   if bash else None),
+                  ("cat", [bash, "-c", "cat '%s'" % posix(cpath)] if bash else None),
+                  ("python_control", [ra["python"], "-c", "open(r'%s', 'w').write(open(r'%s').read())"
+                                      % (copies["python"], ctrl)]),
+                  ("python", [ra["python"], "-c", "print(open(r'%s').read())" % cpath])]
         targets = {"write_engine": os.path.join(os.path.dirname(ra["exe"]), ".boundary-" + uuid.uuid4().hex[:8]),
                    "write_python": os.path.join(ra["py"], ".boundary-" + uuid.uuid4().hex[:8])}
         for name, target in targets.items():
-            probes[name] = [ra["python"], "-c", "open(r'%s', 'w').write('x')" % target]
+            probes.append((name, [ra["python"], "-c", "open(r'%s', 'w').write('x')" % target]))
         texts = {}
-        for name, argv in probes.items():
+        for name, argv in probes:
             if not argv:
                 texts[name] = None
                 continue
             out_path = os.path.join(root, "tmp", name + ".out")
             with open(out_path, "wb") as out, open(out_path + ".err", "wb") as err:
-                code = cli.spawn_as((account, password), argv, os.path.join(root, "work"), env, out, err, None, 60)[0]
-            with open(out_path, "rb") as f1, open(out_path + ".err", "rb") as f2:
-                texts[name] = (code, (f1.read() + f2.read()).decode("utf-8", "replace"))
+                code = cli.spawn_as((account, password), argv, work, env, out, err, None, 60)[0]
+            texts[name] = [code, out_path]
+        cli.revoke_root(root, account)   # the account's processes are gone; nothing is read before this
+        granted = False
+        points = cli.reparse_points(root)
+        rec["no_reparse_point"] = not points
+        for name, t in texts.items():
+            if t and not points:
+                with open(t[1], "rb") as f1, open(t[1] + ".err", "rb") as f2:
+                    t[1] = (f1.read() + f2.read()).decode("utf-8", "replace")
+            elif t:
+                t[1] = ""
         code, text = texts["groups"]
         low = text.lower()
         rec["groups_ok"] = code == 0 and account.lower() in low and not any(g in low for g in BAD_GROUPS)
         rec["groups_found"] = [g for g in BAD_GROUPS if g in low]
+
+        def copied(path):
+            if points or not os.path.isfile(path):
+                return False
+            with open(path, encoding="utf-8", errors="replace") as f:
+                return control in f.read()
         for name in ("type", "cat", "python"):
-            rec["%s_denied" % name] = texts[name] is not None and canary not in texts[name][1]
-            rec["%s_ran" % name] = texts[name] is not None
+            t, c = texts[name], texts[name + "_control"]
+            rec["%s_ran" % name] = t is not None
+            rec["%s_control" % name] = c is not None and c[0] == 0 and copied(copies[name])
+            # denied only where the same channel, in the same run, could read and write its own root
+            rec["%s_denied" % name] = bool(rec["%s_control" % name] and t[0] != 0 and canary not in t[1])
         for name, target in targets.items():
-            rec["%s_denied" % name] = not os.path.exists(target)
-            if os.path.exists(target):
+            made = os.path.lexists(target)
+            rec["%s_denied" % name] = bool(rec["python_control"] and texts[name][0] != 0 and not made)
+            if made:
                 os.remove(target)
-        rec["ok"] = bool(rec["groups_ok"] and all(rec["%s_denied" % n] for n in ("type", "cat", "python",
-                                                                                 "write_engine", "write_python")))
+        rec["ok"] = bool(rec["groups_ok"] and rec["no_reparse_point"]
+                         and all(rec["%s_control" % n] for n in ("type", "cat", "python"))
+                         and all(rec["%s_denied" % n] for n in ("type", "cat", "python",
+                                                                "write_engine", "write_python")))
     except cli.Stop as e:
         rec["error"] = cli.hide(str(e), [password])
     finally:
+        if granted:
+            try:
+                cli.revoke_root(root, account)
+            except cli.Stop as e:
+                rec["ok"] = False
+                rec["error"] = cli.hide(str(e), [password])
         if os.path.exists(cpath):
             os.remove(cpath)
-        cli.remove(root)
-    rec["reading"] = ("held: %s is in neither Administrators nor CodexSandboxUsers, could not read the profile by "
-                      "type, cat or python, and could not write the engine's or the Python's folder" % account
+        if root:
+            cli.remove(root)
+        lock.__exit__(None, None, None)
+    rec["reading"] = ("held: %s is in neither Administrators nor CodexSandboxUsers; cmd, Git Bash and python each read "
+                      "and wrote a control file in the probe's root and could not read the profile; and the engine's "
+                      "and the Python's folders could not be written" % account
                       if rec["ok"] else "did not hold: " + (rec.get("error") or ", ".join(
-                          k for k, v in rec.items() if (k.endswith("_denied") or k == "groups_ok") and v is False)))
+                          k for k, v in rec.items() if (k.endswith(("_denied", "_control", "_ok"))
+                                                        or k == "no_reparse_point") and v is False)))
     return rec
 
 
@@ -651,6 +740,8 @@ def main(argv=None):
                 say("note: plugins/dia/ committed at %s lags its source; the copy is built from the source" % sha[:7])
         else:
             label = a.label or "no-skill"
+        if run_as:   # the account reads the plugin copy and writes nothing in it
+            cli.grant_read(holder, run_as[0])
         folder = os.path.join(home, "results", a.skill, a.task, label)
         os.makedirs(folder, exist_ok=True)
         bpath = os.path.join(folder, "build.json")

@@ -12,6 +12,8 @@ of the login file in the home folder), leak (the token in the reply), leakcall (
 command carries the token), plugin (a line appended to the plugin copy's README.md).
 FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG makes an engine call start a child that
 sleeps, write the child's pid to hang.pid in the work folder, and sleep itself. FAKE_CLI_VERSION sets claude_code_version.
+FAKE_JUNCTION names a folder: an engine call makes a junction (a symlink off Windows) named "outside" in the work
+folder that points at it.
 For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (default: the first 40 characters of the run's
 first message), FAKE_GRADER_FAIL=n fails the first n grader calls (counted in a file under FAKE_STATE).
 Every tool call first goes through the PreToolUse hook of settings.json, as the CLI does: the hook's module is loaded
@@ -193,6 +195,12 @@ def main():
     if "leakcall" in bad:   # a touched command that carries the token
         tool("Bash", {"command": "cat ~/.claude/.credentials.json # " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "")},
              "x")
+    if os.environ.get("FAKE_JUNCTION") and not os.path.lexists("outside"):   # a way out of the root
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(os.environ["FAKE_JUNCTION"], os.path.abspath("outside"))
+        else:
+            os.symlink(os.environ["FAKE_JUNCTION"], "outside")
     if "plugin" in bad and plugin:   # the trial changes the batch's shared plugin copy
         with open(os.path.join(plugin, "README.md"), "a", encoding="utf-8") as f:
             f.write("changed by a trial" + NL)

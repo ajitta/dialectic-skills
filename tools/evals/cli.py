@@ -416,21 +416,146 @@ def owner_sid():
 
 
 def protect_base(base, account):
-    """The base's ACL, at its top with inheritance broken: the owner and SYSTEM full control, the account read and
-    execute only, inherited by all below (the copies, the plugin copies, the roots). C:/ grants Authenticated Users
-    Modify on new folders; this takes it away, so that no trial can change the engine, the Python or the plugin
-    copy a later trial uses."""
+    """The base's ACL, at its top with inheritance broken: the owner and SYSTEM full control, inherited by all
+    below, and the account traverse only, on the base itself. C:/ grants Authenticated Users Modify on new folders;
+    this takes it away. The account then reaches only what is granted it by name: read and execute on the engine's
+    and the Python's folders and on a batch's plugin copy (grant_read), and Modify on a trial's root while that
+    trial runs (grant_root, revoke_root). It never reads another batch's roots."""
     code, out = _icacls([base, "/inheritance:r", "/grant:r", "*%s:(OI)(CI)F" % owner_sid(), "*S-1-5-18:(OI)(CI)F",
-                         "%s:(OI)(CI)RX" % account])
+                         "%s:(X)" % account])
     if code:
         raise Stop("could not set the ACL of %s: %s" % (base, out.strip()[-300:]))
 
 
+def grant_read(folder, account):
+    code, out = _icacls([folder, "/grant:r", "%s:(OI)(CI)RX" % account])
+    if code:
+        raise Stop("could not grant %s read on %s: %s" % (account, folder, out.strip()[-300:]))
+
+
 def grant_root(root, account):
-    """The account may change its own trial's root, and nothing else under the base."""
+    """The account may change its own trial's root while the trial runs, and nothing else under the base."""
     code, out = _icacls([root, "/grant", "%s:(OI)(CI)M" % account])
     if code:
         raise Stop("could not grant %s its root %s: %s" % (account, root, out.strip()[-300:]))
+
+
+def revoke_root(root, account):
+    """Take the root back when the trial ends, before the runner reads anything in it."""
+    code, out = _icacls([root, "/remove:g", account])
+    if code:
+        raise Stop("could not take %s back from %s: %s" % (root, account, out.strip()[-300:]))
+
+
+class RunAsLock:
+    """One run_as trial at a time on this machine: an exclusive lock on <base>/run_as.lock, held by the open file,
+    so a runner that dies releases it. A second runner waits for it."""
+
+    def __init__(self, base, wait=2.0, say=None):
+        self.path, self.wait, self.say, self.f = os.path.join(base, "run_as.lock"), wait, say, None
+
+    def _try(self):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.f.seek(0)
+                msvcrt.locking(self.f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.f = open(self.path, "a+b")
+        told = False
+        while not self._try():
+            if self.say and not told:
+                self.say("waiting for %s: another run_as trial is running on this machine" % self.path)
+                told = True
+            time.sleep(self.wait)
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.f.seek(0)
+                msvcrt.locking(self.f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.f.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        self.f.close()
+        return False
+
+
+# ------------------------------------------------------------------------------ reading a root without following
+
+REPARSE_POINT = 0x400   # FILE_ATTRIBUTE_REPARSE_POINT: a junction, a symlink, a mount point
+
+
+def is_reparse(path):
+    """Whether path is itself a reparse point or a link; never follows it."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return (stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & REPARSE_POINT)
+            or (hasattr(os.path, "isjunction") and os.path.isjunction(path)))
+
+
+def safe_walk(top, found=None):
+    """os.walk that never follows: no entry that is a reparse point or a link is listed, entered or opened; each one
+    is appended to `found`. A top that is one yields nothing. (os.walk and shutil.copytree follow a junction.)"""
+    if is_reparse(top):
+        if found is not None:
+            found.append(top)
+        return
+    stack = [top]
+    while stack:
+        folder = stack.pop()
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            continue
+        dirs, files = [], []
+        for e in entries:
+            try:
+                st = e.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if (stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & REPARSE_POINT
+                    or (hasattr(e, "is_junction") and e.is_junction())):
+                if found is not None:
+                    found.append(e.path)
+                continue
+            (dirs if stat.S_ISDIR(st.st_mode) else files).append(e.name)
+        yield folder, dirs, files
+        stack.extend(os.path.join(folder, d) for d in reversed(dirs))
+
+
+def reparse_points(top):
+    found = []
+    for _ in safe_walk(top, found):
+        pass
+    return found
+
+
+def safe_copytree(src, dst, skip=(".git",)):
+    """Copy src to dst with no reparse point and nothing under one; folders named in skip are left out."""
+    found = []
+    for folder, dirs, files in safe_walk(src, found):
+        dirs[:] = [d for d in dirs if d not in skip]
+        rel = os.path.relpath(folder, src)
+        target = os.path.normpath(os.path.join(dst, rel))
+        os.makedirs(target, exist_ok=True)
+        for n in files:
+            shutil.copyfile(os.path.join(folder, n), os.path.join(target, n), follow_symlinks=False)
+    return found
 
 
 def prepare_run_as(base, account):
@@ -444,6 +569,8 @@ def prepare_run_as(base, account):
             if not _inside(x, base):
                 raise Stop("%s is not inside %s, whose ACL protects the copies" % (x, base))
         protect_base(base, account)
+        for x in (os.path.dirname(exe_copy), py):
+            grant_read(x, account)
     path = account_path([py, os.path.join(py, "Scripts"), os.path.dirname(exe_copy)])
     copies = {} if fake_cli() else {os.path.dirname(exe_copy): [os.path.basename(exe_copy)], py: python_keys(py)}
     return dict(exe=exe_copy, exe_version=version, py=py, python=os.path.join(py, "python.exe"), path=path,
@@ -778,14 +905,23 @@ def run_env(root, tok, base_env=None):
 
 def remove(path, tries=5, wait=1.0):
     """Delete a folder that may hold read-only files (git objects on Windows). A file still held open (a process
-    not yet gone) is tried again; on the last failure the path is returned for the record, never raised."""
+    not yet gone) is tried again; on the last failure the path is returned for the record, never raised. A junction
+    or link in it is unlinked first, so nothing behind one is deleted or touched."""
     def again(func, p, _exc):
-        os.chmod(p, stat.S_IWRITE)
+        if not is_reparse(p):
+            os.chmod(p, stat.S_IWRITE)
         func(p)
     for i in range(tries):
-        if not os.path.exists(path):
+        if not os.path.lexists(path):
             return None
         try:
+            for x in sorted(reparse_points(path), key=len, reverse=True) + ([path] if is_reparse(path) else []):
+                try:
+                    os.rmdir(x)
+                except OSError:
+                    os.unlink(x)
+            if not os.path.lexists(path):
+                return None
             if sys.version_info >= (3, 12):
                 shutil.rmtree(path, onexc=again)
             else:
@@ -959,7 +1095,7 @@ def first_sent(config):
     """The first user message the CLI recorded in the session transcript under the configuration folder, as the list
     of its text parts (one string where the content is a string); None when no transcript is found."""
     found = []
-    for folder, _, names in os.walk(os.path.join(config, "projects")):
+    for folder, _, names in safe_walk(os.path.join(config, "projects")):
         found += [os.path.join(folder, n) for n in names if n.endswith(".jsonl")]
     for path in sorted(found, key=os.path.getmtime):
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -1097,7 +1233,7 @@ def scrub(folder, needles):
     needles = [n.encode("utf-8") for n in ([needles] if isinstance(needles, str) else needles or []) if n]
     if not needles:
         return found
-    for dirpath, _, names in os.walk(folder):
+    for dirpath, _, names in safe_walk(folder):
         for n in names:
             p = os.path.join(dirpath, n)
             try:

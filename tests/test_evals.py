@@ -7,9 +7,11 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -1143,6 +1145,10 @@ class TrialSafety(_Suite):
         self.assertEqual(code, 0, out)
         self.assertNotIn("WARNING", out)
 
+    @staticmethod
+    def as_owner(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+        return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+
     def boundary_held(self, account="dia-eval"):
         Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": account}}),
                                               encoding="utf-8")
@@ -1165,8 +1171,16 @@ class TrialSafety(_Suite):
         def logon(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
             seen.append((account, password, argv, dict(env)))
             return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+        trial = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1")
+        read_at_revoke = []
+
+        def icacls(args):
+            self.icacls.append(args)
+            if "/remove:g" in args:   # nothing of the root has been read into the results yet
+                read_at_revoke.append(os.path.exists(os.path.join(trial, "work")))
+            return 0, ""
         with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
-                mock.patch.object(cli, "_logon_spawn", logon):
+                mock.patch.object(cli, "_logon_spawn", logon), mock.patch.object(cli, "_icacls", icacls):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 0, out)
         self.assertNotIn("WARNING", out)
@@ -1186,11 +1200,16 @@ class TrialSafety(_Suite):
                                                                  "PYTHONPYCACHEPREFIX", "APPDATA", "LOCALAPPDATA")
                           and os.path.isabs(v) and cli._inside(v, home) and not cli._inside(v, self.d)])
         self.assertTrue(env["APPDATA"].startswith(env["HOME"]))
-        # the account may change its own root and nothing else
-        grants = [x for x in self.icacls if "/grant" in x]
-        self.assertEqual(len(grants), 1)
-        self.assertEqual(grants[0][1:], ["/grant", "dia-eval:(OI)(CI)M"])
-        self.assertEqual(os.path.dirname(grants[0][0]), os.path.join(self.d, "roots"))
+        # the account reads the plugin copy, changes its own root while the trial runs, and nothing else
+        self.assertEqual([x[1:] for x in self.icacls], [["/grant:r", "dia-eval:(OI)(CI)RX"],
+                                                        ["/grant", "dia-eval:(OI)(CI)M"],
+                                                        ["/remove:g", "dia-eval"]])
+        self.assertTrue(os.path.basename(self.icacls[0][0]).startswith("p-"))   # the batch's plugin holder
+        self.assertEqual(os.path.dirname(self.icacls[1][0]), os.path.join(self.d, "roots"))
+        self.assertNotEqual(self.icacls[1][0], self.icacls[0][0])
+        self.assertEqual(self.icacls[2][0], self.icacls[1][0])
+        self.assertEqual(read_at_revoke, [False])
+        self.assertTrue(os.path.isdir(os.path.join(trial, "work")))
         stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
         hook = json.loads(json.loads(stream.splitlines()[0])["fake_settings"])["hooks"]["PreToolUse"][0]
         self.assertIn(os.path.join(py, "python.exe").replace("\\", "/"), hook["hooks"][0]["command"])
@@ -1216,6 +1235,95 @@ class TrialSafety(_Suite):
         rec = self.record("dia-skopos", "one-turn")
         self.assertTrue(rec["void"])
         self.assertIn("nothing shared was changed by the trial", [w for w, ok, _ in rec["void_checks"] if not ok])
+
+    def test_a_root_not_taken_back_is_void_and_stops_the_batch(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        self.boundary_held()
+
+        def icacls(args):
+            self.icacls.append(args)
+            return (5, "Access is denied.") if "/remove:g" in args else (0, "")
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
+                mock.patch.object(cli, "_logon_spawn", self.as_owner), mock.patch.object(cli, "_icacls", icacls):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 2, out)
+        self.assertIn("could not take", out)
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn("the root was taken back from the account before it was read",
+                      [w for w, ok, _ in rec["void_checks"] if not ok])
+        self.assertFalse(os.path.exists(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "work")))
+        self.assertNotIn("trial-2", os.listdir(self.folder("dia-skopos", "one-turn")))
+
+    def test_a_junction_in_the_root_voids_the_trial_and_stops_the_batch(self):
+        target = os.path.join(self.d, "owner-files")
+        os.makedirs(target)
+        Path(target, "private.txt").write_text("owner secret", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FAKE_JUNCTION": target}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("reparse point: work/outside", out)
+        folder = self.folder("dia-skopos", "one-turn")
+        self.assertEqual(sorted(os.listdir(folder)), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertEqual(rec["reparse_points"], ["work/outside"])
+        self.assertIn("no junction, symlink or other reparse point in the trial's root",
+                      [w for w, ok, _ in rec["void_checks"] if not ok])
+        self.assertFalse(os.path.exists(os.path.join(folder, "trial-1", "work")))   # nothing copied
+        for dirpath, _, names in os.walk(folder):
+            for n in names:
+                self.assertNotIn(b"owner secret", Path(dirpath, n).read_bytes(), n)
+        self.assertEqual(Path(target, "private.txt").read_text(encoding="utf-8"), "owner secret")   # not deleted
+        self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    @unittest.skipUnless(os.name == "nt", "a real NTFS junction")
+    def test_a_real_junction_is_never_followed(self):
+        import _winapi
+        scratch = os.path.join(self.d, "scratch")
+        target, top = os.path.join(scratch, "target"), os.path.join(scratch, "top")
+        os.makedirs(os.path.join(target, "deep"))
+        os.makedirs(os.path.join(top, "sub"))
+        Path(target, "deep", "secret.txt").write_text("secret", encoding="utf-8")
+        Path(top, "sub", "mine.txt").write_text("mine", encoding="utf-8")
+        before = run.tree_digest(top)
+        _winapi.CreateJunction(target, os.path.join(top, "sub", "j"))
+        # the premise: on this Python, os.walk goes through it
+        self.assertIn("secret.txt", [n for _, _, ns in os.walk(top) for n in ns])
+        self.assertTrue(cli.is_reparse(os.path.join(top, "sub", "j")))
+        self.assertEqual(cli.reparse_points(top), [os.path.join(top, "sub", "j")])
+        self.assertEqual([n for _, _, ns in cli.safe_walk(top) for n in ns], ["mine.txt"])
+        self.assertEqual(list(cli.safe_walk(os.path.join(top, "sub", "j"))), [])   # a top that is one
+        dst = os.path.join(scratch, "copy")
+        self.assertEqual(cli.safe_copytree(top, dst), [os.path.join(top, "sub", "j")])
+        self.assertEqual(sorted(os.path.relpath(os.path.join(dp, n), dst) for dp, _, ns in os.walk(dst) for n in ns),
+                         [os.path.join("sub", "mine.txt")])
+        self.assertFalse(os.path.lexists(os.path.join(dst, "sub", "j")))
+        self.assertNotEqual(run.tree_digest(top), before)
+        self.assertEqual(list(run.tree(top)), ["sub/mine.txt"])
+        os.chmod(os.path.join(target, "deep", "secret.txt"), stat.S_IREAD)   # rmtree's retry would clear this
+        self.assertIsNone(cli.remove(top))
+        self.assertFalse(os.path.lexists(top))
+        self.assertEqual(Path(target, "deep", "secret.txt").read_text(encoding="utf-8"), "secret")
+        self.assertFalse(os.stat(os.path.join(target, "deep", "secret.txt")).st_mode & stat.S_IWRITE)
+        os.chmod(os.path.join(target, "deep", "secret.txt"), stat.S_IWRITE | stat.S_IREAD)
+
+    def test_one_run_as_trial_at_a_time(self):
+        said, order = [], []
+        with cli.RunAsLock(self.d):
+            def second():
+                with cli.RunAsLock(self.d, wait=0.05, say=said.append):
+                    order.append("second")
+            t = threading.Thread(target=second)
+            t.start()
+            time.sleep(0.4)
+            order.append("first released")
+        t.join(10)
+        self.assertEqual(order, ["first released", "second"])
+        self.assertEqual(len(said), 1)
+        self.assertIn("another run_as trial is running", said[0])
+        with cli.RunAsLock(self.d):   # released again
+            pass
 
     def test_a_stop_message_carries_no_secret(self):
         with mock.patch.dict(os.environ, {"FAKE_BAD": "leakcall"}):
@@ -1368,10 +1476,23 @@ class TrialSafety(_Suite):
         ra = dict(exe=os.path.join(engine, "claude.exe"), exe_version="v", py=py, python=sys.executable,
                   path=os.environ["PATH"], bash=cli.git_bash())
 
+        def whoami(argv, stdout):
+            stdout.write(b"chosh\\dia-eval S-1-5-21-1\nEveryone S-1-1-0\n")
+            return 0, None, None
+
         def held(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
-            stdout.write(b"chosh\\dia-eval S-1-5-21-1\nEveryone S-1-1-0\n" if "whoami" in argv[0].lower()
-                         else b"Access is denied.\n")
-            return (0 if "whoami" in argv[0].lower() else 1), None, None
+            if "whoami" in argv[0].lower():
+                return whoami(argv, stdout)
+            if "control.txt" in " ".join(argv):   # its own root: read and written for real
+                return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+            stdout.write(b"Access is denied.\n")
+            return 1, None, None
+
+        def blind(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            if "whoami" in argv[0].lower():   # a channel that fails at everything proves nothing
+                return whoami(argv, stdout)
+            stdout.write(b"Access is denied.\n")
+            return 1, None, None
 
         def broken(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
             return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)   # as the owner: nothing holds
@@ -1387,16 +1508,30 @@ class TrialSafety(_Suite):
             self.assertIn("boundary as dia-eval: held", out)
             got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
             self.assertEqual((got["ok"], got["account"], got["groups_ok"]), (True, "dia-eval", True))
+            self.assertEqual([got[n + "_control"] for n in ("type", "cat", "python")], [True, True, True])
             self.assertEqual(os.listdir(fake_home), [])   # the canary is gone
+            grants = [x[1:] for x in self.icacls if x[1] in ("/grant", "/remove:g")]
+            self.assertEqual(grants, [["/grant", "dia-eval:(OI)(CI)M"], ["/remove:g", "dia-eval"]])
+            with mock.patch.object(cli, "_logon_spawn", blind):
+                code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.assertEqual(code, 1, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
+            self.assertFalse(got["ok"])
+            self.assertEqual([got[n + "_control"] for n in ("type", "cat", "python")], [False, False, False])
+            self.assertEqual([got[n + "_denied"] for n in ("type", "cat", "python", "write_engine", "write_python")],
+                             [False] * 5)
+            self.assertIn("type_control", got["reading"])
             with mock.patch.object(cli, "_logon_spawn", broken):
                 code, out = self.call(run.main, "--probe", "--probe-part", "boundary")
             self.assertEqual(code, 1, out)
             got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
             self.assertFalse(got["ok"])
             self.assertEqual({k: got[k] for k in ("type_denied", "python_denied", "write_engine_denied",
-                                                  "write_python_denied", "groups_ok")},
+                                                  "write_python_denied", "groups_ok", "type_control",
+                                                  "python_control")},
                              dict(type_denied=False, python_denied=False, write_engine_denied=False,
-                                  write_python_denied=False, groups_ok=False))
+                                  write_python_denied=False, groups_ok=False, type_control=True,
+                                  python_control=True))
             self.assertEqual(os.listdir(fake_home), [])
             self.assertEqual(sorted(os.listdir(engine) + os.listdir(py)), [])   # the write tests are removed
             self.assertNotIn("pw-secret-123", Path(self.d, "probe.json").read_text(encoding="utf-8") + out)
