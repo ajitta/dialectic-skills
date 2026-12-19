@@ -1,3 +1,3 @@
 # a one-turn task that may write files
-tools: build
+tools: edit
 timeout: 120

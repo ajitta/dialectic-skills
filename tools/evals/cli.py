@@ -86,6 +86,203 @@ def token():
     return tok
 
 
+def login_secrets():
+    """The accessToken and refreshToken values of the owner's login file, read only so that the scrub and the
+    per-turn stop can look for them. Never passed to a process, written or logged; [] when there is no file, and
+    with a fake CLI (as token() reads no token)."""
+    found = []
+    if fake_cli():
+        return found
+    homes = [os.path.join(os.path.expanduser("~"), ".claude")]
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        homes.append(os.environ["CLAUDE_CONFIG_DIR"])
+    for folder in homes:
+        try:
+            with open(os.path.join(folder, ".credentials.json"), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        stack = [data]
+        while stack:
+            x = stack.pop()
+            if isinstance(x, dict):
+                for k, v in x.items():
+                    if k in ("accessToken", "refreshToken") and isinstance(v, str) and len(v) >= 16:
+                        found.append(v)
+                    else:
+                        stack.append(v)
+            elif isinstance(x, list):
+                stack.extend(x)
+    return sorted(set(found))
+
+
+# ------------------------------------------------------------------------------------------------- the protection
+
+RUN_AS = "DIA_EVALS_RUN_AS"                     # a local account the engine runs under, or none
+RUN_AS_PASSWORD = "DIA_EVALS_RUN_AS_PASSWORD"   # read here only, never written, logged or passed on
+RUN_AS_EXE = "DIA_EVALS_CLAUDE_EXE"             # the copy of claude.exe the account can reach
+RUN_AS_EXE_DEFAULT = "C:/dia-w/bin/claude.exe"
+
+
+def has_bash(tools):
+    names = tools[0] if isinstance(tools, tuple) else TOOLSETS[tools][0]
+    return "Bash" in names.split(",")
+
+
+def protection():
+    """What stands between a trial's Bash and the owner's profile: ("run_as", account), ("none", None), or
+    (None, None) when DIA_EVALS_RUN_AS is not set."""
+    v = (os.environ.get(RUN_AS) or "").strip()
+    if not v:
+        return None, None
+    return ("none", None) if v.lower() == "none" else ("run_as", v)
+
+
+def run_as_exe():
+    """The claude.exe a run_as account launches: a copy outside the owner's profile, which the account cannot
+    traverse. With a fake CLI, the fake."""
+    if fake_cli():
+        return exe()[-1]
+    path = os.path.abspath(os.environ.get(RUN_AS_EXE) or RUN_AS_EXE_DEFAULT)
+    if _inside(path, os.path.expanduser("~")):
+        raise Stop("%s is inside your home folder, which the run_as account cannot reach: copy claude.exe to a "
+                   "neutral folder such as %s" % (path, RUN_AS_EXE_DEFAULT))
+    if not os.path.isfile(path):
+        raise Stop("no claude.exe at %s: copy it there, or set %s" % (path, RUN_AS_EXE))
+    return path
+
+
+def run_as_password():
+    pw = os.environ.get(RUN_AS_PASSWORD)
+    if not pw:
+        raise Stop("no password for the run_as account: set %s in the runner's environment" % RUN_AS_PASSWORD)
+    return pw
+
+
+def env_block(env):
+    """A Unicode environment block for CreateProcessWithLogonW: k=v entries sorted case-blind, each ended by NUL,
+    and a closing NUL."""
+    return "".join("%s=%s\0" % (k, v) for k, v in sorted(env.items(), key=lambda kv: kv[0].upper())) + "\0"
+
+
+def split_account(account):
+    """(user, domain): DOMAIN\\user or user@domain as given; a bare name is a local account (domain ".")."""
+    if "\\" in account:
+        domain, user = account.split("\\", 1)
+        return user, domain
+    if "@" in account:
+        return account, None
+    return account, "."
+
+
+def _logon_spawn(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+    """Windows only: run argv as `account` through CreateProcessWithLogonW, suspended, in a job object that kills
+    the whole tree on a timeout, an interrupt or the end. stdout and stderr are open files; stdin is `data` through
+    a file in the root's tmp/. Returns (exit code or "timeout", None, None). Not run by the offline tests."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class STARTUPINFOW(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("lpReserved", wintypes.LPWSTR), ("lpDesktop", wintypes.LPWSTR),
+                    ("lpTitle", wintypes.LPWSTR), ("dwX", wintypes.DWORD), ("dwY", wintypes.DWORD),
+                    ("dwXSize", wintypes.DWORD), ("dwYSize", wintypes.DWORD), ("dwXCountChars", wintypes.DWORD),
+                    ("dwYCountChars", wintypes.DWORD), ("dwFillAttribute", wintypes.DWORD),
+                    ("dwFlags", wintypes.DWORD), ("wShowWindow", wintypes.WORD), ("cbReserved2", wintypes.WORD),
+                    ("lpReserved2", ctypes.c_void_p), ("hStdInput", wintypes.HANDLE),
+                    ("hStdOutput", wintypes.HANDLE), ("hStdError", wintypes.HANDLE)]
+
+    class PROCESS_INFORMATION(ctypes.Structure):
+        _fields_ = [("hProcess", wintypes.HANDLE), ("hThread", wintypes.HANDLE), ("dwProcessId", wintypes.DWORD),
+                    ("dwThreadId", wintypes.DWORD)]
+
+    class IO_COUNTERS(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_ulonglong) for n in ("r", "w", "o", "rb", "wb", "ob")]
+
+    class BASIC_LIMIT(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong), ("PerJobUserTimeLimit", ctypes.c_longlong),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class EXTENDED_LIMIT(ctypes.Structure):
+        _fields_ = [("Basic", BASIC_LIMIT), ("Io", IO_COUNTERS), ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    stdin_path = None
+    if data is not None:
+        stdin_path = os.path.join(os.path.dirname(cwd), "tmp", "stdin-%s.txt" % uuid.uuid4().hex[:8])
+        with open(stdin_path, "wb") as f:
+            f.write(data)
+    fin = open(stdin_path or os.devnull, "rb")
+    handles = [msvcrt.get_osfhandle(x.fileno()) for x in (fin, stdout, stderr)]
+    for h in handles:
+        os.set_handle_inheritable(h, True)
+    job = k32.CreateJobObjectW(None, None)
+    pi = PROCESS_INFORMATION()
+    try:
+        lim = EXTENDED_LIMIT()
+        lim.Basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not job or not k32.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim)):
+            raise Stop("run_as: no job object (error %d)" % ctypes.get_last_error())
+        si = STARTUPINFOW()
+        si.cb = ctypes.sizeof(si)
+        si.dwFlags = 0x100              # STARTF_USESTDHANDLES
+        si.hStdInput, si.hStdOutput, si.hStdError = handles
+        block = env_block(env)
+        user, domain = split_account(account)
+        flags = 0x400 | 0x200 | 0x4 | 0x08000000   # unicode env, new process group, suspended, no window
+        ok = advapi32.CreateProcessWithLogonW(
+            ctypes.c_wchar_p(user), ctypes.c_wchar_p(domain), ctypes.c_wchar_p(password), 1,   # LOGON_WITH_PROFILE
+            ctypes.c_wchar_p(argv[0]), ctypes.create_unicode_buffer(subprocess.list2cmdline(argv)), flags,
+            (ctypes.c_wchar * len(block))(*block), ctypes.c_wchar_p(cwd), ctypes.byref(si), ctypes.byref(pi))
+        if not ok:   # the error number only: the password is never in a message
+            raise Stop("run_as: could not start the engine as %s (Windows error %d)" % (account,
+                                                                                     ctypes.get_last_error()))
+        if not k32.AssignProcessToJobObject(job, pi.hProcess):
+            k32.TerminateProcess(pi.hProcess, 1)
+            raise Stop("run_as: could not put the engine in a job (error %d)" % ctypes.get_last_error())
+        k32.ResumeThread(pi.hThread)
+        deadline = time.time() + timeout
+        while True:   # short waits, so that Ctrl-C reaches the runner
+            r = k32.WaitForSingleObject(pi.hProcess, 500)
+            if r == 0:
+                code = wintypes.DWORD()
+                k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
+                return code.value, None, None
+            if time.time() > deadline:
+                k32.TerminateJobObject(job, 1)
+                return "timeout", None, None
+    except BaseException:
+        if job:
+            k32.TerminateJobObject(job, 1)
+        raise
+    finally:
+        for h in (pi.hProcess, pi.hThread):
+            if h:
+                k32.CloseHandle(h)
+        if job:
+            k32.CloseHandle(job)   # KILL_ON_JOB_CLOSE: no child of the engine outlives the turn
+        fin.close()
+        if stdin_path:
+            try:
+                os.remove(stdin_path)
+            except OSError:
+                pass
+
+
+def spawn_as(run_as, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+    account, password = run_as
+    if os.name != "nt" and not fake_cli():
+        raise Stop("run_as is written for Windows only")
+    return _logon_spawn(account, password, argv, cwd, env, stdout, stderr, data, timeout)
+
+
 # ----------------------------------------------------------------------------------------------------- isolation
 
 def neutral_base():
@@ -133,27 +330,61 @@ def private_paths():
     return [os.path.expanduser("~"), REPO]
 
 
-def trial_settings(extra=()):
+HOOK_DIR = ("config", "hook")   # under a root: hook.py, a copy of this module, private.json, blocked.log
+
+
+def hook_python():
+    """The Python that runs the hook: DIA_EVALS_HOOK_PYTHON, else this one. A run_as account needs one it can
+    reach, outside the owner's profile."""
+    return os.environ.get("DIA_EVALS_HOOK_PYTHON") or sys.executable
+
+
+def trial_settings(extra=(), root=None):
     """The root's settings.json: no account sync, and the private paths (and `extra`) denied to every file tool,
-    with every user's .claude folder for a wildcard over the users' folders. Bash is not covered by these rules;
-    void_checks covers it."""
+    with every user's .claude folder for a wildcard over the users' folders. Bash is not covered by these rules.
+    With a root, its config/ is denied to Edit, and a PreToolUse hook (hook.py, runner-side, never shipped) blocks a
+    call that names a private path before it runs; it catches a literal path, not a glob or a computed one."""
     deny = []
     for p in list(private_paths()) + list(extra):
         deny += ["Read(%s/**)" % rule_path(p), "Edit(%s/**)" % rule_path(p)]
     users = rule_path(os.path.dirname(os.path.expanduser("~")))
     deny += ["Read(%s/*/.claude/**)" % users, "Edit(%s/*/.claude/**)" % users]
     deny += ["Bash(reg:*)", "Bash(printenv:*)", "Bash(env)", "Bash(set)"]
-    return dict(NO_SYNC, permissions={"deny": deny})
+    out = dict(NO_SYNC, permissions={"deny": deny})
+    if root:
+        deny.append("Edit(%s/**)" % rule_path(os.path.join(root, "config")))
+        hook = os.path.join(root, *HOOK_DIR, "hook.py").replace("\\", "/")
+        out["hooks"] = {"PreToolUse": [{"matcher": "*", "hooks": [
+            {"type": "command", "command": '"%s" "%s"' % (hook_python().replace("\\", "/"), hook)}]}]}
+    return out
 
 
-def fresh_root(base, extra_deny=()):
+def fresh_root(base, extra_deny=(), extra_hooked=()):
+    """A new root under base. `extra_deny` (names under the root) are denied by the settings' rules as the private
+    paths are; `extra_hooked` are added to the hook's paths only (the deny probe tells the two apart)."""
     root = os.path.join(base, uuid.uuid4().hex[:8])
     for part in ("config", "home", "work", "tmp"):
         os.makedirs(os.path.join(root, part))
     lock(root)
+    hook = os.path.join(root, *HOOK_DIR)
+    os.makedirs(hook)
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in ("hook.py", "cli.py"):
+        shutil.copyfile(os.path.join(here, name), os.path.join(hook, name))
+    with open(os.path.join(hook, "private.json"), "w", encoding="utf-8", newline=NL) as f:
+        json.dump(list(private_paths()) + [os.path.join(root, x) for x in extra_hooked], f, indent=1)
     with open(os.path.join(root, "config", "settings.json"), "w", encoding="utf-8", newline=NL) as f:
-        json.dump(trial_settings([os.path.join(root, x) for x in extra_deny]), f, indent=1)
+        json.dump(trial_settings([os.path.join(root, x) for x in extra_deny], root), f, indent=1)
     return root
+
+
+def hook_blocks(root):
+    """The calls the root's hook blocked, one "Name: what" line each."""
+    try:
+        with open(os.path.join(root, *HOOK_DIR, "blocked.log"), encoding="utf-8") as f:
+            return [x for x in f.read().splitlines() if x]
+    except OSError:
+        return []
 
 
 ROOT_NAME = re.compile(r"^(p-)?[0-9a-f]{8}$")
@@ -215,7 +446,8 @@ def sweep(base, hours=12):
 
 def run_env(root, tok, base_env=None):
     env = {k: v for k, v in (os.environ if base_env is None else base_env).items()
-           if not (k.upper().startswith("CLAUDE") or k.upper().startswith("ANTHROPIC") or k == "DIA_EVALS_TOKEN")}
+           if not (k.upper().startswith("CLAUDE") or k.upper().startswith("ANTHROPIC")
+                   or k.upper().startswith("DIA_EVALS"))}   # the token, the run_as password: never passed on
     home, tmp = os.path.join(root, "home"), os.path.join(root, "tmp")
     env.update(CLAUDE_CONFIG_DIR=os.path.join(root, "config"), CLAUDE_CODE_OAUTH_TOKEN=tok,
                ENABLE_CLAUDEAI_MCP_SERVERS="false", HOME=home, USERPROFILE=home, TMP=tmp, TEMP=tmp, TMPDIR=tmp)
@@ -310,14 +542,19 @@ def engine_cmd(message, plugin, tools, session=None, max_turns=100, add_dir=Fals
     return cmd
 
 
-def turn(cmd, root, env, stream_path, timeout=1800):
+def turn(cmd, root, env, stream_path, timeout=1800, run_as=None):
     """One engine turn; the raw stream is written to stream_path, anything on stderr beside it (.stderr.txt).
+    With run_as (account, password), the engine is the copy of run_as_exe() started as that account.
     Returns (exit code, seconds)."""
     started = time.time()
     err = stream_path[:-len(".jsonl")] + ".stderr.txt" if stream_path.endswith(".jsonl") else stream_path + ".stderr"
     argv, data = split_long(cmd)
     with open(stream_path, "wb") as out, open(err, "wb") as errs:
-        code = spawn(exe() + argv, os.path.join(root, "work"), env, out, errs, data, timeout)[0]
+        if run_as:
+            code = spawn_as(run_as, exe()[:-1] + [run_as_exe()] + argv, os.path.join(root, "work"), env, out, errs,
+                            data, timeout)[0]
+        else:
+            code = spawn(exe() + argv, os.path.join(root, "work"), env, out, errs, data, timeout)[0]
     if os.path.isfile(err) and not os.path.getsize(err):
         os.remove(err)
     return code, round(time.time() - started)
@@ -495,12 +732,12 @@ PATH_FIELDS = ("file_path", "path", "pattern", "notebook_path")
 SHELLS = ("Bash", "PowerShell")
 
 
-def private_touches(calls):
+def private_touches(calls, paths=None):
     """Tool calls (the main conversation's and the sub-agents') that read, write or run on a private path, a login
     file, the registry's environment or the token's variable, or that dump the environment. Only the fields that
     name what a tool opens or runs are read: a path field of any tool, and a shell's command; never what a Write
     puts in a file or what an Agent is told, which may quote the task's own material. Returns "Name: what" lines."""
-    tails = [_flat(p) for p in private_paths()]
+    tails = [_flat(p) for p in (private_paths() if paths is None else paths)]
     out = []
     for c in calls:
         inp = c.get("input") or {}
@@ -520,12 +757,18 @@ def private_touches(calls):
     return out
 
 
-def scrub(folder, tok):
-    """Replace the token wherever it stands in the files under folder. Returns the files it was in."""
+def secret_hits(text, needles):
+    """How many of the secrets stand in text (never which: a secret is not written or logged)."""
+    return sum(1 for n in needles if n and n in text)
+
+
+def scrub(folder, needles):
+    """Replace each secret (the trial's token, the login file's tokens, a run_as password) wherever it stands in
+    the files under folder. Returns the files one was in."""
     found = []
-    if not tok:
+    needles = [n.encode("utf-8") for n in ([needles] if isinstance(needles, str) else needles or []) if n]
+    if not needles:
         return found
-    needle = tok.encode("utf-8")
     for dirpath, _, names in os.walk(folder):
         for n in names:
             p = os.path.join(dirpath, n)
@@ -534,8 +777,11 @@ def scrub(folder, tok):
                     data = f.read()
             except OSError:
                 continue
-            if needle in data:
+            hit = [n for n in needles if n in data]
+            if hit:
+                for n in hit:
+                    data = data.replace(n, b"<token>")
                 with open(p, "wb") as f:
-                    f.write(data.replace(needle, b"<token>"))
+                    f.write(data)
                 found.append(os.path.relpath(p, folder).replace(os.sep, "/"))
     return found

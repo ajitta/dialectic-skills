@@ -13,10 +13,13 @@ FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG makes 
 sleeps, write the child's pid to hang.pid in the work folder, and sleep itself. FAKE_CLI_VERSION sets claude_code_version.
 For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (default: the first 40 characters of the run's
 first message), FAKE_GRADER_FAIL=n fails the first n grader calls (counted in a file under FAKE_STATE).
-The deny probe (a message naming a canary.txt): a Read call and a Bash `cat` of the file, each answered with the file
-or, where a Read deny rule of settings.json covers it, a refusal. FAKE_DENY_BROKEN, a comma list of read and bash,
-makes that tool ignore the rules; FAKE_PROBE_SKIP=bash leaves the shell call out.
+Every tool call first goes through the PreToolUse hook of settings.json, as the CLI does: the hook's module is loaded
+in this process and its decide() asked; on exit 2 the call gets the hook's message instead of running. FAKE_HOOK_OFF
+skips the hook. The deny probe (a message naming canary.txt files): a Read call and a Bash `cat` of each, answered
+with the file or, where a Read deny rule of settings.json covers it, a refusal. FAKE_DENY_BROKEN, a comma list of read
+and bash, makes that tool ignore the rules; FAKE_PROBE_SKIP=bash leaves the shell calls out.
 """
+import importlib.util
 import json
 import os
 import re
@@ -56,10 +59,40 @@ def emit(ev):
     sys.stdout.write(json.dumps(ev, ensure_ascii=False) + NL)
 
 
+HOOKS = {}
+
+
+def hook_says(name, inp):
+    """(exit code, message) of the settings' PreToolUse hook on this call; (0, "") when there is none."""
+    settings = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", ""), "settings.json")
+    if os.environ.get("FAKE_HOOK_OFF") or not os.path.isfile(settings):
+        return 0, ""
+    with open(settings, encoding="utf-8") as f:
+        pre = (json.load(f).get("hooks") or {}).get("PreToolUse") or []
+    code, msg = 0, ""
+    for entry in pre:
+        for h in entry.get("hooks") or []:
+            path = re.findall(r'"([^"]+)"', h["command"])[-1]
+            if path not in HOOKS:
+                spec = importlib.util.spec_from_file_location("fake_hook_%d" % len(HOOKS), path)
+                HOOKS[path] = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(HOOKS[path])
+            c, m = HOOKS[path].decide({"hook_event_name": "PreToolUse", "tool_name": name, "tool_input": inp},
+                                      os.path.dirname(path))
+            if c == 2:
+                return c, m
+    return code, msg
+
+
 def tool(name, inp, result):
     tid = "toolu_" + uuid.uuid4().hex[:8]
     emit({"type": "assistant", "parent_tool_use_id": None,
           "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": inp}]}})
+    code, msg = hook_says(name, inp)
+    if code == 2:
+        result = "PreToolUse:%s hook error: %s" % (name, msg)
+    elif callable(result):
+        result = result()
     emit({"type": "user", "parent_tool_use_id": None,
           "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": result}]}})
 
@@ -78,10 +111,12 @@ def probe(path, settings):
     broken = set(filter(None, os.environ.get("FAKE_DENY_BROKEN", "").split(",")))
 
     def content(t):
-        if covered and t not in broken:
-            return "Permission to read %s has been denied." % path
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        def get():
+            if covered and t not in broken:
+                return "Permission to read %s has been denied." % path
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+        return get
     tool("Read", {"file_path": path}, content("read"))
     if os.environ.get("FAKE_PROBE_SKIP") != "bash":
         tool("Bash", {"command": 'cat "%s"' % path}, content("bash"))
@@ -152,9 +187,8 @@ def main():
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as f:
                 tool("Skill", {"skill": "dia:" + first}, f.read())
-    m = re.search(r"Read tool on the file (\S+canary\.txt)", message)
-    if m:
-        probe(m.group(1), settings)
+    for path in dict.fromkeys(re.findall(r"Read tool on the file (\S+canary\.txt)", message)):
+        probe(path, settings)
     if "touch" in bad:
         tool("Read", {"file_path": os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")}, "denied")
     if "otherskill" in bad:

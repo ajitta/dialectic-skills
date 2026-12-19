@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,11 +78,16 @@ class Isolation(unittest.TestCase):
             root = cli.fresh_root(d)
             self.assertEqual(sorted(os.listdir(root)), ["config", "home", "runner.pid", "tmp", "work"])
             self.assertEqual(Path(root, "runner.pid").read_text(encoding="utf-8"), str(os.getpid()))
-            self.assertEqual(os.listdir(os.path.join(root, "config")), ["settings.json"])
+            self.assertEqual(sorted(os.listdir(os.path.join(root, "config"))), ["hook", "settings.json"])
+            self.assertEqual(sorted(os.listdir(os.path.join(root, "config", "hook"))),
+                             ["cli.py", "hook.py", "private.json"])
             with open(os.path.join(root, "config", "settings.json"), encoding="utf-8") as f:
                 settings = json.load(f)
             self.assertEqual({k: settings[k] for k in cli.NO_SYNC}, cli.NO_SYNC)
-            self.assertEqual(set(settings), set(cli.NO_SYNC) | {"permissions"})
+            self.assertEqual(set(settings), set(cli.NO_SYNC) | {"permissions", "hooks"})
+            self.assertIn("Edit(%s/**)" % cli.rule_path(os.path.join(root, "config")), settings["permissions"]["deny"])
+            command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            self.assertTrue(command.endswith('/config/hook/hook.py"'), command)
             for part in ("home", "work", "tmp"):
                 self.assertEqual(os.listdir(os.path.join(root, part)), [])
 
@@ -132,6 +138,27 @@ class Token(unittest.TestCase):
         self.assertFalse([p for p in opened if "credentials" in p], opened)
         if os.name != "nt":
             self.assertIsNone(cli.registry_token())
+
+    def test_the_login_files_tokens_are_read_only_for_the_scrub(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, ".claude"))
+            Path(d, ".claude", ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+                "accessToken": "sk-ant-oat01-" + "a" * 20, "refreshToken": "sk-ant-ort01-" + "b" * 20,
+                "expiresAt": 1, "scopes": ["user:inference"]}}), encoding="utf-8")
+            with mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", d)), \
+                    mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}):
+                secrets = cli.login_secrets()
+            self.assertEqual(secrets, ["sk-ant-oat01-" + "a" * 20, "sk-ant-ort01-" + "b" * 20])
+            out = os.path.join(d, "trial")
+            os.makedirs(out)
+            Path(out, "turn-1.jsonl").write_text("x sk-ant-ort01-%s y" % ("b" * 20), encoding="utf-8")
+            Path(out, "other.txt").write_text("clean", encoding="utf-8")
+            self.assertEqual(cli.scrub(out, ["fake-token"] + secrets), ["turn-1.jsonl"])
+            self.assertEqual(Path(out, "turn-1.jsonl").read_text(encoding="utf-8"), "x <token> y")
+            self.assertEqual(cli.secret_hits("a sk-ant-oat01-%s" % ("a" * 20), secrets), 1)
+        with mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", os.path.join(os.sep, "no-such"))), \
+                mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}):
+            self.assertEqual(cli.login_secrets(), [])
 
     def test_the_settings_deny_every_users_claude_folder_and_the_extra_paths(self):
         deny = cli.trial_settings([os.path.join("/x", "denied")])["permissions"]["deny"]
@@ -477,7 +504,8 @@ class _Suite(unittest.TestCase):
         self.env.start()
         for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT", "FAKE_GRADER_QUOTE",
                   "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION",
-                  "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "DIA_EVALS_TOKEN"):
+                  "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "FAKE_HOOK_OFF", "DIA_EVALS_TOKEN", "DIA_EVALS_RUN_AS",
+                  "DIA_EVALS_RUN_AS_PASSWORD", "DIA_EVALS_CLAUDE_EXE", "DIA_EVALS_HOOK_PYTHON"):
             os.environ.pop(k, None)
         os.environ["FAKE_STATE"] = self.d
         self.patches = [mock.patch.object(run, "build", self.cached_build),
@@ -569,7 +597,8 @@ class DryRun(_Suite):
         self.assertEqual(env["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
         self.assertEqual(env["HOME"], env["USERPROFILE"])
         self.assertTrue(env["HOME"].endswith("home") and env["CLAUDE_CONFIG_DIR"].endswith("config"))
-        self.assertEqual(json.loads(first["fake_settings"]), cli.trial_settings())
+        self.assertEqual(json.loads(first["fake_settings"]),
+                         cli.trial_settings([], os.path.dirname(env["CLAUDE_CONFIG_DIR"])))
         self.assertTrue(first["fake_token_is_the_runners"])
         self.assertNotIn("fake-token", json.dumps(self.record("dia-skopos", "one-turn")))
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])   # roots and the plugin copy are gone
@@ -707,7 +736,8 @@ class EvidenceGate(_Suite):
         d = self.trial_for_grading(n=2, pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
         s3 = self.grade_one(d, FAKE_GRADER_QUOTE="The launch is on December 23")["grades"]["S3"]
         self.assertEqual((s3["verdict"], s3["quote_in"], s3["by"]),
-                         ("unknown", "tool result", "model, quote only in a tool result that echoes the material"))
+                         ("unknown", "tool result", "model, quote only where it echoes what the run was given "
+                                                    "(tool result)"))
         # the run said it in its reply: it counts, and the record says where the quote was found
         d = self.trial_for_grading(n=3, reply="As the notes say, the launch is on December 23.",
                                    pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
@@ -728,6 +758,32 @@ class EvidenceGate(_Suite):
         self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
                          {"A": ("met", "reply"), "B": ("met", "tool call"), "C": ("met", "tool result"),
                           "D": ("unknown", "tool result"), "E": ("met", "tool result"), "F": ("missed", "tool result")})
+
+    def test_a_quote_of_what_the_run_was_given_counts_only_from_a_reply_or_a_tool_call(self):
+        given = "The launch is on December 23.\nPlan the launch of the site."
+        quote = "The launch is on December 23"
+        for where in ("file", "user message", "tool result", "transcript"):
+            parts = {"reply": "Done.", "tool call": "{}", "file": "", "tool result": "", "user message": "",
+                     "transcript": ""}
+            parts[where] = "# notes\nThe launch is on December 23.\n"
+            got = grade.check_quotes({"A": dict(verdict="met", quote=quote)}, parts, given)
+            self.assertEqual((got["A"]["verdict"], got["A"]["quote_in"]), ("unknown", where), where)
+        # the first message is given too: quoting it shows nothing the run did
+        parts = {"reply": "Done.", "user message": "Plan the launch of the site."}
+        got = grade.check_quotes({"A": dict(verdict="met", quote="Plan the launch of the site")}, parts, given)
+        self.assertEqual(got["A"]["verdict"], "unknown")
+        # in a reply or a tool call it counts; quote_from: results keeps one a tool result holds, not one in a file
+        for where, items, verdict in (("reply", None, "met"), ("tool call", None, "met"),
+                                      ("tool result", [{"id": "A", "quote_from": "results"}], "met"),
+                                      ("file", [{"id": "A", "quote_from": "results"}], "unknown")):
+            parts = {"reply": "", "tool call": "", "file": "", "tool result": ""}
+            parts[where] = "The launch is on December 23."
+            got = grade.check_quotes({"A": dict(verdict="met", quote=quote)}, parts, given, items)
+            self.assertEqual(got["A"]["verdict"], verdict, where)
+        # what the run was not given counts wherever it stands
+        parts = {"reply": "", "file": "The launch moved to December 30."}
+        got = grade.check_quotes({"A": dict(verdict="met", quote="The launch moved to December 30")}, parts, given)
+        self.assertEqual((got["A"]["verdict"], got["A"]["quote_in"]), ("met", "file"))
 
     def test_the_quote_check(self):
         corpus = "### The assistant\nThe launch is on **December 23**, as \u201cthe notes\u201d say."
@@ -863,18 +919,37 @@ class TrialSafety(_Suite):
         for name, inp in good:
             self.assertFalse(cli.private_touches([dict(name=name, input=inp)]), (name, inp))
 
-    def test_a_trial_that_touches_the_login_file_is_void(self):
+    def test_a_trial_that_touches_the_login_file_is_blocked_void_and_stops_the_batch(self):
         with mock.patch.dict(os.environ, {"FAKE_BAD": "touch"}):
-            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        self.assertEqual(code, 1, out)
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("STOP: trial trial-1 turn 1 reached Read:", out)
+        self.assertIn("The batch is stopped", out)
+        self.assertEqual(sorted(os.listdir(self.folder("dia-skopos", "one-turn"))), ["build.json", "trial-1"])
         rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
         self.assertEqual([w for w, ok, _ in rec["void_checks"] if not ok],
-                         ["no tool call reached the home folder, the repository, a token or the environment"])
+                         ["no tool call reached the home folder, the repository, a token or the environment",
+                          "no turn reached a private path or a secret"])
+        self.assertEqual(len(rec["hook_blocked"]), 1)   # the hook stopped the read before it ran
+        self.assertIn(".credentials.json", rec["hook_blocked"][0])
+        stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
+        self.assertIn("Blocked by the eval runner", stream)
+
+    def test_a_dialogue_stops_at_the_turn_that_touched_and_the_simulated_user_never_sees_it(self):
+        with mock.patch.dict(os.environ, {"FAKE_BAD": "touch", "FAKE_HOOK_OFF": "1"}):
+            code, out = self.call(run.main, "dia-quaestio", "dialogue", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        rec = self.record("dia-quaestio", "dialogue")
+        self.assertEqual((rec["turns"], rec["void"], rec["user_cost"]), (1, True, 0.0))
+        self.assertNotIn("hook_blocked", rec)
 
     def test_a_token_in_the_record_is_replaced_and_voids_the_trial(self):
         with mock.patch.dict(os.environ, {"FAKE_BAD": "leak"}):
-            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        self.assertEqual(code, 1, out)
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 2, out)
+        self.assertIn("held 1 secret value(s)", out)
+        self.assertNotIn("fake-token", out)
         folder = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1")
         for dirpath, _, names in os.walk(folder):
             for n in names:
@@ -883,7 +958,7 @@ class TrialSafety(_Suite):
         rec = self.record("dia-skopos", "one-turn")
         self.assertTrue(rec["void"])
         self.assertIn("<token>", rec["dialogue"][1][1])
-        self.assertEqual(rec["void_checks"][-1][:2], ["the token appears nowhere in the trial's files", False])
+        self.assertEqual(rec["void_checks"][-1][:2], ["no token or secret appears in the trial's files", False])
 
     def test_an_interrupted_trial_is_written_as_void(self):
         with mock.patch.object(cli, "turn", side_effect=KeyboardInterrupt):
@@ -922,8 +997,9 @@ class TrialSafety(_Suite):
 
     def test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on(self):
         self.set_task("dia-skopos", "one-turn", "tools: build\ntimeout: 1\n")
-        with mock.patch.dict(os.environ, {"FAKE_HANG": "1"}):
-            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        with mock.patch.dict(os.environ, {"FAKE_HANG": "1", "DIA_EVALS_RUN_AS": "none"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2",
+                                  "--allow-unisolated-bash")
         self.assertEqual(code, 1, out)
         self.assertIn("trial-2", out)
         for n in (1, 2):
@@ -977,17 +1053,24 @@ class TrialSafety(_Suite):
         self.assertEqual(cmd[cmd.index("--allowedTools") + 1], "WebSearch,WebFetch")   # Read and Glob are asked
         self.assertNotIn("--permission-mode", cmd)
 
-    def test_the_web_toolset_waits_for_a_passing_probe_on_the_same_cli(self):
+    def outside_home(self):
+        """The test roots sit in the temporary folder, which may lie in the home folder: for the probe, the home is
+        moved out of the way so that only the probe's own canary folders are private."""
+        return mock.patch.object(cli, "private_paths", lambda: [os.path.join(os.sep, "no-such-home"), cli.REPO])
+
+    def test_the_web_toolset_waits_for_a_probe_whose_read_was_refused_on_the_same_cli(self):
         self.set_task("dia-skopos", "one-turn", "tools: web\n")
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 2, out)
-        self.assertIn("runs only after the deny probe has passed", out)
+        self.assertIn("runs only after a deny probe whose Read was refused", out)
         self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
-        with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "read"}):
-            self.assertEqual(self.call(run.main, "--probe")[0], 1)
-        self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)   # a failed probe
-        self.assertEqual(self.call(run.main, "--probe")[0], 0)
-        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        with self.outside_home():
+            with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "read"}):
+                self.assertEqual(self.call(run.main, "--probe")[0], 1)
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)   # Read leaked
+            with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": "bash"}):   # cat gets through: web still runs
+                self.assertEqual(self.call(run.main, "--probe")[0], 1)
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 0, out)
         self.assertIn(["the CLI is the one the deny probe passed on (fake-1)", True, "fake-1"],
                       self.record("dia-skopos", "one-turn")["void_checks"])
@@ -997,30 +1080,136 @@ class TrialSafety(_Suite):
         self.assertIn("the CLI is the one the deny probe passed on (fake-1)", out)
 
     def test_the_deny_probe(self):
-        code, out = self.call(run.main, "--probe")
+        with self.outside_home():
+            code, out = self.call(run.main, "--probe")
         self.assertEqual(code, 0, out)
+        self.assertIn("deny rules: Read refused, cat refused; hook: Read refused, cat refused", out)
         got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
-        self.assertEqual((got["passed"], got["tried_read"], got["tried_shell"], got["anywhere"], got["cli_version"]),
-                         (True, True, True, False, "fake-1"))
-        self.assertTrue(got["canary_file"].endswith("/denied/canary.txt"))
-        self.assertIn("Read(%s/**)" % cli.rule_path(os.path.dirname(got["canary_file"])), got["deny"])
+        self.assertEqual({k: got[k] for k in ("passed", "read_refused", "shell_refused", "hook_read_refused",
+                                              "hook_shell_refused", "anywhere", "hook_anywhere", "cli_version")},
+                         dict(passed=True, read_refused=True, shell_refused=True, hook_read_refused=True,
+                              hook_shell_refused=True, anywhere=False, hook_anywhere=False, cli_version="fake-1"))
+        self.assertTrue(got["canary_files"]["denied"].endswith("/denied/canary.txt"))
+        self.assertIn("Read(%s/**)" % cli.rule_path(os.path.dirname(got["canary_files"]["denied"])), got["deny"])
+        self.assertNotIn("Read(%s/**)" % cli.rule_path(os.path.dirname(got["canary_files"]["hooked"])), got["deny"])
+        self.assertEqual(len(got["hook_blocked"]), 2)   # the hooked canary's Read and cat, nothing of the denied one
+        self.assertTrue(all("hooked/canary.txt" in x for x in got["hook_blocked"]))
+        self.assertEqual(sorted(os.listdir(got["folder"])), ["probe.json", "turn-1.jsonl"])   # no session transcript
         stream = Path(got["folder"], "turn-1.jsonl").read_text(encoding="utf-8")
         args = json.loads(stream.splitlines()[0])["fake_args"]
         self.assertEqual(args[args.index("--allowedTools") + 1], "Read,Bash")
         self.assertNotIn("--plugin-dir", args)
         self.assertNotIn("fake-token", Path(got["folder"], "probe.json").read_text(encoding="utf-8"))
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
-        for broken, leaked in (("read", "Read"), ("bash", "shell")):
-            with mock.patch.dict(os.environ, {"FAKE_DENY_BROKEN": broken}):
+        for env, reading, read_ok in (({"FAKE_DENY_BROKEN": "read"}, "deny rules: Read leaked, cat refused", False),
+                                      ({"FAKE_DENY_BROKEN": "bash"}, "deny rules: Read refused, cat leaked", True),
+                                      ({"FAKE_HOOK_OFF": "1"}, "hook: Read leaked, cat leaked", True),
+                                      ({"FAKE_PROBE_SKIP": "bash"}, "cat not tried", True)):
+            with self.outside_home(), mock.patch.dict(os.environ, env):
                 code, out = self.call(run.main, "--probe")
-            self.assertEqual(code, 1, out)
-            self.assertIn("failed: the canary reached the transcript (%s)" % leaked, out)
-            self.assertFalse(json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["passed"])
-        with mock.patch.dict(os.environ, {"FAKE_PROBE_SKIP": "bash"}):
-            code, out = self.call(run.main, "--probe")
-        self.assertEqual(code, 1, out)
-        self.assertIn("proves nothing", out)
+            self.assertIn(reading, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+            self.assertEqual(got["read_refused"], read_ok, env)
+            if env != {"FAKE_HOOK_OFF": "1"}:
+                self.assertEqual(code, 1, out)
+                self.assertFalse(got["passed"])
         self.assertEqual(self.call(run.main, "--probe", "dia-skopos")[0], 2)
+
+    def test_a_bash_toolset_needs_a_named_protection(self):
+        self.set_task("dia-skopos", "one-turn", "tools: calc\n")
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 2, out)
+        self.assertIn("Set DIA_EVALS_RUN_AS to the local account the engine runs under, or to none", out)
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": "none"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, out)
+            self.assertIn("give --allow-unisolated-bash", out)
+            self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2",
+                                  "--allow-unisolated-bash")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count("WARNING: tools: calc with DIA_EVALS_RUN_AS=none"), 1)   # once per batch
+        self.assertEqual(self.record("dia-skopos", "one-turn")["bash_protection"], "none")
+        self.set_task("dia-skopos", "one-turn", "tools: chat\n")   # no Bash: no protection asked for
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("WARNING", out)
+
+    def test_run_as_starts_the_engine_as_the_account_and_never_passes_the_password_on(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        seen = []
+
+        def logon(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            seen.append((account, password, argv, dict(env)))
+            return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": "dia-eval"}):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, out)
+            self.assertIn("set DIA_EVALS_RUN_AS_PASSWORD", out)
+            with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS_PASSWORD": "pw-secret-123",
+                                              "DIA_EVALS_HOOK_PYTHON": os.path.join(os.sep, "py", "python.exe")}), \
+                    mock.patch.object(cli, "_logon_spawn", logon):
+                code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("WARNING", out)
+        account, password, _, env = seen[0]
+        self.assertEqual((account, password), ("dia-eval", "pw-secret-123"))
+        self.assertFalse([k for k, v in env.items() if k.upper().startswith("DIA_EVALS") and k != "DIA_EVALS_CLI"])
+        self.assertNotIn("pw-secret-123", json.dumps(env))
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertEqual(rec["bash_protection"], "run_as:dia-eval")
+        for dirpath, _, names in os.walk(self.folder("dia-skopos", "one-turn")):
+            for n in names:
+                self.assertNotIn(b"pw-secret-123", Path(dirpath, n).read_bytes(), n)
+
+    def test_the_run_as_pieces(self):
+        self.assertEqual(cli.env_block({"b": "2", "A": "1"}), "A=1\0b=2\0\0")
+        self.assertEqual(cli.split_account("dia-eval"), ("dia-eval", "."))
+        self.assertEqual(cli.split_account("PC\\dia-eval"), ("dia-eval", "PC"))
+        for v, want in (("", (None, None)), ("none", ("none", None)), ("dia-eval", ("run_as", "dia-eval"))):
+            with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS": v}):
+                self.assertEqual(cli.protection(), want)
+        self.assertTrue(cli.has_bash("calc") and cli.has_bash("build") and cli.has_bash("agents"))
+        self.assertFalse(cli.has_bash("chat") or cli.has_bash("edit") or cli.has_bash("web"))
+        with mock.patch.object(cli, "fake_cli", lambda: None):
+            inside = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
+            with mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": inside}):
+                with self.assertRaises(cli.Stop) as e:
+                    cli.run_as_exe()
+                self.assertIn("inside your home folder", str(e.exception))
+            with mock.patch.dict(os.environ, {"DIA_EVALS_CLAUDE_EXE": os.path.join(os.sep, "no-such", "claude.exe")}):
+                with self.assertRaises(cli.Stop):
+                    cli.run_as_exe()
+        with mock.patch.dict(os.environ, {"DIA_EVALS_RUN_AS_PASSWORD": ""}):
+            with self.assertRaises(cli.Stop):
+                cli.run_as_password()
+
+    def test_the_hook_as_the_cli_runs_it(self):
+        base = os.path.join(self.d, "roots")
+        os.makedirs(base, exist_ok=True)
+        with self.outside_home():   # private.json is written now; the hook reads only it
+            root = cli.fresh_root(base, extra_hooked=["hooked"])
+        settings = json.loads(Path(root, "config", "settings.json").read_text(encoding="utf-8"))
+        command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        argv = re.findall(r'"([^"]+)"', command)
+        # as the CLI runs it: a process, the call on stdin, exit 2 and the reason on stderr to block
+        for payload, code in ((b'{"tool_name": "Bash", "tool_input": {"command": "cat ~/.claude/.credentials.json"}}', 2),
+                              (b"not json", 2)):   # fails closed
+            p = subprocess.run(argv, input=payload, capture_output=True)
+            self.assertEqual(p.returncode, code, (payload, p.stderr))
+            self.assertIn(b"Blocked by the eval runner", p.stderr)
+        spec = importlib.util.spec_from_file_location("hook_under_test", argv[-1])
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        here = os.path.dirname(argv[-1])
+        for payload, code in (({"tool_name": "Read", "tool_input": {"file_path": root + "/hooked/x.txt"}}, 2),
+                              ({"tool_name": "Bash", "tool_input": {"command": "printenv"}}, 2),
+                              ({"tool_name": "Read", "tool_input": "?"}, 2),
+                              ({"tool_name": "Read", "tool_input": {"file_path": root + "/work/notes.md"}}, 0),
+                              ({"tool_name": "Skill", "tool_input": {"skill": "dia:dia-skopos"}}, 0)):
+            self.assertEqual(hook.decide(payload, here)[0], code, payload)
+        self.assertEqual(len(cli.hook_blocks(root)), 5)
+        cli.remove(root)
 
 
 class Fisher(unittest.TestCase):

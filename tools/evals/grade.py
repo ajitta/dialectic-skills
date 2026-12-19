@@ -206,17 +206,22 @@ def quote_found(quote, corpus_norm, corpus_loose, piece=8):
     return all(p in corpus_norm or (graders._loose(p) and graders._loose(p) in corpus_loose) for p in pieces)
 
 
-def check_quotes(got, parts, material="", items=None):
+OWN = ("reply", "tool call")   # what the run itself wrote
+
+
+def check_quotes(got, parts, given="", items=None):
     """A model verdict counts only where its quote checks against the transcript (judging.md). `parts` maps where
     a quote can stand to its text (transcript_parts; a plain string is one part). Each quote gets `quote_in`, the
-    first part that holds it. A met or missed whose quote is in no part becomes unknown. A met whose quote stands
-    only in a tool result that echoes the task's material becomes unknown too, since the grader then quoted what
-    the run read, not what it did; an assertion with `quote_from: results` opts out."""
+    first part that holds it. A met or missed whose quote is in no part becomes unknown. A met whose quote is in
+    what the run was given (`given`: the material, the persona, the first message) counts only if a reply or a
+    tool call holds it; found only in a file, a tool result or a user message it shows what the run was handed,
+    not what it did, and becomes unknown. An assertion with `quote_from: results` keeps a met whose quote a tool
+    result holds."""
     if isinstance(parts, str):
         parts = {"transcript": parts}
     normed = {k: graders._norm(v) for k, v in parts.items()}
     loose = {k: graders._loose(v) for k, v in normed.items()}
-    mat = graders._norm(material)
+    mat = graders._norm(given)
     mat_loose = graders._loose(mat)
     by_id = {str(a["id"]): a for a in items or []}
     for i, g in got.items():
@@ -226,10 +231,13 @@ def check_quotes(got, parts, material="", items=None):
         g["quote_in"] = where
         if where is None:
             g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found")
-        elif where == "tool result" and g["verdict"] == "met" and mat and quote_found(g["quote"], mat, mat_loose) \
-                and by_id.get(i, {}).get("quote_from") != "results":
-            g.update(grader_verdict="met", verdict="unknown", by="model, quote only in a tool result that echoes "
-                                                                 "the material")
+        elif where not in OWN and g["verdict"] == "met" and mat and quote_found(g["quote"], mat, mat_loose):
+            if by_id.get(i, {}).get("quote_from") == "results" and "tool result" in parts \
+                    and quote_found(g["quote"], normed["tool result"], loose["tool result"]):
+                g["quote_in"] = "tool result"
+            else:
+                g.update(grader_verdict="met", verdict="unknown",
+                         by="model, quote only where it echoes what the run was given (%s)" % where)
     return got
 
 
@@ -255,8 +263,9 @@ def grade_trial(folder, task_dir, items, base, tok):
         prompt = redact(prompt_for(trial, model_items, task_dir, today), trial.record)
         # the transcript only: a quote of the material or the persona shows nothing the run did
         parts = {k: redact(v, trial.record) for k, v in transcript_parts(trial).items()}
-        material = redact(NL.join([material_text(task_dir, today), tasks.persona(task_dir, today) or ""]),
-                          trial.record)
+        first = next((t for who, t in trial.dialogue if who == "user"), "")
+        given = redact(NL.join([material_text(task_dir, today), tasks.persona(task_dir, today) or "", first]),
+                       trial.record)
         got = None
         while got is None and tries < GRADER_TRIES:
             tries += 1
@@ -265,7 +274,7 @@ def grade_trial(folder, task_dir, items, base, tok):
             got = parse_answer(text, [a["id"] for a in model_items]) if text else None
         if got is None:
             return None
-        grades.update(check_quotes(got, parts, material, model_items))
+        grades.update(check_quotes(got, parts, given, model_items))
     out = dict(grades=grades, grader_model=cli.MODEL if model_items else None,
                grader_effort=cli.GRADER_EFFORT if model_items else None, grader_cost=cost, grader_calls=tries,
                graded_on=dt.date.today().isoformat())
