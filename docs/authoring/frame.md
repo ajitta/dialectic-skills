@@ -22,9 +22,9 @@ They come from runs (`docs/spec.md` §3 item 8).
 1. **Carry every behaviour that runs put into the released text**, or name its dropping with the reason. Read the skill's records first: its batch reports (`C:/Users/ajitta/work/dia-probes/INDEX.md`), spec §3 item 8, and `git log -S"<its words>"` for where a sentence came from.
 2. **A condition that holds a thing back or releases it is a fact of the conversation** (the user has replied; you were told that nobody will answer), **and it stands in the sentence that orders the act.** A sentence that points to "the condition below" does not hold. A sentence that only forbids leaves the handover unordered: say when the thing is given as well as when it is not.
 3. **State a rule once.** The same rule in other words in a second place is a second rule, and a reader finds the case where the two disagree. The check before return repeats no rule of the method in new words.
-4. **Define a thing that is held or given, and define it by its use.** The text to act on (then "the corrected wording"), defined as the target's changed text, let a message to a third person fall outside the hold; defined as the text the user needs in order to act, it falls inside.
-5. **A definition does not repeat what another part already has to give.** "The course" defined as use it, change it or set it aside was the judgment, which the first reply owes at once.
-6. **Say where a condition goes.** A blind reader did not understand "written in as its condition"; "into the step or sentence that depends on its answer" was read one way.
+4. **Define a thing that is held or given, and define it by its use.** The text to act on is the text the user needs in order to act, so a message to a third person falls inside the hold.
+5. **A definition does not repeat what another part already has to give.**
+6. **Say where a condition goes:** into the step or the sentence that depends on its answer.
 7. **No condition that printing a line can meet.** Not "may pass if marked", and not a closing sentence to "say so".
 8. **Key a condition to the matter, not to what the model did.** "Where you put none" is met by not asking; "where there is nothing only they can answer" is not.
 9. **A numbered order of the reply makes slots, and a model fills an empty slot.** Say for each part when it is absent. Keep an order only where it does work (in the five skills that judge and then ask, it holds the course behind the questions; spec §3 item 7).
@@ -45,7 +45,7 @@ Each was refuted from the records or decided on purpose. A run on the engine tha
 
 ## Leads, not proposed
 
-Noted from the essay and the review, with no fault seen; each waits for a run that shows a fault or a change of the skill it touches.
+Noted from reading, with no fault seen; each waits for a run that shows a fault or a change of the skill it touches.
 
 - dia-techne tells a prompt for another model to carry "the goal, the method of steps 2 to 4 and the check of step 5". Handing over the method scripts the steps, which the essay and dia-regula's own Lead advise against: such a prompt carries the goal, the boundaries, what done is and the check.
 - dia-techne returns "how and when the user will see whether the goal was reached" but no threshold: what observation, by what measure, would show the work failed and should be dropped.

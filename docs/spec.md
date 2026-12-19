@@ -6,7 +6,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 
 ## 1. Summary
 
-`dialectic-skills` packages thirteen reasoning-and-review skills and `dia`, the one skill that calls them, as one plugin installed under the name `dia`. The shipped package contains instructions only: Markdown, YAML and JSON. Build and validation scripts exist only in the repository, for the developer.
+`dialectic-skills` packages thirteen reasoning-and-review skills and `dia`, the one skill that calls them, as one plugin installed under the name `dia`. The shipped package contains instructions only: Markdown, YAML and JSON, and the two listing images of the OpenAI zip. Build and validation scripts exist only in the repository, for the developer.
 
 ## 2. Goals
 
@@ -30,7 +30,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
    - The condition that releases a thing is a fact of the conversation (the user has replied) and stands in each sentence that orders the act. Keyed to a judgment ("as far as it turns on those questions"), or stated away from the sentence it gates, it does not hold. Keyed to the model's own asking ("when you put no question") it can be met by not asking; dia-warrant's form, "when nothing is open that a person could answer", is the one to write.
    - What they hand over while a question is still open carries that question as a condition, written into the step of the course or the sentence of the made thing that depends on its answer. A list of open questions beside the thing is left behind when the thing is used.
    - The text to act on is defined by its use: the text the user needs in order to act, so a message to a third person falls under the hold.
-   - dia-skopos looks for two needs of the goal that pull against each other in the user's work, and puts the pair, with its cost, to the user. Without that order the pair went unsaid (`skopos-tension-2026-12-11/REPORT.md` in the batch folders).
+   - dia-skopos looks for two needs of the goal that pull against each other in the user's work, and puts the pair, with its cost, to the user.
    - A question is glossed with what its answer settles. Glossed with what it decides, it carries courses by case under the questions.
    - dia-warrant alone names a second place for an open point, a text to act on that puts it to whoever holds the answer. What is open goes to the user first, and that text is written only once the user has replied, since a first reply that asks the user nothing has nothing to hold.
 9. **A text is written in the engine's own words:** the method whole, in the wording the engine acts on most surely, in the frame of `docs/authoring/frame.md`.
@@ -141,7 +141,7 @@ dialectic-skills/
 
 ## 9. Verification
 
-`python tools/package.py --check`, `python -m unittest discover -s tests -v` and `claude plugin validate --strict plugins/dia` pass before a release; CI runs all three. Together they check:
+`python tools/package.py --check`, `python -m unittest discover -s tests -v`, `claude plugin validate --strict plugins/dia` and `claude plugin validate --strict .` (the marketplace) pass before a release; CI runs all four. Together they check:
 
 - the frontmatter keys, the name and the description length (§7.2), and that `metadata` holds the version only;
 - that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
