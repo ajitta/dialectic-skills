@@ -129,7 +129,7 @@ dialectic-skills/
 ├── .claude-plugin/marketplace.json  marketplace "dialectic-skills" -> ./plugins/dia
 ├── plugins/dia/                     generated, shipped (committed)
 ├── releases/                        generated, shipped (committed): both zips
-├── tools/package.py, tests/         developer-only
+├── tools/package.py, tools/evals/, tests/  developer-only
 ├── upstream/                        read-only provenance, never shipped
 ├── docs/                            this specification, the handoff, authoring/ (how a skill text is written, judged and run), the site's design notes; never shipped
 ├── site/                            project page (GitHub Pages)
