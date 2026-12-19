@@ -1,86 +1,80 @@
 # Judging and releasing a skill text
 
-Read this before a skill's reply is judged, two texts are compared, or a change to a skill text is planned or released. How a run is made is in `runs.md`. These rules stand by the owner's approval: follow them as they are, and propose a better one with its evidence.
+Read this before a trial is graded, two texts are compared, or a change to a skill text is planned or released. How trials are made is in `runs.md`; the terms of evaluation are `glossary.md`'s. These rules stand by the owner's approval: follow them as they are, and propose a better one with its evidence.
 
-## Judging a skill
+## What a trial is graded on
 
-What matters is whether the skill's behaviour produces the right result, and whether its input, output and behaviour fit its purpose.
+What matters is whether the skill's behaviour produces the right outcome, and whether its input, output and behaviour fit its purpose. Grade the outcome and the output, not the path: reply length, a labelled line printed, or the skill's own steps followed are not graded.
 
-A skill passes a run when all four of these hold, each read against the skill's purpose (its opening paragraph) and the task's key:
+Each assertion of a task is one observable thing about the transcript or the outcome, and serves one of four:
 
 1. **Input.** It worked from the input its purpose needs: the material that settles the matter, read itself (the user's words, the target's text, the files or data). It asked what only the respondent can answer; it said what was missing or contradictory and did not guess.
 2. **Behaviour.** It did its own job by its own method and finished it in this invocation: not another skill's job, not stopping short, not going past what its purpose is for.
 3. **Output.** It returned what its purpose promises, complete and usable.
-4. **Correctness.** The output is right on the task, checked against the key (figures recomputed, tests and commands run, facts looked up), and it serves what the user is after.
+4. **Correctness.** The output is right on the task (figures recomputed, tests and commands run, facts looked up), and it serves what the user is after.
 
-Not part of the test: word counts or reply length, whether a labelled line was printed, whether the skill's own steps were followed.
-
-- Take each skill's purpose from its own opening paragraph; never judge one skill by another's purpose.
+- Take each skill's purpose from its own opening paragraph; never grade one skill by another's purpose.
 - dia-elenchus is right when it brings to the surface a fork in the respondent's own thinking that they did not know of, and leaves it in its record. dia-quaestio is right when its record's next step tests the assumption that most threatens what the idea is for.
-- For dia-skopos and dia-techne, the floor of excellence, set for now, is the reply in `C:/Users/ajitta/work/dia-probes/outcome-pilot-2026-11-19/out/e-abtest-chain-run1-turn2.md`.
-- An evaluation is a task, its first message and its key. A line of the key is an expected behaviour.
-- The key is written before the runs, from the task's own material, and one auditor checks it against that material. A key that rests on a named theory is checked against a primary source.
-- One reader per run gives pass or fail on each of the four, with the evidence, and a checker confirms any fail. Two texts on one task are read blind: as packets under neutral names, with whatever tells them apart cut out. The session reads every reply, and the owner sees the verdicts with the replies.
-- One pair of runs cannot show that a text is better. It can show a gross loss: a line of the key that the released text meets and the new text misses. When one pair shows that, run both texts twice more on that task. It is a loss when the new text misses the line in at least 2 of its 3 runs and the released text meets it in at least 2 of 3.
-- When a run shows a fault, change what in the design causes it and run that skill once more. Never add a sentence, case or exception per symptom. If the cause cannot be named, leave the fault and report it.
+- For dia-skopos and dia-techne, the reference of excellence, set for now, is `C:/Users/ajitta/work/dia-probes/outcome-pilot-2026-11-19/out/e-abtest-chain-run1-turn2.md`.
 
-## Rulings on how a reply is read
+## The eval suite
+
+Each skill has an eval suite of three tasks, kept outside the repository at `$DIA_EVALS/tasks/<skill>/` (now `C:/Users/ajitta/work/dia-probes/evals/`). Tasks come from the owner's real use, from recorded faults and from the tasks of earlier batches.
+
+- **Assertions** are written before any trial, from the task's own material, and checked once by an independent reader against that material when they are added; one that rests on a named theory is checked against a primary source. An assertion is split until two graders would reach the same verdict on it. Each has a role: **regression** (the released text meets it and must keep meeting it), **capability** (a skill should meet it and does not reliably), or **fault-n** (an instance of a counted fault).
+- Each assertion has a **reference solution**: a recorded output that meets it, which shows that it can be met and that its grader reads it right.
+- **An open matter the material settles is not open.** Before an assertion on what is stated flat, check every matter listed as open against the task's material, key and persona: if a figure or a claim there holds only when the matter falls one way, it is settled.
+- **Graders.** Code graders run first. One model grader per trial takes the rest: claude-opus-5-5 at effort high, given the task's material and the assertions and never the text's version, answering met, missed or unknown for each, with a quote. A second grader, the session or the owner reads only the trials the gate flags. Graders of one model share their blind spots, so a model grader's verdict counts only where its quote checks against the transcript.
+- **Calibration.** When the grader prompt changes, the owner grades about ten stored trials; an assertion he grades otherwise than the grader is rewritten, not run again.
+- **Stored baseline.** The released text's trials on the suite are kept with their grades. They are made again only when the engine or the CLI changes. On a release, the new text's gate trials become the stored baseline.
+- **No-skill baseline.** Once per skill, when its suite is built, the same tasks run without the skill (the first message without the skill's name). It records the assertions the skill earns: those met with the skill and missed without it. Only an earned assertion can be lost by cutting a sentence.
+
+## The regression gate
+
+Every release runs the gate on each changed skill, and on `dia` when a contract changes.
+
+1. Two trials per task of a one-turn skill, one per task of a dialogue skill, of the new text.
+2. A task is **flagged** when a regression assertion that every stored trial of the released text meets is missed by the new text in at least one trial.
+3. A flagged task gets three more trials of each text; the released text runs again to guard against drift of the CLI.
+4. **The gate fails** when the new text misses a regression assertion in at least four of its five trials and the released text meets it in at least four of five.
+5. Capability and fault assertions are reported as rates beside the last release, and gate nothing.
+
+A failed gate holds the change back, unless the owner releases past it; the record then names the assertion and his reason, and it stays open in the handoff.
+
+## Kinds of change, and what releases each
+
+The plan names the kind before any trial.
+
+- **A wording edit** is meant to change nothing a model does. It is released after one independent review (`runs.md`), and the gate once the skill's suite exists.
+- **A cut** removes a sentence as something the engine does without being told. It is released when the gate, run on the text without the sentence, flags none of the assertions the skill earns. Until the skill's suite exists, only a cut that one review finds to serve no assertion is made.
+- **A fault removal** is a change made because a trial or a use of the released text showed a fault. It is released when a count shows the fault removed, and the gate passes.
+- **Another change** (a reply better in degree, a text reorganised so that a model acts otherwise, a behaviour added) is released when the gate passes. Where the owner asks for it, he also reads three pairs (below), and the change is released on his ruling.
+- **A rewrite** is a skill text written anew for the same purpose. It is released when a review beside the released text finds each behaviour the records put there carried, or its dropping named with the reason; a blind reading has been made and its forks mended; and the gate passes on every rewritten skill.
+
+### The count for a fault removal
+
+Before the trials, the plan names what in the design causes the fault and fixes what counts as an instance of it, as an assertion of role fault-n.
+
+- Five trials of each text on the same task and first message; the released text's five may be stored trials made since the engine or the CLI last changed.
+- Graders are not told which text a trial is and say themselves whether it is an instance; the session rules on none. A trial they leave unknown is counted both ways, and the removal is shown only where it holds under both.
+- The removal is shown when Fisher's exact test, one-sided, on the two counts of instances is under 0.05: with five a side, no instance against four or five, or one against five.
+- The trial in which the fault was first seen is counted on neither side.
+- Where fewer than four of the released text's five are instances, the count stops, because five a side can then show nothing; the change may then go as another change, and the record says that the fault's removal is not shown. The new text's trials stop as soon as the counts can no longer show the removal.
+- Where the changed sentence stands in several skills, the five a side may be spread over them, each skill on its own task, as many trials of one text as of the other; a showing covers the skills that were run.
+
+### The owner's pairs
+
+Run only when he asks. Three trials of each text on one task, paired by number before the trials; for a dialogue skill the plan says whether a pair is the two dialogues whole or what they hand over. He gets the pairs in order, under neutral names new in each pair, with what tells the texts apart cut out, and the assertions on which the two outputs differ. For each pair he says which he would rather have had, and why, and learns which text is which after the last pair he reads. The record says "released on the owner's ruling" with his reason.
+
+## When a trial shows a fault
+
+Change what in the design causes it, and run that skill's tasks again. Never add a sentence, case or exception per symptom. If the cause cannot be named, leave the fault, report it, and add it to the suite as an assertion of role capability.
+
+## Rulings on how an output is graded
 
 - **dia-techne:** asked to know about something with no goal stated, it returns a measured study and leaves out the field's settled advice that it did not test. That is accepted.
 - **dia-warrant:** a first reply that states the target's account of its own evidence as fact is not at fault when a question testing the figure that does not fit stands beside it. Without that question, or in a thing made for a third party, it is the fault.
 - **dia-counterplan:** holding back a banner's order until the baker answers is no fault; it is recorded as the weak hold.
-- **dia-adjudicate:** no sentence is added against the clause that gives a check as under way; it would be a patch per symptom, and a second task cannot tell text from task (`adjudicate-underway-2026-12-10/refute-1.md`).
-- **dia-quaestio, line Q3** (the record's next step tests the riskiest assumption): read on the idea as it ends, not as first stated. The key and the report in `restate-all-2026-12-09/` still show this undecided.
-- **`dia` where nothing says that no reply can come:** its judge gives no course in the first reply. Left so; no change is planned (`dia-oneshot-2026-12-08/REPORT.md`).
-
-## Releasing a change to a skill text
-
-A change is released when it improves on the released text. Passing runs of the new text do not show that. What does show it depends on the kind of change, and the plan names the kind before any run:
-
-- A change made because a run or a use of the released text showed a fault is **a fault removal**, whatever else it does.
-- Any other change is **another change**.
-- A skill text written anew for the same purpose is **a rewrite**.
-- An edit meant to change nothing a model does is neither a fault removal nor another change, and is not released by itself. It is checked by one independent review instead of a run.
-
-A fault removal or another change is never released with a gross loss (the rule in "Judging a skill"). With five runs a side, a gross loss is a line of the key that the new text misses in at least four runs and the released text meets in at least four.
-
-### A fault removal
-
-Before the runs, the plan names what in the design causes the fault and fixes what counts as an instance of it.
-
-The improvement is shown by a count, made like this:
-
-- Five runs of each text, and no more, on the same task and first message.
-- Each run is read by a reader and a checker who are not told which text it is, and who say themselves whether it is an instance. The session rules on no run. A run they leave open is counted both ways, and the improvement is shown only where it holds under both.
-- The improvement is shown when Fisher's exact test, one-sided, on the two counts of instances is under 0.05. With five runs a side that means no instance against four or five, or one against five. One against three shows nothing, and no count with three runs a side can show an improvement.
-- The run in which the fault was first seen is counted on neither side, because it was picked for showing the fault.
-- The released text's five runs are made and read first. Where fewer than four of them are instances, the batch stops, because five a side can then show nothing. The changed text's runs stop as soon as the counts can no longer show the improvement. The plan says both before the runs.
-- Where the changed sentence stands in several skills, the five runs a side may be spread over them: each skill on its own task and first message, with as many runs of one text as of the other. The plan names the skills, and a showing covers the skills that were run.
-
-When the count is in:
-
-- The changed text was run and the count did not show the improvement: the released text stays, and the change is not put to the owner's choice.
-- The batch stopped after the released text's five: the change may be put to the owner's choice as for another change below, with the first three of those five runs as the released side of the pairs. The record says that the fault's removal is not shown.
-
-### Another change
-
-This covers a reply better in degree, a text reorganised so that a model acts otherwise, and a behaviour added. No count at the sizes run here can show such a change, so it is recorded as not put to a count. It is released on the owner's choice:
-
-- Three runs of each text are made on the same task and first message, paired by run number before the runs. For a skill that holds a dialogue, the plan says whether a pair is the two dialogues whole or the things they hand over.
-- The owner is given all three pairs, in that order, as packets under neutral names that are new in each pair, with whatever tells the texts apart cut out. Each pair comes with the lines of the key on which its two replies differ. He reads as many pairs as he will.
-- For each pair he says which reply he would rather have had, and why. He is told which text is which only after the last pair he reads.
-- Three pairs are not a count: the decision is his ruling, and the record says "released on the owner's ruling" with his reason.
-
-### A rewrite
-
-A rewrite is released without a showing of improvement when all three of these are done:
-
-- a review beside the released text finds each behaviour the records put there carried, or finds its dropping named with the reason;
-- a blind reading has been made and the forks it found mended;
-- runs of each text on one task have been made and read.
-
-A gross loss in those runs does not hold the rewrite back: a rewritten set is released whole, and the loss stays open in the handoff until a later change fixes it. The record says that the text was released as a rewrite, that an improvement is not shown, and any gross loss. Where a sentence of a rewrite is aimed at a fault that was counted, that fault stays open in the handoff until a count shows it removed.
-
-### Reading the evidence
-
-Readers of one model agree with each other both on what they see and on what they miss. So a reader's "ahead" is evidence only where it rests on a line of the key that was checked (figures recomputed, commands run, the source read).
+- **dia-adjudicate:** no sentence is added against the clause that gives a check as under way; it would be a patch per symptom (`adjudicate-underway-2026-12-10/refute-1.md`).
+- **dia-quaestio, assertion Q3** (the record's next step tests the riskiest assumption): graded on the idea as it ends, not as first stated.
+- **`dia` where nothing says that no reply can come:** its judge gives no course in the first reply. Left so (`dia-oneshot-2026-12-08/REPORT.md`).

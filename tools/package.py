@@ -19,22 +19,24 @@ The zip is byte-reproducible on every OS: fixed timestamps, modes and create_sys
 LF line endings, and entries stored without compression (deflate output differs between
 zlib builds, e.g. zlib-ng in some CPython builds, so a deflated zip is not reproducible).
 
-plugin-release.json (not shipped) records a digest of the skill files for the current
-plugin version; changed skill files under an unchanged version fail, because Claude Code
-updates an installed plugin only when its version changes. Before a version is first
-released, delete the record and rebuild.
+--check also compares the shipped sources (skills/, packaging/, plugin-manifest.json) with
+the base in git: `git merge-base HEAD origin/main`, or HEAD^1 when HEAD is on main. Changed
+sources under an unchanged plugin version fail, because Claude Code updates an installed
+plugin only when its version changes, and so does a changed skill under an unchanged
+metadata.version. Without git or origin/main (a zip download) the comparison is skipped with
+a notice. The build prints the same findings as warnings and writes its output anyway.
 
 Usage:
-    python tools/package.py           validate, then write plugins/dia/ and the zip
+    python tools/package.py           validate, then write plugins/dia/ and both zips
     python tools/package.py --check   validate, and check the committed output is current
 """
 
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -57,7 +59,6 @@ OPENAI_CATEGORIES = {
 }
 MANIFEST = ROOT / "plugin-manifest.json"
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
-RELEASE = ROOT / "plugin-release.json"
 
 ALLOWED_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 META_KEYS = {"version"}  # metadata holds the version and nothing else
@@ -79,14 +80,12 @@ SKILL_REF_RE = re.compile(r"\bdia-[a-z]+(?:-[a-z]+)*\b")
 # A skill is named by its name only: no skill file names a `dia <n> …` selector.
 # A number followed by a word is a counting example (`dia 3 reasons …`) and passes.
 MENU_NUMBER_RE = re.compile(r"\bdia \d+(?![ ]+[^\W\d_])|dia <n(?:umber)?>", re.I)
-# Names of the skills dia was rebuilt from, and of what 6.0.0 retired; no shipped file names them.
-OLD_NAMES_RE = re.compile(
-    r"\b(socratic-brainstorm|socratic-elenchus|confirm-intent|dia-confirm|dia-iterate|negative-dialectics|self-refine|recursive-refine"
-    r"|dia-intent|dia-brainstorm|dia-refine|dia-instruct|dia-menu|dia-router|dia-panel)\b"
-)
+# Names of the skills dia was rebuilt from; no shipped file names them. A dia- name that is not
+# a skill is caught as an unknown skill, so retired dia- names need no list.
+OLD_NAMES_RE = re.compile(r"\b(socratic-brainstorm|socratic-elenchus|confirm-intent|negative-dialectics|self-refine|recursive-refine)\b")
 # User-facing docs name only the forms that work: no former dia skill name, no three-letter
-# code or number after dia, and no wording about codes or menu numbers. The escaped terms are "short code"
-# and "menu number" in Korean, Japanese and Chinese, as earlier README translations wrote them.
+# code or number after dia, and no wording about codes or menu numbers. The escaped terms are
+# "short code" and "menu number" in Korean, for README.ko.md.
 DOC_PATHS = ("README.md", "README.ko.md", "site/index.html",
              "plugin-manifest.json", ".claude-plugin/marketplace.json", "packaging/plugin-README.md")
 DOC_RETIRED = (
@@ -95,24 +94,15 @@ DOC_RETIRED = (
     # The thirteen codes of 2.0.0 and the two that dia-menu 1.x read for skills since renamed.
     (re.compile(r"\bdia (?:sko|qua|ele|red|neg|war|con|cou|eme|rat|adj|reg|tec|int|ins)(?![a-z-])"), "three-letter code"),
     (re.compile(r"\bdia \d+(?!\d|\.\d)|dia <n(?:umber)?>", re.I), "number after dia"),  # a version such as dia 2.16.0 passes
-    (re.compile("short codes?|three-letter codes?|menu numbers?|\uc9e7\uc740 \ucf54\ub4dc|\uba54\ub274 \ubc88\ud638|\u77ed\u3044\u30b3\u30fc\u30c9|\u30e1\u30cb\u30e5\u30fc\u756a\u53f7|\u7b80\u77ed\u4ee3\u7801|\u83dc\u5355\u7f16\u53f7", re.I), "wording about a removed form"),
+    (re.compile("short codes?|three-letter codes?|menu numbers?|\uc9e7\uc740 \ucf54\ub4dc|\uba54\ub274 \ubc88\ud638", re.I), "wording about a removed form"),
 )
-EXPECTED_IMPLICIT = {
-    "dia": True,
-    "dia-skopos": True,
-    "dia-elenchus": True,
-    "dia-quaestio": True,
-    "dia-reductio": True,
-    "dia-negative": True,
-    "dia-emend": True,
-    "dia-ratchet": True,
-    "dia-warrant": True,
-    "dia-conjecture": True,
-    "dia-counterplan": True,
-    "dia-adjudicate": True,
-    "dia-regula": True,
-    "dia-techne": True,
-}
+# The fourteen skills (spec §4). Every one allows implicit invocation (spec §7.3).
+SKILL_NAMES = (
+    "dia", "dia-skopos", "dia-elenchus", "dia-quaestio", "dia-reductio", "dia-negative", "dia-emend",
+    "dia-ratchet", "dia-warrant", "dia-conjecture", "dia-counterplan", "dia-adjudicate", "dia-regula", "dia-techne",
+)
+# What the bump check compares with the base, relative to the repository root.
+SOURCE_PATHS = ("skills", "packaging", "plugin-manifest.json")
 
 
 # ---------------------------------------------------------------- parsing
@@ -209,17 +199,17 @@ def validate_skill(skill_dir: Path) -> list[str]:
     policy = openai_policy(skill_dir)
     if policy is None:
         errors.append("agents/openai.yaml missing or has no policy.allow_implicit_invocation")
-    elif name in EXPECTED_IMPLICIT and policy != EXPECTED_IMPLICIT[name]:
-        errors.append(f"allow_implicit_invocation is {policy}, spec §7.3 says {EXPECTED_IMPLICIT[name]}")
+    elif policy is not True:
+        errors.append("allow_implicit_invocation is false, spec §7.3 says true")
     short = openai_short_description(skill_dir)
     if short is None or not SHORT_DESC_MIN <= len(short) <= SHORT_DESC_MAX:
         errors.append(f"agents/openai.yaml short_description must be {SHORT_DESC_MIN}-{SHORT_DESC_MAX} chars (OpenAI UI guidance)")
     for ko in sorted((skill_dir / "references" / "ko").glob("*.md")):
         head = ko.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")[:4]
         if tuple(line.split(":")[0] + ":" for line in head) != KO_HEADER:
-            errors.append(f"references/ko/{ko.name}: must start with {', '.join(KO_HEADER)} (spec L4)")
+            errors.append(f"references/ko/{ko.name}: must start with {', '.join(KO_HEADER)} (spec §6)")
         if f"references/ko/{ko.name}" not in body:
-            errors.append(f"references/ko/{ko.name} is not named in SKILL.md (spec L5)")
+            errors.append(f"references/ko/{ko.name} is not named in SKILL.md (spec §6)")
     return [f"{skill_dir.name}: {e}" for e in errors]
 
 
@@ -231,8 +221,8 @@ def validate_names(names: list[str]) -> list[str]:
         for b in names:
             if a != b and a != CALLER and b.startswith(a):
                 errors.append(f"skill name {a!r} is a prefix of {b!r}")
-    if set(names) != set(EXPECTED_IMPLICIT):
-        errors.append(f"skill set {sorted(names)} != spec §4 {sorted(EXPECTED_IMPLICIT)}")
+    if sorted(names) != sorted(SKILL_NAMES):
+        errors.append(f"skill set {sorted(names)} != spec §4 {sorted(SKILL_NAMES)}")
     return errors
 
 
@@ -252,7 +242,7 @@ def validate_manifest() -> list[str]:
     if "skills" in data:
         errors.append("'skills' key: skills/ is scanned by default")
     if HANGUL_RE.search(json.dumps(data, ensure_ascii=False)):
-        errors.append("contains Hangul (spec L1)")
+        errors.append("contains Hangul (spec §6)")
     return [f"plugin-manifest.json: {e}" for e in errors]
 
 
@@ -369,7 +359,7 @@ def shipped_violations(files: dict[str, bytes]) -> list[str]:
             errors.append(f"{rel}: not UTF-8 text")
             continue
         if KO_DIR not in "/" + rel and HANGUL_RE.search(text):
-            errors.append(f"{rel}: Hangul outside references/ko/ (spec L1)")
+            errors.append(f"{rel}: Hangul outside references/ko/ (spec §6)")
     return errors
 
 
@@ -457,53 +447,100 @@ def zip_bytes(files: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
-def content_digest(files: dict[str, bytes]) -> str:
-    """sha256 over the plugin files minus the manifest, plus the OpenAI listing and assets,
-    so a version bump alone leaves it unchanged and any shipped change needs one."""
-    h = hashlib.sha256()
-    extra = {}
-    if OPENAI_DIR.is_dir():
-        interface, assets = openai_parts()
-        extra = {"openai:interface.json": json.dumps(interface, sort_keys=True).encode()}
-        extra.update({f"openai:{k}": v for k, v in assets.items()})
-    for rel, data in sorted({**files, **extra}.items()):
-        if rel != ".claude-plugin/plugin.json":
-            h.update(rel.encode() + b"\0" + data + b"\0")
-    return h.hexdigest()
+def _git(root: Path, *args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True)
 
 
-def _release_state(files: dict[str, bytes]) -> tuple[str, str, dict]:
-    version = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
+def git_base(root: Path = ROOT) -> tuple[str | None, str]:
+    """(base commit, "") or (None, why the bump check cannot run). The base is
+    `git merge-base HEAD origin/main`, or HEAD^1 when HEAD is on main: the branch main, or a
+    detached HEAD that origin/main contains (CI's checkout of a push or a tag)."""
     try:
-        recorded = json.loads(RELEASE.read_text(encoding="utf-8"))
+        top = _git(root, "rev-parse", "--show-toplevel")
     except FileNotFoundError:
-        recorded = {}
-    return version, content_digest(files), recorded
+        return None, "git not found"
+    if top.returncode != 0 or Path(top.stdout.decode().strip()).resolve() != root.resolve():
+        return None, f"{root} is not the top of a git work tree"
+    if _git(root, "rev-parse", "--verify", "--quiet", "origin/main^{commit}").returncode != 0:
+        return None, "no origin/main"
+    head = _git(root, "rev-parse", "HEAD").stdout.decode().strip()
+    mb = _git(root, "merge-base", "HEAD", "origin/main")
+    if mb.returncode != 0:
+        return None, "HEAD and origin/main have no merge base (a shallow clone needs fetch-depth: 0)"
+    base = mb.stdout.decode().strip()
+    branch = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD").stdout.decode().strip()
+    if base == head and branch in ("", "main"):  # HEAD is on main (or a tag of it): compare with its parent
+        parent = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^1")
+        if parent.returncode != 0:
+            return None, "HEAD is on main and has no parent in this clone"
+        base = parent.stdout.decode().strip()
+    return base, ""
 
 
-def _bump_error(version: str) -> str:
-    return f"skill files changed since plugin {version}: bump version in plugin-manifest.json, then run tools/package.py"
+def _shipped_sources(root: Path) -> list[str]:
+    """Paths under SOURCE_PATHS in the work tree, tracked or untracked but not ignored."""
+    out = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *SOURCE_PATHS)
+    paths = {p for p in out.stdout.decode().split("\0") if p}
+    return sorted(p for p in paths if (root / p).is_file() and "__pycache__" not in p and not p.endswith(".DS_Store"))
 
 
-def check_release(files: dict[str, bytes]) -> list[str]:
-    version, digest, recorded = _release_state(files)
-    if recorded.get("version") != version:
-        return [f"plugin-release.json records {recorded.get('version')!r}, plugin-manifest.json says {version!r}: run tools/package.py"]
-    if recorded.get("digest") != digest:
-        return [_bump_error(version)]
-    return []
+def changed_sources(root: Path, base: str) -> list[str]:
+    """Shipped source paths whose blob differs from base, or that exist on one side only. The work
+    tree is hashed by git, so its line-ending rules apply and uncommitted edits count."""
+    now_paths = _shipped_sources(root)
+    hashed = _git(root, "hash-object", "--stdin-paths", stdin="\n".join(now_paths).encode()).stdout.decode().split()
+    now = dict(zip(now_paths, hashed))
+    then = {}
+    for entry in _git(root, "ls-tree", "-r", "-z", base, "--", *SOURCE_PATHS).stdout.decode().split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            then[path] = meta.split()[2]
+    return sorted(p for p in set(now) | set(then) if now.get(p) != then.get(p))
 
 
-def record_release(files: dict[str, bytes]) -> list[str]:
-    version, digest, recorded = _release_state(files)
-    if recorded.get("version") == version and recorded.get("digest") != digest:
-        return [_bump_error(version)]
-    RELEASE.write_bytes((json.dumps({"version": version, "digest": digest}, indent=2) + "\n").encode())
-    return []
+def _git_text(root: Path, base: str, path: str) -> str | None:
+    out = _git(root, "show", f"{base}:{path}")
+    return out.stdout.decode("utf-8") if out.returncode == 0 else None
+
+
+def _skill_version(text: str | None) -> str | None:
+    try:
+        return None if text is None else frontmatter(text)[1].get("version")
+    except ValueError:
+        return None
+
+
+def check_release(root: Path = ROOT) -> list[str]:
+    """Changed shipped sources need a new plugin version, and a changed skill a new metadata.version."""
+    base, why = git_base(root)
+    if base is None:
+        print(f"NOTE version check skipped: {why}")
+        return []
+    changed = changed_sources(root, base)
+    if not changed:
+        return []
+    errors = []
+    short = base[:9]
+    version = json.loads((root / "plugin-manifest.json").read_text(encoding="utf-8")).get("version")
+    try:
+        base_version = json.loads(_git_text(root, base, "plugin-manifest.json") or "{}").get("version")
+    except json.JSONDecodeError:
+        base_version = None
+    if version == base_version:
+        errors.append(f"shipped files changed since {short} ({', '.join(changed[:5])}): "
+                      f"plugin version is still {version}; bump it in plugin-manifest.json")
+    for skill in sorted({p.split("/")[1] for p in changed if p.startswith("skills/") and p.count("/") >= 2}):
+        md = root / "skills" / skill / "SKILL.md"
+        if not md.is_file():
+            continue  # a removed skill has no version to bump
+        now = _skill_version(md.read_text(encoding="utf-8"))
+        if now == _skill_version(_git_text(root, base, f"skills/{skill}/SKILL.md")):
+            errors.append(f"skills/{skill}/ changed since {short}: metadata.version is still {now}; bump it in its SKILL.md")
+    return errors
 
 
 def check_generated(files: dict[str, bytes]) -> list[str]:
-    """plugins/dia/ and the zip match the source byte for byte (spec §12.1)."""
+    """plugins/dia/ and the zip match the source byte for byte (spec §9)."""
     errors = []
     out = PLUGINS / plugin_name()
     on_disk = {f.relative_to(out).as_posix(): f.read_bytes() for f in out.rglob("*") if f.is_file()} if out.is_dir() else {}
@@ -558,9 +595,10 @@ def main(argv: list[str]) -> int:
     errors = collect_errors(skills, files)
     if not errors:
         if check_only:
-            errors = check_release(files) + check_generated(files)
+            errors = check_release() + check_generated(files)
         else:
-            errors = record_release(files)
+            for w in check_release():
+                print("WARNING", w)  # the branch may build before its one version bump; --check fails on it
     for e in errors:
         print("ERROR", e)
     if errors:

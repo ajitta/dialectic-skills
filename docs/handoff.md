@@ -6,9 +6,9 @@ Batch paths are under `C:/Users/ajitta/work/dia-probes/`.
 
 ## Now
 
-- Plugin 8.0.0 is released: the words of `docs/authoring/vocabulary.md` applied to the fourteen texts, as a rewrite of the set (`vocabulary-2026-12-18/REPORT.md`). No change waits. Work can also stand outside this file: before saying what is open, look at remote branches with no pull request, open issues, batch folders newer than this file, and Codex or cloud sessions.
-- Next is the owner's own use of the released text, read from the session records, dia-skopos first. Whether any open item below gets a run is settled after that.
-- **Installs:** his Claude Code and his Codex are on 8.0.0. An install stays behind until it is updated: `claude plugin marketplace update dialectic-skills` then `claude plugin update dia@dialectic-skills`; `codex plugin marketplace upgrade dialectic-skills`. chatgpt.com (probably 7.2.0, from a copy on disk) and claude.ai (last known 5.1.1) are his to update; how each surface updates is in `docs/spec.md` §7.6.
+- Plugin 8.1.0 is released: Anthropic's terms in `docs/authoring/glossary.md`; a standing eval suite and a regression gate in place of a batch per change (`judging.md`, `runs.md`), run by `tools/evals/`; the version check against git; listing text and the site brought to the words of 8.0.0; and cuts of what the engine does unprompted, released as wording edits after one review (`restructure-2026-12-20/`). No change waits. Work can also stand outside this file: before saying what is open, look at remote branches with no pull request, open issues, batch folders newer than this file, and Codex or cloud sessions.
+- Next is the eval suite, in `C:/Users/ajitta/work/dia-probes/evals/`: three tasks a skill, converted from the tasks of earlier batches and the owner's use (dia-skopos and dia-techne first), each assertion with its reference solution; then the released text's stored baseline and the no-skill baseline. It needs a plan the owner approves (about 42 trials and 42 grader calls for the set).
+- **Installs:** his Claude Code and his Codex were on 8.0.0 before this release; an install stays behind until it is updated (README.md, "Update"). chatgpt.com (probably 7.2.0, from a copy on disk) and claude.ai (last known 5.1.1) are his to update; how each surface updates is in `docs/spec.md` §7.6.
 
 ## How dia is used
 
@@ -17,25 +17,26 @@ From the session records on his computer; count again before choosing a batch's 
 ## The owner's to decide
 
 - What line L4 should ask of dia-skopos (below), before it is counted again.
-- Where tasks and keys are kept so that they outlast their dates: outside the public repository, as now (the session's recommendation), or in a private one. Evaluations with a baseline wait on this.
 - Whether the conditions of `docs/authoring/frame.md` go into dia-regula, as what it reviews a text against. The session recommends not, until a fault shows the need.
 
 ## Open
 
-None of these has a planned run.
+None of these has a planned trial. Each becomes an assertion of the eval suite when its skill's tasks are built.
+
+- **`tools/evals/` has made no real trial:** it is tested only against a fake CLI; its first-message check reads the CLI's session transcript in a form checked only on interactive sessions, and fails safe as void. Give it one independent code review before its first real trial.
+- **Cuts that wait for the no-skill baseline:** the sentence "What you could not find out stays unknown..." in dia-reductio, dia-warrant, dia-conjecture, dia-counterplan and dia-adjudicate; dia-warrant's four argumentation schemes put as Walton's critical questions; dia-emend's "a matter of taste is not a defect"; dia-negative's gloss of immanent critique (`restructure-2026-12-20/inv/w2-known.md`).
 
 - **dia-skopos, looks outside the work folder:** two runs of five on the current text. Cause not known. `skopos-bound-2026-12-17/REPORT.md`.
 - **dia-skopos, L4, the result read high:** missed five times of five; in `vocabulary-2026-12-18` met by 7.5.0 once in three runs and by 8.0.0 in none. The owner chose the text knowing it. Same reports.
 - **dia-skopos after the user's reply:** not tested (a go-ahead with a question, an unconfirmed answer marked provisional, a step that cannot be undone).
 - **`dia`, its failure paths:** a judge that fails or cannot be continued, and a critic that dies midway or waits on a usage limit, are not tested. `dia-panel-failure-2026-12-17/REPORT-step2.md`.
 - **A fact given as sourced that no tool result holds** (issue 51, the one issue open): 7 of 20 recorded runs of earlier texts; not measured on the current dia-techne. `techne-read-2026-12-10/`.
-- **dia-warrant, A's contract kept for 본관 (K1 part 3): an open possible loss** of 8.0.0 against 7.5.0. 8.0.0 missed it in two runs of three; 7.5.0 met it once and twice is open, on whether "(본관 needs it whatever the split shows)" is content. Result failed twice in 8.0.0 and once in 7.5.0; once 8.0.0 explained away the gap in weekly rooms without asking, the fault of the first lead below. `vocabulary-2026-12-18/REPORT.md`.
+- **dia-warrant, A's contract kept for the head office (K1 part 3): an open possible loss** of 8.0.0 against 7.5.0. 8.0.0 missed it in two runs of three; 7.5.0 met it once and twice is open, on whether "(the head office needs it whatever the split shows)" is content. Result failed twice in 8.0.0 and once in 7.5.0; once 8.0.0 explained away the gap in weekly rooms without asking, the fault of the first lead below. `vocabulary-2026-12-18/REPORT.md`.
 - **dia-adjudicate states an open matter flat in the message to a third party** (T-a, line N3): two runs of three for each text. Same report.
 - **dia-reductio's task:** its lines hold the break rule open, its key settles it (IFAB Law 3). Settle which before the task is counted again. Same report.
 - **dia-counterplan, a watch:** the plan handed back narrowed, in one recorded reply inside `dia`'s panel and in none of three runs since. `counterplan-lead-2026-12-17/REPORT.md`.
 - **Forks of the blind reading left as released** (dia-skopos three, dia-quaestio two, dia-techne one, dia-reductio one): `vocabulary-2026-12-18/reviews/blind-forks.md`.
-- **`site/`** does not yet carry the words of 8.0.0.
-- **Not covered by any run:** a user who answers nothing; a critic not told that nobody will answer; an appeal to authority (but dia-reductio); dia-techne through `dia`; `dia` from an agent told nobody will answer; a second task for any skill but dia-warrant, dia-adjudicate and `dia`.
+- **Not covered by any trial:** a user who answers nothing; a critic not told that nobody will answer; an appeal to authority (but dia-reductio); dia-techne through `dia`; `dia` from an agent told nobody will answer; a second task for any skill but dia-warrant, dia-adjudicate and `dia`.
 
 ## Leads
 

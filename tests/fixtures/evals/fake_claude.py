@@ -1,0 +1,105 @@
+"""Offline stand-in for `claude -p`, for tests/test_evals.py: no network, no model.
+
+Stream mode (--output-format stream-json): records the user message in a session transcript under CLAUDE_CONFIG_DIR as
+the CLI does, emits an init event (the model asked for, plugin dia at the version of --plugin-dir, and `fake_env`, what
+it saw of its isolation), loads the skill the message starts with from the plugin folder by a Skill call, and ends with a
+result whose cost grows with each resumed turn. JSON mode (--output-format json): the grader when the prompt is a
+grading prompt (every assertion met, or FAKE_GRADER_VERDICT), else the simulated user, who says "I am not sure." until
+the conversation holds FAKE_USER_TURNS replies (default 2), then "Thanks, that settles it.".
+FAKE_BAD, a comma list, spoils the stream: synced, account, model, fail, noskill, version, otherskill.
+FAKE_WRITE names a file of the work folder to append a line to.
+"""
+import json
+import os
+import re
+import sys
+import uuid
+
+NL = "\n"
+
+
+def arg(name):
+    a = sys.argv
+    return a[a.index(name) + 1] if name in a else None
+
+
+def emit(ev):
+    sys.stdout.write(json.dumps(ev, ensure_ascii=False) + NL)
+
+
+def tool(name, inp, result):
+    tid = "toolu_" + uuid.uuid4().hex[:8]
+    emit({"type": "assistant", "parent_tool_use_id": None,
+          "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": inp}]}})
+    emit({"type": "user", "parent_tool_use_id": None,
+          "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": result}]}})
+
+
+def plain(prompt):
+    if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        print(json.dumps({"is_error": True, "result": "Not logged in"}))
+        return
+    if prompt.startswith("You grade one recorded run"):
+        section = prompt.split("## The assertions", 1)[-1]
+        ids = re.findall(r"^- id (\S+):", section, re.M)
+        verdict = os.environ.get("FAKE_GRADER_VERDICT", "met")
+        out = [{"id": i, "verdict": verdict, "quote": "fake quote"} for i in ids]
+        print(json.dumps({"result": "```json" + NL + json.dumps(out) + NL + "```", "total_cost_usd": 0.02}))
+        return
+    n = prompt.count("THE ASSISTANT:")
+    done = n >= int(os.environ.get("FAKE_USER_TURNS", "2"))
+    print(json.dumps({"result": "Thanks, that settles it." if done else "YOU: I am not sure.",
+                      "total_cost_usd": 0.01, "model": arg("--model"), "effort": arg("--effort")}))
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    message, plugin = arg("-p"), arg("--plugin-dir")
+    if arg("--output-format") == "json":
+        return plain(message)
+    bad = set(filter(None, os.environ.get("FAKE_BAD", "").split(",")))
+    config = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    resumed = arg("--resume")
+    session = resumed or str(uuid.uuid4())
+    log = os.path.join(config, "projects", "-fake-work", session + ".jsonl")
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    with open(log, "a", encoding="utf-8", newline=NL) as f:
+        f.write(json.dumps({"type": "user", "isSidechain": False, "sessionId": session,
+                            "message": {"role": "user", "content": [{"type": "text", "text": message}]}}) + NL)
+    with open(log, encoding="utf-8") as f:
+        turn = sum(1 for _ in f)
+    plugins, version = [], None
+    if plugin:
+        with open(os.path.join(plugin, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            version = json.load(f)["version"]
+        plugins.append({"name": "dia", "version": "0.0.0" if "version" in bad else version, "path": plugin})
+    if "synced" in bad:
+        plugins.append({"name": "notes@synced", "version": "1"})
+    settings = os.path.join(config, "settings.json")
+    emit({"type": "system", "subtype": "init", "session_id": session, "claude_code_version": "fake-1",
+          "model": "claude-other" if "model" in bad else arg("--model"), "plugins": plugins,
+          "skills": ["anthropic-skills:pdf"] if "account" in bad else [],
+          "fake_env": {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR",
+                                                       "ENABLE_CLAUDEAI_MCP_SERVERS", "TMP")},
+          "fake_token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
+          "fake_settings": open(settings, encoding="utf-8").read() if os.path.isfile(settings) else None,
+          "fake_args": sys.argv[1:]})
+    first = message.split()[0] if message.split() else ""
+    if plugin and turn == 1 and "noskill" not in bad:
+        path = os.path.join(plugin, "skills", first, "SKILL.md")
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                tool("Skill", {"skill": "dia:" + first}, f.read())
+    if "otherskill" in bad:
+        tool("Skill", {"skill": "simplify"}, "Loaded.")
+    if os.environ.get("FAKE_WRITE"):
+        with open(os.environ["FAKE_WRITE"], "a", encoding="utf-8") as f:
+            f.write("A line the fake added." + NL)
+    reply = "(fake reply %d to: %s)" % (turn, message[:40])
+    emit({"type": "assistant", "parent_tool_use_id": None, "message": {"content": [{"type": "text", "text": reply}]}})
+    emit({"type": "result", "subtype": "success", "is_error": "fail" in bad, "session_id": session, "result": reply,
+          "total_cost_usd": round(0.5 * turn, 2), "permission_denials": []})
+
+
+if __name__ == "__main__":
+    main()

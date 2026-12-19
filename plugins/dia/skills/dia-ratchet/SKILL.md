@@ -3,10 +3,10 @@ name: dia-ratchet
 description: Revises a target in rounds that move only on outside checks, so that the user knows which claims were checked. Use only when the message starts with dia-ratchet, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.0.0"
+  version: "6.1.0"
 ---
 
-Revise a target in rounds, changing it only where an outside check confirmed that it is wrong, so that the user can go on to use the target knowing which of the claims it depends on were checked and which were not. The rounds give the user what a rereading does not: every change rests on a source they can see, what a check upheld is locked against later rounds, and what no check could settle stays as drafted and is listed with what would settle it. The rounds stop when no check can move anything further, or as soon as anything regresses. A check settles only what you named, and an error you would make yourself is one you are unlikely to name, so the confirmed defects are a lower bound, and rounds that end with none confirmed do not show that the target is sound.
+Revise a target in rounds, changing it only where an outside check confirmed that it is wrong, so that the user can go on to use the target knowing which of the claims it depends on were checked and which were not. The rounds give the user what a rereading does not: every change rests on a source they can see, what a check upheld is locked against later rounds, and what no check could settle stays as drafted and is listed with what would settle it. The rounds stop when no check can move anything further, or as soon as anything regresses. The confirmed defects are a lower bound: rounds that confirm none do not show that the target is sound.
 
 ## What it works from
 
@@ -61,5 +61,4 @@ A thing is called verified only where an outside check settled it in this conver
 Hold the reply against each of these and fix what fails:
 
 - Every change shows its place, the original span, the revised span and the source that confirmed it.
-- Nothing is called verified that no outside check settled in this conversation.
 - The last line gives no judgment on the target.

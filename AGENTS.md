@@ -13,7 +13,7 @@ Where the truth is, in order of precedence:
 3. `docs/spec.md` holds the design in force (§3) and the package rules (§4 names, §6 language, §7 package format, §8 layout). Where it disagrees with 1 or 2, the skill or the code holds and the spec is corrected.
 4. `docs/handoff.md` holds the current state and what is open.
 
-Every document here says what holds now. The reason for a change goes in its commit and pull request; evidence from runs stays in the run's batch folder, outside the repository. Older texts and records are in git and are not instructions.
+Every document here says what holds now. The reason for a change goes in its commit and pull request; evidence from trials stays outside the repository, in the batch folder or the eval suite. Older texts and records are in git and are not instructions.
 
 ## What to read first
 
@@ -21,17 +21,18 @@ Every document here says what holds now. The reason for a change goes in its com
 |---|---|
 | say what is open, or start work on a skill | `docs/handoff.md` |
 | change a description, a reference or the packaging | the section of `docs/spec.md` |
-| write or edit a skill text | `docs/authoring/frame.md` and `vocabulary.md`, then `judging.md` beside them |
-| judge a reply, compare two texts, or plan or release a change to a skill | `docs/authoring/judging.md` |
-| plan, set up or read a run | `docs/authoring/runs.md`, with `judging.md` and `docs/handoff.md` |
+| write or edit a skill text | `docs/authoring/frame.md`, `glossary.md` and `vocabulary.md`, then `judging.md` beside them |
+| grade a trial, compare two texts, or plan or release a change to a skill | `docs/authoring/judging.md` |
+| plan, make or grade trials, or touch `tools/evals/` | `docs/authoring/runs.md`, with `judging.md` and `docs/handoff.md` |
 | change `site/` (a merge publishes it) | `docs/site/README.md`, then `DESIGN.md` and `PRODUCT.md` beside it |
 
 ## Commands
 
 ```bash
 python tools/package.py            # validate, then regenerate plugins/dia/ and both zips in releases/
-python tools/package.py --check    # validate; fail if the committed output lags the source
+python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
+python tools/evals/run.py <skill> <task> --text released|<rev> --trials N   # trials of the eval suite (tools/evals/README.md)
 ```
 
 Release: once the version bump is on `main` with green CI, push an annotated tag `vX.Y.Z`; `.github/workflows/release.yml` attaches both zips to the GitHub release.
@@ -49,19 +50,19 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - The table of contracts lives in `skills/dia/SKILL.md`, and `packaging/plugin-README.md` carries the same lines; a test holds them equal.
 - `plugins/dia/` and `releases/` are generated from `skills/`, `plugin-manifest.json` and `packaging/`. Edit the source, then regenerate; never edit generated output by hand.
 - A change to any shipped file (a skill file or `packaging/`) needs a new plugin `version` in `plugin-manifest.json`, and a changed skill also needs a new `metadata.version`.
-- To edit a skill again on an unreleased branch after its version bump: `tools/package.py` refuses, because `plugin-release.json` records the earlier digest, and with its output silenced the refusal is easy to miss. Delete `plugin-release.json`, rebuild, and confirm the new text is in `plugins/dia/` (grep or a hash) before any run, because runs load a copy of `plugins/dia/`, not `skills/`.
+- `tools/package.py --check` holds the rule above against `git merge-base HEAD origin/main`; the build only warns, so a branch bumps once and can be rebuilt after it. Trials load a copy that `tools/evals/run.py` builds from a committed revision, so commit a text before it is tried.
 - Text files use LF line endings (`.gitattributes`). On Windows, write files with LF explicitly.
 
 ## Changing a skill
 
-- No run and no change to a skill text without the owner's approval of a written plan. `docs/authoring/judging.md` says how a skill is judged and what each kind of change must show before it is released; an edit meant to change nothing a model does is not released by itself.
-- The engine of every run, reader, reviewer and simulated user is claude-opus-5-5.
+- No trial and no change to a skill text without the owner's approval of a written plan. `docs/authoring/judging.md` says how a skill is judged and what each kind of change must show before it is released.
+- The engine of every trial, grader, reviewer and simulated user is claude-opus-5-5.
 - Merging a new plugin version to `main` delivers it: every marketplace install updates to it. Say so when asking for the merge. The tag is a separate step and only attaches the zips.
 
 ## Review findings
 
 - Fix only a finding under which a model would act wrongly in an ordinary case. Report the others with the change and leave their text as it is.
-- Three things are not grounds for leaving a fault: that its harm is low or it shows only in some runs; that the behaviour was never run and no wrong act was seen; that an earlier decision made the text deliberate. Judge that decision on its merits.
+- Three things are not grounds for leaving a fault: that its harm is low or it shows only in some trials; that the behaviour was never tried and no wrong act was seen; that an earlier decision made the text deliberate. Judge that decision on its merits.
 - A fix that adds words names the words it removes, or says that it removes none and why the addition is still needed.
 - Ask a reviewer for what would harm the user or defeat the skill's purpose, a few findings at most, not for every condition lost.
 
@@ -71,6 +72,6 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - The owner writes in Korean; reply in Korean, briefly. Repository files are written in English.
 - The session owns the skills' outcome. Bring one whole plan with its decisions made, its reasons and its evidence, not a list of rulings for him to make, and hold your own work to the measure the skills are held to.
 - His answers in a design discussion are premises, not decisions: where your judgment finds a better way, propose it. His approval of a plan is what decides.
-- Runs, releases and every edit outside `docs/` wait for his approval of the plan. Reading files and preparing a plan need none. Under `docs/`, the spec and the handoff may be brought up to date with the skills without asking; the rules in `docs/authoring/judging.md` and `runs.md` change only with his word. An approval covers the step it was given for, not the next one.
-- Sub-agents for reviews and readings may run at the same time when each works alone, from its own brief and folder; a mend still goes back to the reviewer that found it. Use a workflow only when he asks for one.
+- Trials, releases and every edit outside `docs/` wait for his approval of the plan. Reading files and preparing a plan need none. Under `docs/`, the spec and the handoff may be brought up to date with the skills without asking; the rules in `docs/authoring/judging.md` and `runs.md` change only with his word. An approval covers the step it was given for, not the next one.
+- Subagents for reviews and gradings may run at the same time when each works alone, from its own brief and folder; a mend still goes back to the reviewer that found it. Use a workflow only when he asks for one.
 - Ask him for a fact only he holds (a preference, an account step, what he observed); never guess it.

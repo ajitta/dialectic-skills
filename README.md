@@ -125,13 +125,13 @@ skills/<skill>/                 source: plain skills (SKILL.md, references/, age
 plugin-manifest.json            source for .claude-plugin/plugin.json
 packaging/plugin-README.md      source for plugins/dia/README.md
 packaging/openai/               OpenAI directory listing fields and images
-plugin-release.json             content digest for the current version (not shipped)
 .claude-plugin/marketplace.json marketplace "dialectic-skills" -> ./plugins/dia
 plugins/dia/                    generated, shipped
 releases/dialectic-skills.zip   generated, shipped (top-level folder dia/)
 releases/dialectic-skills-openai.zip
                                 generated, OpenAI directory upload
 tools/package.py                validate and build (developer-only)
+tools/evals/                    run, grade and report trials of the eval suite (developer-only)
 tests/                          developer-only
 upstream/                       material the seven original skills were rebuilt from; never shipped
 docs/spec.md                    the package rules
@@ -142,7 +142,7 @@ docs/handoff.md                 the current state and what is open
 
 ```bash
 python tools/package.py            # validate, write plugins/dia/ and the zips
-python tools/package.py --check    # validate; fail if the committed output lags the source
+python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
 claude plugin validate --strict plugins/dia
 ```

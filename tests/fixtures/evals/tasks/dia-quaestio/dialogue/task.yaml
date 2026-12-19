@@ -1,0 +1,6 @@
+tools: chat
+cap: 4
+last_word: true
+end:
+  - "Thanks, that settles it."
+stop: "Let's stop here; please give me the record."

@@ -26,8 +26,7 @@ Desktop.ini
 .vscode/
 .idea/
 
-# Upstream snapshot zip (unpacked into upstream/installed/; spec §11)
-dialectic-skills-upstream.zip
+# Agent tool state
 /.serena/
 
 # Site design working files (taste-skill)

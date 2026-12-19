@@ -5,11 +5,11 @@ The words the skills and these documents use, one word for each concept. A skill
 Two kinds of term:
 
 - **The repository's terms** (§1, §2): the concepts the skills share or that collide between them.
-- **Terms of art** (§3): established words the engine already knows from its training. Where a skill describes such a concept at length, it uses the word instead and adds only what it does differently, because a known word carries the whole concept and steers by the meaning the model learned (dia-regula, Lead 4; the public guide, "write only what the model does not already know", `skill-guide.md` item 1).
+- **Terms of art** (§3): established words the engine already knows from its training. Where a skill describes such a concept at length, it uses the word instead and adds only what it does differently, because a known word carries the whole concept and steers by the meaning the model learned (dia-regula, Lead 4; the public guide's "concise is key", `glossary.md`).
 
-The rule of one term for each concept is the public guide's (`skill-guide.md` item 6) and dia-regula's Rule 4.
+The rule of one term for each concept is the public guide's (`glossary.md`, "consistent terminology") and dia-regula's Rule 4.
 
-Where Anthropic's own documentation names the same concept, its word is the term, and the Source column says so: the skill guide, the prompting guides, the Claude Code docs and the engineering posts on agents, context and evals, read on 2026-12-18. The engine has met those words in the harness it runs in. Where Anthropic's word names another concept, the term avoids it (§2, "Anthropic's words for other concepts").
+Where Anthropic's documentation names the same concept, its word is the term, and the Source column says so; those words and their meanings are in `glossary.md`. Where Anthropic's word names another concept, the term avoids it (§2).
 
 ## 1. Terms of the skills
 
@@ -21,19 +21,19 @@ Where Anthropic's own documentation names the same concept, its word is the term
 | request | what the user wrote, in their words | | Anthropic, "user request" |
 | task | the work the request asks for | job | plain English |
 | target | what a skill examines or revises. Each skill names its kind: claim, position, argument, plan, draft, idea, text | | the skills' own word |
-| goal | what is to be different once a piece of work or a thing is used: for the task, in the user's work; for a draft or a plan, in its reader or the world | result (as dia-skopos had it), outcome, what the plan is for, what the target is for | Anthropic, "your goals"; the owner's term document ("Goal") |
+| goal | what is to be different once a piece of work or a thing is used: for the task, in the user's work; for a draft or a plan, in its reader or the world | result, outcome, what the plan is for, what the target is for | Anthropic, "your goals" |
 | what rests on it | the decision, action, conclusion or thing built that will be based on a claim, a conclusion or a position, and can fall with it | what the conclusion has to carry, what the position is for, goal | dia-conjecture's phrase |
 | what the idea is for | the respondent's own reason for an idea, in any form, never inferred (dia-elenchus, dia-quaestio) | goal, which would make the skill ask for one | the skills' own phrase |
 | stated purpose | a purpose the target states for itself (dia-negative) | goal | the skill's own phrase |
-| interpretation | what you take the user or the target to mean beyond their words, given as yours | your reading, your inference | the owner's term document |
+| interpretation | what you take the user or the target to mean beyond their words, given as yours | your reading, your inference | plain English |
 | reading | one sense that words bear where they bear more than one | interpretation | plain English |
 | assumption | what is taken as true and not checked, by you or by the target: for a plan, what it needs to be true, including a fact only one source supports | | Anthropic, "assumption" |
 | output | everything a skill hands back: the reply, and anything it made or changed | result | Anthropic, "output format" |
-| reply | the message a skill returns | review (as dia-skopos had it), report | plain English |
+| reply | the message a skill returns | review, report | plain English |
 | result | what a piece of work, a tool run or a computation comes to (dia-techne: the answer the work reaches) | goal, output, verdict | Anthropic, "tool results" |
 | judgment | what a skill that examines a target concludes about it | verdict, result | the skills' own word |
-| verdict | the state a dialogue skill gives the idea at its end, one of a fixed set | result (as dia-elenchus had it), judgment | the skills' own word |
-| record | the account of a dialogue: given at its end, and from which it can be continued | brief (as dia-quaestio had it) | the skills' own word |
+| verdict | the state a dialogue skill gives the idea at its end, one of a fixed set | result, judgment | the skills' own word |
+| record | the account of a dialogue: given at its end, and from which it can be continued | brief | the skills' own word |
 | finding | an item a skill reports against the target | | Anthropic, "finding" (Claude Code best practices) |
 | defect | a place where the target is wrong, as a check showed | error | the skills' own word |
 | fault | what can be wrong with a thing under examination, shown or only suspected: in a target, the kinds a critic looks for (`dia`); in a skill, a wrong act seen in a run or in use (these documents) | defect, where a check showed it | plain English |
@@ -53,27 +53,26 @@ Where Anthropic's own documentation names the same concept, its word is the term
 
 ## 2. Terms of `dia` and of these documents
 
+The terms of evaluation (task, trial, transcript, assertion, grader, reference solution, baseline, regression and capability eval) are Anthropic's, in `glossary.md`.
+
 | Term | Meaning | Not used for it | Anthropic's word |
 |---|---|---|---|
-| critic | an agent that `dia` starts to look for one kind of fault in a target | reviewer | subagent; "reviewer subagent" |
-| judge | the agent that runs dia-adjudicate on the critics' reports | | "LLM judge" |
+| critic | an agent that `dia` starts to look for one kind of fault in a target | reviewer | subagent |
+| judge | the agent that runs dia-adjudicate on the critics' reports | | LLM judge |
 | report | what a critic returns, and what dia-adjudicate rules on | the findings of dia-regula | report |
 | brief | what `dia` hands an agent | the record of dia-quaestio | brief |
 | purpose | what a skill is for in every run: its opening paragraph | goal | |
 | the hold | holding back the course and the text to act on until the user has replied to the questions | | |
 | engine | claude-opus-5-5, the model every skill is written for and run on | | model |
-| released text | the skill text that users have now | baseline, old text | none (its "baseline" is the model without the skill) |
-| run, batch | one call of a skill on a task, recorded; the runs one plan makes | | trial; eval run |
-| task, first message, key, line | an evaluation: the work given, the message that starts it, what the reply should do, one item of that | | task (with its success criteria), reference solution or expected behavior, assertion |
-| reader, checker, auditor, reviewer | four jobs (`judging.md`, `runs.md`) | | grader (of code, a model or a person) |
-| outcome | what did happen after an output was used | goal | outcome (in evals: the final state of the environment at the end of a trial) |
-| success criteria | the states of an output that show work is done; no skill states them | criteria | success criteria |
+| released text | the skill text that users have now; its stored trials are the baseline of a release | old text | |
+| batch | the trials and readings one plan makes, kept in one folder | | |
+| reviewer | a subagent that reads a skill text, not a trial | grader | |
 
 **Anthropic's words for other concepts.** These are not used for the terms beside them:
 - *check*: in Claude Code's best practices, something run that comes back pass or fail, which is an outside check here; a check here is anything that can show a statement wrong.
-- *transcript*: in Anthropic's evals writing, the complete log of a trial; not the record of a dialogue.
-- *baseline*: the model's performance without the skill; not the released text.
-- *task* in evals includes its success criteria; here the task and its key are kept apart.
+- *transcript*: the complete record of a trial; not the record of a dialogue.
+- *outcome*: the final state a trial leaves; not the goal.
+- *success criteria*: the states of an output that show work is done; no skill states them, and the criteria of a review are the user's.
 
 ## 3. Terms of art
 

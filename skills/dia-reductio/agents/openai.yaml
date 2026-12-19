@@ -1,7 +1,7 @@
 interface:
   display_name: "Dia: Reductio"
-  short_description: "Strict reductio ad absurdum: listed premises to Q and not-Q"
-  default_prompt: "Use $dia:dia-reductio to test this claim by reductio: "
+  short_description: "Test a position against its own commitments"
+  default_prompt: "Use $dia:dia-reductio to test this position against its own commitments: "
 
 policy:
   allow_implicit_invocation: true

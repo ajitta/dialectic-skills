@@ -1,14 +1,22 @@
 """Developer-only checks for tools/package.py and the shipped output.
 
-Run: python -m unittest discover -s tests -v   (stdlib only; PyYAML is used when installed)
+Run: python -m unittest discover -s tests -v   (stdlib only; PyYAML is used when installed;
+the version check runs on a throwaway git repository and is skipped without git)
 """
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import io
+import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -33,17 +41,22 @@ class TestSource(unittest.TestCase):
         self.assertEqual(pkg.collect_errors(self.skills, self.files), [])
 
     def test_committed_output_is_current(self):
-        self.assertEqual(pkg.check_release(self.files) + pkg.check_generated(self.files), [])
+        self.assertEqual(pkg.check_generated(self.files), [])
 
-    def test_skills_match_expected_table(self):
-        self.assertEqual(sorted(s.name for s in self.skills), sorted(pkg.EXPECTED_IMPLICIT))
-
-    def test_implicit_invocation_table(self):
-        got = {s.name: pkg.openai_policy(s) for s in self.skills}
-        self.assertEqual(got, pkg.EXPECTED_IMPLICIT)
+    def test_versions_bumped_since_base(self):
+        self.assertEqual(pkg.check_release(), [])
 
     def test_no_upstream_in_shipped(self):
         self.assertFalse([k for k in self.files if k.startswith("upstream/") or "/upstream/" in k])
+
+    def test_no_tools_or_tests_in_shipped(self):
+        # the shipped maps are built from skills/, the manifest and packaging/ only
+        for files in (self.files, pkg.openai_files(self.files)):
+            for rel in files:
+                self.assertFalse(rel.startswith(("tools/", "tests/")) or "/tools/" in rel or "/tests/" in rel, rel)
+                self.assertIn(rel.split("/")[0], {".claude-plugin", ".codex-plugin", "README.md", "skills", "assets"}, rel)
+                if rel.startswith("skills/"):
+                    self.assertTrue((ROOT / rel).is_file(), rel)
 
     def test_shipped_files_are_lf(self):
         for f in (ROOT / "plugins" / "dia").rglob("*"):
@@ -59,13 +72,12 @@ class TestSource(unittest.TestCase):
             data, _, _ = pkg.frontmatter(text)
             self.assertEqual(fm["description"], data["description"], s.name)
             oy = yaml.safe_load((s / "agents" / "openai.yaml").read_text(encoding="utf-8"))
-            self.assertEqual(oy["policy"]["allow_implicit_invocation"], pkg.EXPECTED_IMPLICIT[s.name])
+            self.assertEqual(oy["policy"]["allow_implicit_invocation"], pkg.openai_policy(s), s.name)
             self.assertTrue(oy["interface"]["default_prompt"].startswith(f"Use $dia:{s.name} "))
 
 
 class TestRules(unittest.TestCase):
     def test_short_description_length(self):
-        import shutil, tempfile
         with tempfile.TemporaryDirectory() as d:
             s = Path(d) / "dia-emend"
             shutil.copytree(ROOT / "skills" / "dia-emend", s)
@@ -77,10 +89,18 @@ class TestRules(unittest.TestCase):
         errs = pkg.validate_names(["dia-emend", "dia-emend-loop"])
         self.assertTrue(any("prefix" in e for e in errs))
         # the caller is a first word of its own, so it is not a prefix of the thirteen
-        self.assertFalse([e for e in pkg.validate_names(sorted(pkg.EXPECTED_IMPLICIT)) if "prefix" in e])
+        self.assertFalse([e for e in pkg.validate_names(list(pkg.SKILL_NAMES)) if "prefix" in e])
+
+    def test_implicit_invocation_is_true(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = Path(d) / "dia-emend"
+            shutil.copytree(ROOT / "skills" / "dia-emend", s)
+            self.assertFalse([e for e in pkg.validate_skill(s) if "allow_implicit_invocation" in e])
+            y = s / "agents" / "openai.yaml"
+            y.write_text(y.read_text(encoding="utf-8").replace("allow_implicit_invocation: true", "allow_implicit_invocation: false"), encoding="utf-8", newline="\n")
+            self.assertTrue(any("allow_implicit_invocation" in e for e in pkg.validate_skill(s)))
 
     def test_metadata_holds_the_version_only(self):
-        import shutil, tempfile
         with tempfile.TemporaryDirectory() as d:
             s = Path(d) / "dia-emend"
             shutil.copytree(ROOT / "skills" / "dia-emend", s)
@@ -115,9 +135,12 @@ class TestRules(unittest.TestCase):
         self.assertEqual(len(errs), 2, errs)  # unknown dia-b; the old name on line 1; a URL is no reference
 
     def test_retired_names(self):
-        for old in ("dia-confirm", "dia-intent", "dia-brainstorm", "dia-refine", "dia-instruct", "dia-menu", "dia-router", "dia-panel"):
+        for old in ("self-refine", "negative-dialectics"):
             errs = pkg.crossref_violations({"skills/dia-a/SKILL.md": f"run {old} first".encode()}, ["dia-a"])
             self.assertEqual(errs, [f"skills/dia-a/SKILL.md:1: old skill name {old!r}"])
+        # a retired dia- name is no skill, so it is caught as unknown
+        errs = pkg.crossref_violations({"skills/dia-a/SKILL.md": b"run dia-refine first"}, ["dia-a"])
+        self.assertEqual(errs, ["skills/dia-a/SKILL.md:1: unknown skill 'dia-refine'"])
 
     def test_every_description_is_gated(self):
         for s in pkg.skill_dirs():
@@ -148,7 +171,7 @@ class TestRules(unittest.TestCase):
         rows = self._contract_table(body)
         self.assertEqual(rows, self._contract_table(readme))
         names = [r.split("|")[1].strip() for r in rows[2:]]
-        self.assertEqual(sorted(names), sorted(set(pkg.EXPECTED_IMPLICIT) - {pkg.CALLER}))
+        self.assertEqual(sorted(names), sorted(set(pkg.SKILL_NAMES) - {pkg.CALLER}))
         self.assertNotRegex(body, pkg.MENU_NUMBER_RE)
 
     def test_no_skill_names_another(self):
@@ -170,13 +193,19 @@ class TestRules(unittest.TestCase):
     def test_docs_name_only_working_forms(self):
         self.assertEqual(pkg.docs_violations(pkg.doc_files()), [])
         self.assertEqual(set(pkg.doc_files()), set(pkg.DOC_PATHS))
-        bad = ["`dia-intent` is now `dia-skopos`", "send `dia refine \u2026`", "a code (`dia red \u2026`)", "`dia 3 reasons \u2026`",
-               "the form `dia <number> <request>`", "Short codes were removed", "menu numbers stopped in 2.13.0", "\uc9e7\uc740 \ucf54\ub4dc", "\uba54\ub274 \ubc88\ud638", "\u77ed\u3044\u30b3\u30fc\u30c9", "\u30e1\u30cb\u30e5\u30fc\u756a\u53f7", "\u7b80\u77ed\u4ee3\u7801", "\u83dc\u5355\u7f16\u53f7", "a three-letter code", "the code `dia int \u2026`", "dia-refine\uc744 \uc4f0\uba74", "dia-instruct\u306e\u30eb\u30fc\u30eb", "dia 3", "dia 12 items", "`dia-router` picks one"]
-        for line in bad:
-            self.assertEqual(len(pkg.docs_violations({"README.md": line.encode()})), 1, line)
-            self.assertEqual(len(pkg.docs_violations({"site/index.html": line.encode()})), 1, line)
-        ok = ["`dia menu` lists the skills", "`dia reductio \u2026` or `dia dia-reductio \u2026`", "`dia negative feedback on my draft?`", "`dia ratchet --max 2 <draft>`",
-              "three letters, no hyphen", "> \"against the dia-instruct rules\"", "`dia-regula` reads a prompt", "media consumption", "`dia redo the outline`", "dia 2.16.0 adds a skill", "dia 12.5 is not a release", "`dia interview notes into themes`"]
+        bad = {  # each line, with the kinds of fault it holds
+            "`dia-intent` is now `dia-skopos`; send `dia refine \u2026`": ["former skill name"],
+            "the code `dia red \u2026` or the form `dia <number> <request>`": ["three-letter code", "number after dia"],
+            "Short codes and \uba54\ub274 \ubc88\ud638 were removed": ["wording about a removed form"],
+        }
+        for line, kinds in bad.items():
+            for rel in ("README.md", "site/index.html"):
+                errs = pkg.docs_violations({rel: line.encode()})
+                self.assertEqual([k for k in kinds if any(f": {k} " in e for e in errs)], kinds, (line, errs))
+                self.assertEqual(len(errs), len(kinds), (line, errs))
+        self.assertEqual(len(pkg.docs_violations({"README.ko.md": "\uc9e7\uc740 \ucf54\ub4dc".encode()})), 1)
+        ok = ["`dia reductio \u2026` or `dia dia-reductio \u2026`", "dia 2.16.0 adds a skill; `dia redo the outline` on media",
+              "> \"against the dia-instruct rules\""]
         self.assertEqual(pkg.docs_violations({"README.md": "\n".join(ok).encode()}), [])
         self.assertEqual(len(pkg.docs_violations({"site/index.html": b"> dia-instruct"})), 1)  # the quote exemption is for Markdown
 
@@ -198,8 +227,100 @@ class TestZip(unittest.TestCase):
             self.assertIn("dia/.claude-plugin/plugin.json", zf.namelist())
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+@unittest.skipIf(shutil.which("git") is None, "git not installed")
+class TestReleaseCheck(unittest.TestCase):
+    """check_release on a throwaway repository: main, origin/main, and a branch from it."""
+
+    ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+
+    def setUp(self):
+        self._env = unittest.mock.patch.dict(os.environ, self.ENV)
+        self._env.start()
+        self.addCleanup(self._env.stop)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.git("init", "-q", "-b", "main")
+        self.write(".gitattributes", "* text=auto eol=lf\n")
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.0"}))
+        for skill in ("dia-a", "dia-b"):
+            self.skill(skill, "1.0.0")
+        self.write("packaging/plugin-README.md", "readme\n")
+        self.write("docs/notes.md", "notes\n")
+        self.commit("release 1.0.0")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "work")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def write(self, rel, text):
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).write_bytes(text.encode())
+
+    def skill(self, name, version, body="body\n"):
+        self.write(f"skills/{name}/SKILL.md", f'---\nname: {name}\nmetadata:\n  version: "{version}"\n---\n{body}')
+
+    def commit(self, msg):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--no-verify", "-m", msg)
+
+    def errors(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            errs = pkg.check_release(self.root)
+        self.assertNotIn("skipped", out.getvalue())
+        return errs
+
+    def test_unchanged_or_docs_only_passes(self):
+        self.assertEqual(self.errors(), [])
+        self.write("docs/notes.md", "more notes\n")
+        self.write("packaging/plugin-README.md", "readme\r\n")  # line endings alone are no change
+        self.assertEqual(self.errors(), [])
+
+    def test_changed_skill_needs_both_versions(self):
+        self.write("skills/dia-a/references/new.md", "x\n")  # untracked files count
+        errs = self.errors()
+        self.assertEqual(len(errs), 2, errs)
+        self.assertIn("plugin version is still 1.0.0", errs[0])
+        self.assertIn("skills/dia-a/ changed", errs[1])
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.1.0"}))
+        self.assertEqual([e[:21] for e in self.errors()], ["skills/dia-a/ changed"])
+        self.skill("dia-a", "1.1.0")
+        self.assertEqual(self.errors(), [])
+        self.commit("bump")
+        self.skill("dia-a", "1.1.0", "body edited again\n")  # a second edit after the bump needs nothing more
+        self.assertEqual(self.errors(), [])
+
+    def test_packaging_needs_the_plugin_version_only(self):
+        self.write("packaging/plugin-README.md", "readme changed\n")
+        self.commit("listing")
+        errs = self.errors()
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("packaging/plugin-README.md", errs[0])
+
+    def test_on_main_compares_with_the_parent(self):
+        self.git("checkout", "-q", "main")
+        self.skill("dia-b", "1.0.0", "changed\n")
+        self.commit("unbumped change on main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual(len(self.errors()), 2)
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.1.0"}))
+        self.skill("dia-b", "1.1.0", "changed again\n")
+        self.commit("bumped change on main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual(self.errors(), [])
+
+    def test_skipped_without_origin_main_or_git(self):
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.skill("dia-a", "1.0.0", "changed\n")
+        for root in (self.root, self.root / "skills"):  # no origin/main; not the top of a work tree
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(pkg.check_release(root), [])
+            self.assertIn("version check skipped", out.getvalue())
 
 
 class TestReadmeTranslations(unittest.TestCase):
@@ -306,3 +427,7 @@ class TestDirectoryPackages(unittest.TestCase):
         for field in ("shortDescription", "category", "defaultPrompt"):
             self.assertTrue(any(field in e for e in errs), (field, errs))
         self.assertTrue(pkg.validate_openai_interface(dict(interface, logo="./assets/missing.svg"), assets))
+
+
+if __name__ == "__main__":
+    unittest.main()

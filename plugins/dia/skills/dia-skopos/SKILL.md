@@ -3,10 +3,10 @@ name: dia-skopos
 description: Before any work, shows what is being asked for and the goal it is for, and lets the user choose which of the two is the request. Use only when the message starts with dia-skopos, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "8.0.0"
+  version: "8.1.0"
 ---
 
-A request names a thing to make. Behind it stands a goal in the user's own work, and the two can come apart, as in the XY problem: the thing can be made well and still not bring the goal about. This skill puts both in front of the user before anything is made, so that they see where your interpretation departs from their words and decide which of the two the work is for.
+A request names a thing to make. Behind it stands a goal in the user's own work, and the two can come apart, as in the XY problem. This skill puts both in front of the user before anything is made, so that they see where your interpretation departs from their words and decide which of the two the work is for.
 
 ## What it works from
 

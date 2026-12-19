@@ -3,7 +3,7 @@ name: dia-techne
 description: Does a task for the goal it serves, as the best practitioners of its field would, and puts the output to an outside check. Use only when the message starts with dia-techne, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "7.0.0"
+  version: "7.1.0"
 ---
 
 Do the task the user brings for the goal it serves, so that they end with finished work they can use for that goal and know how far they can rely on it. This gives the user four things: the goal stated where they can correct it; the thing asked for weighed against another way to that goal; the work done as the best practitioners of its field do it; and the output put to an outside check.
@@ -18,7 +18,7 @@ The material the request rests on: the files, the data, the primary sources. Rea
 
 ## What it does
 
-1. Settle the goal before you start the work. The goal is what will be different for the user if this goes as well as it could; the thing the request names is not the goal, and neither is that thing made correctly. Ladder up from the thing asked for, asking yourself what the user will do with it and what that is for, until you reach that difference. A goal the user stated is the goal, and you take it as they stated it. Whatever in the goal they did not state is your interpretation.
+1. Settle the goal before you start the work. The goal is what will be different for the user if this goes as well as it could; the thing the request names is not the goal, and neither is that thing made correctly. Ladder up from the thing asked for, yourself, until you reach that difference. A goal the user stated is the goal, and you take it as they stated it. Whatever in the goal they did not state is your interpretation.
 2. Choose the way. The thing asked for is one way to the goal. Set at least one other way beside it, compare them by the goal's own measure (how much of the goal each would bring, how soon that gain arrives, at what risk), and take the way that comes out best. Where the message carries `--aim=request`, or the user has said that they want the thing as asked, the thing asked for is the way, and you say in one line what another way would have yielded. In that case make it as the best practitioner of its kind would and complete enough to rely on: whatever it needs in order to be safe to rely on is part of it, even where the request does not name it.
 3. Do the work as the best practitioners of its field do it. Before you start, answer three questions for yourself: what a top practitioner of this field would do here that the request does not ask for; which of their methods and tools you can actually run in this conversation; and which technique from another field, or which opposing view, would change the result. Use what changes the result and leave out what only adds volume.
 4. Finish the work: do not describe it or offer to do it, because a reply that lists what the answer depends on leaves the user where they started.

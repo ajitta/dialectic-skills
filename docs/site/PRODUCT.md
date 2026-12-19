@@ -2,8 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Written by `impeccable init` without an interview: nobody was available to answer questions in this
-> run. Facts below come from `README.md`, `packaging/openai/interface.json`, `plugin-manifest.json` and
+> Facts below come from `README.md`, `packaging/openai/interface.json`, `plugin-manifest.json` and
 > `docs/spec.md`. Anything marked **(inferred)** is a reading of those files, not an owner answer;
 > confirm or correct it before relying on it.
 
@@ -17,7 +16,7 @@ web
   something before they act on it. The page addresses them directly and says no background in
   philosophy is needed, so the primary reader is not assumed to be a developer. **(inferred from
   `site/index.html`)**
-- Claude Code and Codex CLI users who install from the command line. **(inferred from the Quick start
+- Claude Code and Codex CLI users who install from the command line. **(inferred from the Install
   order in README)**
 - The job on the project page: understand what the skills do, pick one, install `dia` on the
   surface they use, and know how to start a skill there. **(inferred)**
@@ -51,7 +50,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 - Where you install decides where dia shows up: web installs follow the account to mobile; desktop
   installs stay on that computer.
 - A skill starts on its full name as the first word of a message, or by explicit selection
-  (`/dia:dia-<x>`, `/dia-<x>` on Claude mobile, `$dia:dia-<x>` on Codex, `@dia-<x>` on ChatGPT). `dia` alone
+  (`/dia:dia-<x>`, `$dia:dia-<x>` on Codex, `@dia-<x>` on ChatGPT). `dia` alone
   loads what each skill needs and returns; `dia` with a target has it criticised by
   independent agents (the critics the user names, or three by default) and the reports judged by a
   separate one. A request in plain words starts no skill.

@@ -6,7 +6,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 
 ## 1. Summary
 
-`dialectic-skills` packages thirteen reasoning-and-review skills and `dia`, the one skill that calls them, as one plugin installed under the name `dia`. The shipped package contains instructions only: Markdown, YAML and JSON. Build and validation scripts exist only in the repository, for the developer.
+`dialectic-skills` packages thirteen reasoning-and-review skills and `dia`, the one skill that calls them, as one plugin installed under the name `dia`. The shipped package contains instructions only: Markdown, YAML and JSON, and the two listing images of the OpenAI zip. Build and validation scripts exist only in the repository, for the developer.
 
 ## 2. Goals
 
@@ -19,7 +19,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 
 1. **A skill is a function.** Each of the thirteen opens with its purpose and is written in one order: what it is for, what it works from, what it does, what it returns. It names no other dia skill, hands nothing over and reads no other skill's state. Given the same input, it does the same thing wherever it is called. "No hidden state" binds the writer, not the model: the text assumes nothing that exists in only one place, and the model uses every piece of context it has.
 2. **Input is the source itself.** What a skill works from is stated as sources: the target's own text, the user's own words, the files and data. No skill carries sentences that validate its input, because a skill can catch only a hole it can see, and the costly hole (a summary in place of the original) cannot be seen from inside. Holes are closed on the calling side, by `dia`.
-3. **Written from the purpose.** A text is written from its skill's purpose at the level of judgment the engine has, not grown case by case. No text holds protection of files, data or accounts; limits on sending or installing; paragraphs for a particular caller; or a skill starting agents or second runs of its own. What was taken out on these grounds stays out: dia-skopos's stop before changing what the request does not point to, dia-techne's backup copy of a file, dia-emend's case of no draft, dia-negative's `--target`, dia-adjudicate's second run in a separate agent, dia-regula's review by a sub-agent, dia-warrant's questioning mode, a menu of skills, and the panel's workflows. Labelled parts and fixed forms are judged by `docs/authoring/frame.md`, conditions 7 and 9. A fault a run shows is changed at its cause in the design, or left and reported; it is never met with a sentence for its case.
+3. **Written from the purpose.** A text is written from its skill's purpose at the level of judgment the engine has, not grown case by case. No text holds protection of files, data or accounts; limits on sending or installing; paragraphs for a particular caller; or a skill starting agents or second runs of its own. What was taken out on these grounds stays out (`docs/authoring/frame.md`, "Not to be proposed again"). Labelled parts and fixed forms are judged by `docs/authoring/frame.md`, conditions 7 and 9. A fault a run shows is changed at its cause in the design, or left and reported; it is never met with a sentence for its case.
 4. **Invocation is the description's gate.** `disable-model-invocation` and `allow_implicit_invocation: false` are not used, because a session that no longer knows what a skill needs cannot hand a hidden skill to an agent. Every description is one line of what the skill does, then the gate (§7.2).
 5. **`dia` is the one skill that calls.** It holds the contract of each of the thirteen (what to hand it, what it returns, whether it needs someone who answers), the rules for handing work to an agent, and one procedure: the critics the user names, or three chosen by where the target could be wrong, in independent agents, then dia-adjudicate once in an agent of its own on the reports that come back. A critic that fails a second try is named as missing, to the judge and to the user, and the procedure finishes without it; with no target in hand, `dia` asks for it. Where the user can reply, the judge's respondent is the user: the judge is not told that nobody will answer, and what the user says to its reply goes to it whole. (Told that nobody will answer, the judge holds nothing back from a user who could have answered.) The thirteen do not know `dia`. It is instructions only.
 6. **Skills that hold a dialogue** (dia-skopos, dia-elenchus, dia-quaestio) take their respondent's answers as input, and the respondent may be a person or an agent. A dialogue is continued by calling the skill again with the record so far and the new answer.
@@ -27,10 +27,9 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 8. **What runs showed is kept.** A text written from the purpose alone loses behaviour that runs put into the text it replaces, so each such behaviour is carried or its dropping named (`docs/authoring/frame.md`). What the texts carry from runs, with the reason:
    - dia-elenchus keeps its stance, its six steps and its patterns reference.
    - The five skills that judge and then ask the user say at once what the evidence in hand settles. Where they put questions to the user, they hold back a way out, a course and the text to act on until the user has replied, because what is handed over beside open questions gets used before the answers come. With no question put nothing is held, and an agent told that nobody will answer gets everything at once.
-   - The condition that releases a thing is a fact of the conversation (the user has replied) and stands in each sentence that orders the act. Keyed to a judgment ("as far as it turns on those questions"), or stated away from the sentence it gates, it does not hold. Keyed to the model's own asking ("when you put no question") it can be met by not asking; dia-warrant's form, "when nothing is open that a person could answer", is the one to write.
+   - The condition that releases a thing is worded by `docs/authoring/frame.md`, conditions 2 and 8; dia-warrant's form, "when nothing is open that a person could answer", is the one to write.
    - What they hand over while a question is still open carries that question as a condition, written into the step of the course or the sentence of the made thing that depends on its answer. A list of open questions beside the thing is left behind when the thing is used.
-   - The text to act on is defined by its use: the text the user needs in order to act, so a message to a third person falls under the hold.
-   - dia-skopos looks for two needs of the goal that pull against each other in the user's work, and puts the pair, with its cost, to the user. Without that order the pair went unsaid (`skopos-tension-2026-12-11/REPORT.md` in the batch folders).
+   - dia-skopos looks for two needs of the goal that pull against each other in the user's work, and puts the pair, with its cost, to the user.
    - A question is glossed with what its answer settles. Glossed with what it decides, it carries courses by case under the questions.
    - dia-warrant alone names a second place for an open point, a text to act on that puts it to whoever holds the answer. What is open goes to the user first, and that text is written only once the user has replied, since a first reply that asks the user nothing has nothing to hold.
 9. **A text is written in the engine's own words:** the method whole, in the wording the engine acts on most surely, in the frame of `docs/authoring/frame.md`.
@@ -126,12 +125,11 @@ dialectic-skills/
 │       ├── references/*.md          optional
 │       └── agents/openai.yaml
 ├── plugin-manifest.json             source for the plugin manifests
-├── plugin-release.json              digest record for the current version (not shipped)
 ├── packaging/                       source: plugin README, OpenAI listing fields and images
 ├── .claude-plugin/marketplace.json  marketplace "dialectic-skills" -> ./plugins/dia
 ├── plugins/dia/                     generated, shipped (committed)
 ├── releases/                        generated, shipped (committed): both zips
-├── tools/package.py, tests/         developer-only
+├── tools/package.py, tools/evals/, tests/  developer-only
 ├── upstream/                        read-only provenance, never shipped
 ├── docs/                            this specification, the handoff, authoring/ (how a skill text is written, judged and run), the site's design notes; never shipped
 ├── site/                            project page (GitHub Pages)
@@ -141,14 +139,14 @@ dialectic-skills/
 
 ## 9. Verification
 
-`python tools/package.py --check`, `python -m unittest discover -s tests -v` and `claude plugin validate --strict plugins/dia` pass before a release; CI runs all three. Together they check:
+`python tools/package.py --check`, `python -m unittest discover -s tests -v`, `claude plugin validate --strict plugins/dia` and `claude plugin validate --strict .` (the marketplace) pass before a release; CI runs all four, with the Claude Code CLI pinned in `check.yml` and raised on purpose. Together they check:
 
-- the frontmatter keys, the name and the description length (§7.2), and that `metadata` holds the version only;
-- that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
+- the frontmatter keys, the name and the description length (§7.2), that `metadata` holds the version only, and that every skill allows implicit invocation (§7.3);
+- that the skills are the fourteen of §4, that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
 - that only `dia` names another skill;
-- the Hangul boundary (§6) and the forbidden paths and files (§7.1);
+- the Hangul boundary (§6) and the forbidden paths and files (§7.1), and that nothing under `tools/` or `tests/` is shipped;
 - that `plugins/dia/` and both zips match the source byte for byte (the zips are reproducible: fixed timestamps and modes, LF line endings, stored entries);
-- that changed shipped files come with a new plugin `version`, because Claude Code updates an installed plugin only when its version changes;
+- that, against `git merge-base HEAD origin/main` (or `HEAD^1` on `main`), changed shipped sources (`skills/`, `packaging/`, `plugin-manifest.json`) come with a new plugin `version`, because Claude Code updates an installed plugin only when its version changes, and each changed skill with a new `metadata.version`; without git or `origin/main` this check is skipped with a notice;
 - that every description carries its gate, that the table of contracts in `dia` and in the plugin README are one table, and that `README.ko.md` keeps `README.md`'s structure;
 - that the READMEs, the site and the manifests name no retired form.
 

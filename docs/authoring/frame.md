@@ -1,6 +1,6 @@
 # Writing a skill text
 
-Read this before a skill text is written anew or edited. Every sentence a model reads is written in the wording that the engine (claude-opus-5-5) understands and acts on most surely, in the terms of `vocabulary.md`, and held against the public guide (`skill-guide.md`). A text written anew is written whole, not patched, and released by the rule "A rewrite" in `judging.md`. An edit keeps the conditions below and is released by its own kind there. The current texts are written this way; read one beside this file.
+Read this before a skill text is written anew or edited. Every sentence a model reads is written in the wording that the engine (claude-opus-5-5) understands and acts on most surely, in the terms of `vocabulary.md`, and held against Anthropic's guides (`glossary.md`). A text written anew is written whole, not patched, and released by the rule "A rewrite" in `judging.md`. An edit keeps the conditions below and is released by its own kind there. The current texts are written this way; read one beside this file.
 
 ## The frame
 
@@ -22,9 +22,9 @@ They come from runs (`docs/spec.md` §3 item 8).
 1. **Carry every behaviour that runs put into the released text**, or name its dropping with the reason. Read the skill's records first: its batch reports (`C:/Users/ajitta/work/dia-probes/INDEX.md`), spec §3 item 8, and `git log -S"<its words>"` for where a sentence came from.
 2. **A condition that holds a thing back or releases it is a fact of the conversation** (the user has replied; you were told that nobody will answer), **and it stands in the sentence that orders the act.** A sentence that points to "the condition below" does not hold. A sentence that only forbids leaves the handover unordered: say when the thing is given as well as when it is not.
 3. **State a rule once.** The same rule in other words in a second place is a second rule, and a reader finds the case where the two disagree. The check before return repeats no rule of the method in new words.
-4. **Define a thing that is held or given, and define it by its use.** The text to act on (then "the corrected wording"), defined as the target's changed text, let a message to a third person fall outside the hold; defined as the text the user needs in order to act, it falls inside.
-5. **A definition does not repeat what another part already has to give.** "The course" defined as use it, change it or set it aside was the judgment, which the first reply owes at once.
-6. **Say where a condition goes.** A blind reader did not understand "written in as its condition"; "into the step or sentence that depends on its answer" was read one way.
+4. **Define a thing that is held or given, and define it by its use.** The text to act on is the text the user needs in order to act, so a message to a third person falls inside the hold.
+5. **A definition does not repeat what another part already has to give.**
+6. **Say where a condition goes:** into the step or the sentence that depends on its answer.
 7. **No condition that printing a line can meet.** Not "may pass if marked", and not a closing sentence to "say so".
 8. **Key a condition to the matter, not to what the model did.** "Where you put none" is met by not asking; "where there is nothing only they can answer" is not.
 9. **A numbered order of the reply makes slots, and a model fills an empty slot.** Say for each part when it is absent. Keep an order only where it does work (in the five skills that judge and then ask, it holds the course behind the questions; spec §3 item 7).
@@ -33,8 +33,8 @@ They come from runs (`docs/spec.md` §3 item 8).
 
 Each was refuted from the records or decided on purpose. A run on the engine that shows otherwise is new evidence; reading alone is not.
 
+- Bringing back what spec §3 item 3 took out of the texts: dia-skopos's stop before changing what the request does not point to, dia-techne's backup copy of a file, dia-emend's case of no draft, dia-negative's `--target`, dia-adjudicate's second run in a separate agent, dia-regula's review by a sub-agent, dia-warrant's questioning mode, a menu of skills, and the panel's workflows.
 - Swapping one word for another where they name different concepts: the words in a text change what a model does (one word, "decides" for "settles", changed what a reply held back). `vocabulary.md` keeps such concepts apart.
-- Releasing an edit that changes no behaviour on one review: readers of one model miss the same things, and a loss would seldom be seen in use.
 - dia-skopos stating success criteria for the work it proposes: review lines that settled the work became limits on it in five runs of five.
 - dia-techne dropping "how soon" (it is when the gain arrives, part of the goal's measure), choosing the way by what can be checked (it deepens a recorded fault), or stating beforehand what the output must hold (no difference in three runs).
 - dia-regula widening Rule 2 to restrictions, or making a goal that names the output a new kind of breach (it would report every dia skill).
@@ -45,7 +45,7 @@ Each was refuted from the records or decided on purpose. A run on the engine tha
 
 ## Leads, not proposed
 
-Noted from the essay and the review, with no fault seen; each waits for a run that shows a fault or a change of the skill it touches.
+Noted from reading, with no fault seen; each waits for a run that shows a fault or a change of the skill it touches.
 
 - dia-techne tells a prompt for another model to carry "the goal, the method of steps 2 to 4 and the check of step 5". Handing over the method scripts the steps, which the essay and dia-regula's own Lead advise against: such a prompt carries the goal, the boundaries, what done is and the check.
 - dia-techne returns "how and when the user will see whether the goal was reached" but no threshold: what observation, by what measure, would show the work failed and should be dropped.
@@ -57,7 +57,7 @@ Noted from the essay and the review, with no fault seen; each waits for a run th
 1. Write the draft outside the repository, in the batch folder.
 2. One independent review beside the released text, by a sub-agent given the records and none of the author's reasons, asked the two questions of `runs.md`, "Rules". Take its mends in its words, and have the same reviewer read them again.
 3. One blind reading: a fresh reader given only the text reports each sentence it cannot act on with certainty. The result is a list of forks, not a score. Mend a sentence that reads two ways; leave a request for a default that no text can hold.
-4. A run plan, refuted by a sub-agent before the owner is asked; then runs of each text on one task, read blind by a reader and a checker against a key first tried on recorded runs of the released text. The record says that an improvement is not shown, and names any gross loss; a loss does not hold back a rewritten set (`judging.md`, "A rewrite").
-5. A sentence changed after the runs is reviewed again, and the commit says it was not run.
+4. The regression gate of `judging.md` on every rewritten skill.
+5. A sentence changed after the gate is reviewed again, and the commit says it was not run.
 
-Whole batches to copy from: `C:/Users/ajitta/work/dia-probes/restate-all-2026-12-09/` (thirteen texts: `PLAN.md`, `lines.md`, `notes/<skill>.md`, `run_all.py`, `pack.py`, the reader and checker briefs, `REPORT.md`) and `restate-2026-12-08/` (one text, three runs a side).
+A rewrite to copy from: `C:/Users/ajitta/work/dia-probes/restate-all-2026-12-09/` (`notes/<skill>.md` for what each text carried, and the review and blind-reading briefs).
