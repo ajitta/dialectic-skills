@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # package.py --check compares with the merge base of origin/main
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -25,6 +27,7 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Claude Code plugin validation
         run: |
-          npm install -g --silent @anthropic-ai/claude-code
+          # Pinned so a CLI release cannot turn every pull request red; raise it on purpose.
+          npm install -g --silent @anthropic-ai/claude-code@2.1.353
           claude plugin validate --strict plugins/dia
           claude plugin validate --strict .

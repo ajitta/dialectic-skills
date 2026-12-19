@@ -125,7 +125,6 @@ skills/<skill>/                 source: plain skills (SKILL.md, references/, age
 plugin-manifest.json            source for .claude-plugin/plugin.json
 packaging/plugin-README.md      source for plugins/dia/README.md
 packaging/openai/               OpenAI directory listing fields and images
-plugin-release.json             content digest for the current version (not shipped)
 .claude-plugin/marketplace.json marketplace "dialectic-skills" -> ./plugins/dia
 plugins/dia/                    generated, shipped
 releases/dialectic-skills.zip   generated, shipped (top-level folder dia/)
