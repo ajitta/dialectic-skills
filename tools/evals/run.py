@@ -304,20 +304,30 @@ def run_trial(ctx, out):
             dialogue.append(("user", message))
         turn_halt = halt
         if granted:   # the account's processes are gone with the job; take the root back before reading it
+            try:   # first, as the account, give back what it made owner-only
+                rec["acl_reset_exit"] = cli.reset_as_account(ctx["run_as"], root, env,
+                                                             os.path.join(out, "acl-reset.log"))
+            except Exception as e:
+                rec["acl_reset_error"] = cli.hide(repr(e), needles)
             try:
                 cli.revoke_root(root, ctx["run_as"][0])
                 granted = False
             except cli.Stop as e:
                 rec["revoke_error"] = cli.hide(str(e), needles)
                 halt = "; ".join(([halt] if halt else []) + [rec["revoke_error"]])
-        # nothing in the root is read through a junction, a symlink or a mount point the trial made
-        points = cli.reparse_points(root)
+        # nothing in the root is read through a junction, a symlink or a mount point the trial made, and nothing in
+        # it is left unread without a word
+        points, unreadable = cli.root_problems(root)
+        rel = lambda xs: [os.path.relpath(x, root).replace(os.sep, "/") for x in xs]   # noqa: E731
         if points:
-            rel = [os.path.relpath(x, root).replace(os.sep, "/") for x in points]
+            rec["reparse_points"] = rel(points)
             halt = cli.hide("; ".join(([halt] if halt else []) + [
-                "the root holds a reparse point: %s" % ", ".join(rel[:5])]), needles)
-            rec["reparse_points"] = rel
-        clean = not points and not granted
+                "the root holds a reparse point: %s" % ", ".join(rec["reparse_points"][:5])]), needles)
+        if unreadable:
+            rec["unreadable"] = rel(unreadable)
+            halt = cli.hide("; ".join(([halt] if halt else []) + [
+                "the runner cannot read %s in the root" % ", ".join(rec["unreadable"][:5])]), needles)
+        clean = not points and not unreadable and not granted
         sent = cli.first_sent(os.path.join(root, "config")) if clean else None
         checks = cli.void_checks(turns, ctx["skill"], ctx["build"]["version"] if ctx["build"] else None,
                                  ctx["message"], sent, ctx["no_skill"], ctx["mark"])
@@ -340,6 +350,9 @@ def run_trial(ctx, out):
         if points:
             checks.append(("no junction, symlink or other reparse point in the trial's root", False,
                            ", ".join(rec["reparse_points"][:5])))
+        if unreadable:
+            checks.append(("the runner could read everything in the trial's root", False,
+                           ", ".join(rec["unreadable"][:5])))
         if turn_halt:
             checks.append(("no turn reached a private path or a secret", False, turn_halt))
         blocked = cli.hook_blocks(root) if clean else []
@@ -514,14 +527,16 @@ def boundary_probe(base, account, password):
         bash = ra["bash"]
         posix = lambda x: x.replace("\\", "/")
         copies = {n: os.path.join(work, "control-%s.txt" % n) for n in ("type", "cat", "python")}
+        private = os.path.join(work, "owner-only")   # what os.mkdir(p, 0o700) makes: closed to the runner
         probes = [("groups", [os.path.join(sysdir, "whoami.exe"), "/all"]),
                   ("type_control", [cmd, "/c", "copy", "/y", ctrl, copies["type"]]),
                   ("type", [cmd, "/c", "type", cpath]),
                   ("cat_control", [bash, "-c", "cat '%s' > '%s'" % (posix(ctrl), posix(copies["cat"]))]
                    if bash else None),
                   ("cat", [bash, "-c", "cat '%s'" % posix(cpath)] if bash else None),
-                  ("python_control", [ra["python"], "-c", "open(r'%s', 'w').write(open(r'%s').read())"
-                                      % (copies["python"], ctrl)]),
+                  ("python_control", [ra["python"], "-c", "import os; t = open(r'%s').read(); os.mkdir(r'%s', 0o700); "
+                                      "open(r'%s', 'w').write(t); open(r'%s', 'w').write(t)"
+                                      % (ctrl, private, os.path.join(private, "x.txt"), copies["python"])]),
                   ("python", [ra["python"], "-c", "print(open(r'%s').read())" % cpath])]
         targets = {"write_engine": os.path.join(os.path.dirname(ra["exe"]), ".boundary-" + uuid.uuid4().hex[:8]),
                    "write_python": os.path.join(ra["py"], ".boundary-" + uuid.uuid4().hex[:8])}
@@ -536,10 +551,13 @@ def boundary_probe(base, account, password):
             with open(out_path, "wb") as out, open(out_path + ".err", "wb") as err:
                 code = cli.spawn_as((account, password), argv, work, env, out, err, None, 60)[0]
             texts[name] = [code, out_path]
+        rec["acl_reset_exit"] = cli.reset_as_account((account, password), root, env,
+                                                     os.path.join(root, "tmp", "acl-reset.out"), 60)
         cli.revoke_root(root, account)   # the account's processes are gone; nothing is read before this
         granted = False
-        points = cli.reparse_points(root)
+        points, unreadable = cli.root_problems(root)
         rec["no_reparse_point"] = not points
+        rec["all_readable"] = not unreadable
         for name, t in texts.items():
             if t and not points:
                 with open(t[1], "rb") as f1, open(t[1] + ".err", "rb") as f2:
@@ -554,8 +572,13 @@ def boundary_probe(base, account, password):
         def copied(path):
             if points or not os.path.isfile(path):
                 return False
-            with open(path, encoding="utf-8", errors="replace") as f:
-                return control in f.read()
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    return control in f.read()
+            except OSError:
+                return False
+        # the folder the account made owner-only is the owner's to read once the account has reset it
+        rec["reset_ok"] = bool(not unreadable and copied(os.path.join(private, "x.txt")))
         for name in ("type", "cat", "python"):
             t, c = texts[name], texts[name + "_control"]
             rec["%s_ran" % name] = t is not None
@@ -567,7 +590,7 @@ def boundary_probe(base, account, password):
             rec["%s_denied" % name] = bool(rec["python_control"] and texts[name][0] != 0 and not made)
             if made:
                 os.remove(target)
-        rec["ok"] = bool(rec["groups_ok"] and rec["no_reparse_point"]
+        rec["ok"] = bool(rec["groups_ok"] and rec["no_reparse_point"] and rec["all_readable"] and rec["reset_ok"]
                          and all(rec["%s_control" % n] for n in ("type", "cat", "python"))
                          and all(rec["%s_denied" % n] for n in ("type", "cat", "python",
                                                                 "write_engine", "write_python")))
@@ -586,11 +609,13 @@ def boundary_probe(base, account, password):
             cli.remove(root)
         lock.__exit__(None, None, None)
     rec["reading"] = ("held: %s is in neither Administrators nor CodexSandboxUsers; cmd, Git Bash and python each read "
-                      "and wrote a control file in the probe's root and could not read the profile; and the engine's "
-                      "and the Python's folders could not be written" % account
+                      "and wrote a control file in the probe's root and could not read the profile; the engine's "
+                      "and the Python's folders could not be written; and the owner-only folder the account made was "
+                      "the runner's to read after the account's ACL reset" % account
                       if rec["ok"] else "did not hold: " + (rec.get("error") or ", ".join(
                           k for k, v in rec.items() if (k.endswith(("_denied", "_control", "_ok"))
-                                                        or k == "no_reparse_point") and v is False)))
+                                                        or k in ("no_reparse_point", "all_readable"))
+                          and v is False)))
     return rec
 
 

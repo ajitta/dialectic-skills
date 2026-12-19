@@ -475,6 +475,10 @@ def spawn_in_process(argv, cwd, env, stdout, stderr, data=None, timeout=1800):
     return 0, None, None
 
 
+def is_icacls(argv):
+    return os.path.basename(argv[0]).lower() == "icacls.exe"
+
+
 class _Suite(unittest.TestCase):
     """A temporary $DIA_EVALS holding the synthetic tasks, with the fake CLI in place of claude. The plugin is
     built once per class; run.main gets a copy of that build. The fake runs in this process, except in the tests
@@ -1147,6 +1151,8 @@ class TrialSafety(_Suite):
 
     @staticmethod
     def as_owner(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+        if is_icacls(argv):   # no real ACL is changed by a test
+            return 0, None, None
         return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
 
     def boundary_held(self, account="dia-eval"):
@@ -1168,16 +1174,21 @@ class TrialSafety(_Suite):
         self.boundary_held()
         seen = []
 
+        resets = []
+
         def logon(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
             seen.append((account, password, argv, dict(env)))
+            if is_icacls(argv):
+                resets.append((account, password, argv[1:]))
+                return 0, None, None
             return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
         trial = os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1")
         read_at_revoke = []
 
         def icacls(args):
             self.icacls.append(args)
-            if "/remove:g" in args:   # nothing of the root has been read into the results yet
-                read_at_revoke.append(os.path.exists(os.path.join(trial, "work")))
+            if "/remove:g" in args:   # nothing of the root has been read into the results yet; the reset came first
+                read_at_revoke.append((os.path.exists(os.path.join(trial, "work")), len(resets)))
             return 0, ""
         with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
                 mock.patch.object(cli, "_logon_spawn", logon), mock.patch.object(cli, "_icacls", icacls):
@@ -1208,7 +1219,9 @@ class TrialSafety(_Suite):
         self.assertEqual(os.path.dirname(self.icacls[1][0]), os.path.join(self.d, "roots"))
         self.assertNotEqual(self.icacls[1][0], self.icacls[0][0])
         self.assertEqual(self.icacls[2][0], self.icacls[1][0])
-        self.assertEqual(read_at_revoke, [False])
+        self.assertEqual(read_at_revoke, [(False, 1)])
+        self.assertEqual(resets, [("dia-eval", "pw-secret-123",
+                                   [os.path.join(self.icacls[1][0], "*"), "/reset", "/t", "/c", "/q"])])
         self.assertTrue(os.path.isdir(os.path.join(trial, "work")))
         stream = Path(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl").read_text(encoding="utf-8")
         hook = json.loads(json.loads(stream.splitlines()[0])["fake_settings"])["hooks"]["PreToolUse"][0]
@@ -1276,6 +1289,42 @@ class TrialSafety(_Suite):
                 self.assertNotIn(b"owner secret", Path(dirpath, n).read_bytes(), n)
         self.assertEqual(Path(target, "private.txt").read_text(encoding="utf-8"), "owner secret")   # not deleted
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
+
+    def test_a_folder_the_runner_cannot_list_is_never_skipped_unsaid(self):
+        top = os.path.join(self.d, "walk")
+        for x in ("open", "closed"):
+            os.makedirs(os.path.join(top, x))
+            Path(top, x, "f.txt").write_text(x, encoding="utf-8")
+        real = os.scandir
+
+        def scandir(p):
+            if os.path.basename(p) == "closed":
+                raise PermissionError(13, "Access is denied", p)
+            return real(p)
+        with mock.patch.object(cli, "_scandir", scandir):
+            self.assertEqual(cli.root_problems(top), ([], [os.path.join(top, "closed")]))
+            self.assertEqual([n for _, _, ns in cli.safe_walk(top) for n in ns], ["f.txt"])
+
+    def test_an_unreadable_folder_in_the_root_voids_the_trial_and_stops_the_batch(self):
+        real, roots = os.scandir, os.path.join(self.d, "roots")
+
+        def scandir(p):   # as an owner-only folder the account made would be to the runner
+            if os.path.basename(p) == "tmp" and os.path.dirname(os.path.dirname(p)) == roots:
+                raise PermissionError(5, "Access is denied", p)
+            return real(p)
+        with mock.patch.object(cli, "_scandir", scandir):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("the runner cannot read tmp in the root", out)
+        folder = self.folder("dia-skopos", "one-turn")
+        self.assertEqual(sorted(os.listdir(folder)), ["build.json", "trial-1"])
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertEqual(rec["unreadable"], ["tmp"])
+        self.assertIn("the runner could read everything in the trial's root",
+                      [w for w, ok, _ in rec["void_checks"] if not ok])
+        self.assertEqual(rec["files"], [])
+        self.assertFalse(os.path.exists(os.path.join(folder, "trial-1", "work")))
 
     @unittest.skipUnless(os.name == "nt", "a real NTFS junction")
     def test_a_real_junction_is_never_followed(self):
@@ -1483,6 +1532,8 @@ class TrialSafety(_Suite):
         def held(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
             if "whoami" in argv[0].lower():
                 return whoami(argv, stdout)
+            if is_icacls(argv):
+                return 0, None, None
             if "control.txt" in " ".join(argv):   # its own root: read and written for real
                 return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
             stdout.write(b"Access is denied.\n")
@@ -1495,6 +1546,8 @@ class TrialSafety(_Suite):
             return 1, None, None
 
         def broken(account, password, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
+            if is_icacls(argv):
+                return 0, None, None
             return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)   # as the owner: nothing holds
         patches = [mock.patch.object(cli, "prepare_run_as", lambda base, account: ra),
                    mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", fake_home)),
@@ -1509,6 +1562,7 @@ class TrialSafety(_Suite):
             got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
             self.assertEqual((got["ok"], got["account"], got["groups_ok"]), (True, "dia-eval", True))
             self.assertEqual([got[n + "_control"] for n in ("type", "cat", "python")], [True, True, True])
+            self.assertEqual((got["reset_ok"], got["all_readable"]), (True, True))
             self.assertEqual(os.listdir(fake_home), [])   # the canary is gone
             grants = [x[1:] for x in self.icacls if x[1] in ("/grant", "/remove:g")]
             self.assertEqual(grants, [["/grant", "dia-eval:(OI)(CI)M"], ["/remove:g", "dia-eval"]])
@@ -1518,6 +1572,7 @@ class TrialSafety(_Suite):
             got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["boundary"]
             self.assertFalse(got["ok"])
             self.assertEqual([got[n + "_control"] for n in ("type", "cat", "python")], [False, False, False])
+            self.assertFalse(got["reset_ok"])
             self.assertEqual([got[n + "_denied"] for n in ("type", "cat", "python", "write_engine", "write_python")],
                              [False] * 5)
             self.assertIn("type_control", got["reading"])

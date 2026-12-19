@@ -508,9 +508,13 @@ def is_reparse(path):
             or (hasattr(os.path, "isjunction") and os.path.isjunction(path)))
 
 
-def safe_walk(top, found=None):
+_scandir = os.scandir
+
+
+def safe_walk(top, found=None, unreadable=None):
     """os.walk that never follows: no entry that is a reparse point or a link is listed, entered or opened; each one
-    is appended to `found`. A top that is one yields nothing. (os.walk and shutil.copytree follow a junction.)"""
+    is appended to `found`. A top that is one yields nothing. (os.walk and shutil.copytree follow a junction.) A folder
+    that cannot be listed, or an entry that cannot be stat'ed, is appended to `unreadable`, never skipped unsaid."""
     if is_reparse(top):
         if found is not None:
             found.append(top)
@@ -519,14 +523,22 @@ def safe_walk(top, found=None):
     while stack:
         folder = stack.pop()
         try:
-            entries = list(os.scandir(folder))
+            entries = list(_scandir(folder))
+        except FileNotFoundError:
+            continue
         except OSError:
+            if unreadable is not None:
+                unreadable.append(folder)
             continue
         dirs, files = [], []
         for e in entries:
             try:
                 st = e.stat(follow_symlinks=False)
+            except FileNotFoundError:
+                continue
             except OSError:
+                if unreadable is not None:
+                    unreadable.append(e.path)
                 continue
             if (stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & REPARSE_POINT
                     or (hasattr(e, "is_junction") and e.is_junction())):
@@ -543,6 +555,26 @@ def reparse_points(top):
     for _ in safe_walk(top, found):
         pass
     return found
+
+
+def root_problems(top):
+    """What in a root the runner must not or cannot read: its reparse points, and what it cannot list."""
+    found, unreadable = [], []
+    for _ in safe_walk(top, found, unreadable):
+        pass
+    return found, unreadable
+
+
+def reset_as_account(run_as, root, env, log, timeout=300):
+    """As the account, while it still holds Modify on the root: restore inheritance on everything below the root
+    (icacls <root>\\* /reset /t /c /q), so a folder it made owner-only (os.mkdir(p, 0o700), tempfile.mkdtemp, pytest's
+    temp folders give only SYSTEM, Administrators and OWNER RIGHTS) is the owner's to read and delete again. The root
+    itself is the owner's and is left alone. /c goes on past what the account may not change, such as the owner's own
+    files, so the exit code says little: the walk after the revoke decides. Returns the exit code."""
+    icacls = os.path.join(os.environ.get("SystemRoot", "C:\\Windows"), "System32", "icacls.exe")
+    with open(log, "wb") as out:
+        return spawn_as(run_as[:2], [icacls, os.path.join(root, "*"), "/reset", "/t", "/c", "/q"],
+                        os.path.join(root, "work"), env, out, out, None, timeout)[0]
 
 
 def safe_copytree(src, dst, skip=(".git",)):
