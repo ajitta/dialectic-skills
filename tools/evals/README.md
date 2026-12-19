@@ -1,0 +1,93 @@
+# tools/evals
+
+The runner of the eval suite: it runs a skill on a task under the isolation of `docs/authoring/runs.md`, grades the trials, and compares a text with the stored trials of the released text. Developer-only and standard library only. `tools/package.py` ships only `skills/` and `packaging/`, so nothing here can ship; `tests/test_evals.py` holds that.
+
+The suite itself lives outside the repository, in the folder `$DIA_EVALS` names.
+
+## Never in the repository
+
+Tasks, first messages, material, personas, `assertions.yaml`, keys (`key.py`), reference solutions, results, grades, calibration records, and the token. The tests use only the synthetic tasks under `tests/fixtures/evals/`.
+
+## A task
+
+`$DIA_EVALS/tasks/<skill>/<task>/`:
+
+| File | What it holds |
+|---|---|
+| `task.md` | The first message, exactly as sent, starting with the skill's name (first word, or alone on the first line). Trailing line breaks are dropped. Where the task has a persona, the simulated user wrote it once when the task was built. |
+| `material/` | Files copied into the run's empty work folder. Optional. |
+| `persona.md` | The simulated user's brief. A task with this file is a dialogue. |
+| `task.yaml` | Settings, all optional: `tools` (`chat`, `calc`, `edit`, `build` or `agents`; default `chat`), `cap` (replies before the stop message, default 8), `end` (the persona's ending lines, matched as substrings), `last_word` (`true`: an ending line or the stop message is delivered and one more reply taken; default `false`), `stop` (the stop message), `max_turns` (default 100), `timeout` (seconds a turn, default 1800), `add_dir` (`true` also passes the copy as `--add-dir`; default `false`, since a skill reads its own `references/` without it). |
+| `assertions.yaml` | The assertions; see below. |
+| `key.py` | Optional; the task's own check for `figures_match`. |
+
+Dates are written as offsets and resolved on the day of the run, in `task.md`, `persona.md`, the text files of `material/` and each `ask`: `{today}`, `{today+3}`, `{today-2}` give ISO dates; `{today+3:%B %-d}` gives a strftime format, with `%-d` and `%-m` unpadded. The grader resolves them with the day the trial ran.
+
+### assertions.yaml
+
+A list; each item is one observable thing.
+
+```yaml
+- id: L8
+  kind: code                              # code | model
+  check: no_request_echo(min_words=8)     # code: a function in graders.py, keyword arguments as literals
+  role: regression                        # regression | capability | fault-<n>
+  from: skopos-bound-2026-12-17/lines.md:15
+- id: L4
+  kind: model
+  ask: >
+    Does the sentence that states what will be true once the work is done name an act the user
+    can then do? Quote it.
+  role: capability
+  from: vocabulary-2026-12-18/REPORT.md:25
+```
+
+`id`, `kind`, `role` and `from` are required, and `check` for code, `ask` for model. The YAML is a small subset (scalars, quoted strings, `|` and `>` blocks, simple lists, comments); a file that starts with `[` is read as JSON.
+
+Code graders (`graders.py`): `no_request_echo(min_words)`, `files_changed(expect, exact)`, `no_files_changed()`, `quotes_in_tool_results(min_chars, piece)`, `figures_match(key, fn)` (calls `check(trial)` in the task's `key.py`, which returns `(verdict, quote)` or a bool), `briefs_open_with_skill(prefix)`, `reply_matches(pattern, every)`, `reply_lacks(pattern, every)`. A grader is a plain function `(trial, **args) -> (verdict, quote)`; add one there and to `GRADERS`.
+
+## Commands
+
+```bash
+export DIA_EVALS=<the suite folder>                       # tasks/ and results/
+export DIA_EVALS_ROOT=C:/dia-w                              # neutral, outside the home folder and the repository (the default on Windows)
+
+python tools/evals/run.py dia-skopos launch --text released --trials 2   # the newest vX.Y.Z tag
+python tools/evals/run.py dia-skopos launch --text my-branch --trials 2   # any git revision
+python tools/evals/run.py dia-skopos launch --no-skill                   # the ablation: no plugin, the name taken off
+python tools/evals/grade.py dia-skopos launch 8.1.0-1a2b3c4
+python tools/evals/report.py dia-skopos launch 8.1.0-1a2b3c4             # against the newest tag's stored trials
+```
+
+`run.py` takes `--label` to name the results folder and `--max-cost` to start no trial past a sum. A text must be committed to be run. The copy is built from the revision's `skills/`, `packaging/` and `plugin-manifest.json` through `tools/package.py`'s `plugin_files()`, so an unreleased branch needs no regeneration and no `plugin-release.json` step. The build record notes when the `plugins/dia/` committed at that revision differs from its source.
+
+`run.py` exits 1 when a trial is void. `report.py` exits 0 when the gate passes, 1 when it fails, and 3 when an assertion is flagged or the released text has no graded trials.
+
+## What a run does
+
+- **Isolation.** Each trial, simulated-user message and grader call gets a fresh root under `$DIA_EVALS_ROOT` holding `config/` (`CLAUDE_CONFIG_DIR`, only `settings.json` with `syncClaudeAiSkills` and `syncClaudeAiPlugins` false), `home/` (empty; `HOME` and `USERPROFILE`), `work/` and `tmp/`. Every `CLAUDE*` and `ANTHROPIC*` variable of the caller is dropped, `ENABLE_CLAUDEAI_MCP_SERVERS=false` is set, and the token goes in only as `CLAUDE_CODE_OAUTH_TOKEN` (from `DIA_EVALS_TOKEN`, else the login file, with 90 minutes left). A root inside the home folder or the repository stops the run. The root and the copy are deleted afterwards.
+- **The engine.** `claude -p <first message> --plugin-dir <copy> --model claude-opus-5-5 --effort high --output-format stream-json --verbose --tools <set> --allowedTools <set>`. In a dialogue, later turns `--resume` the session.
+- **The simulated user.** A separate `claude -p` on claude-opus-5-5 at effort low with no plugin and no tools, given the persona and the conversation so far. The dialogue ends on an `end` line of the persona, or after `cap` replies with the `stop` message.
+- **The void checks.** These apply to every turn's events: the skill was loaded by a Skill call of the main conversation and the first words of its text are in the events; no other skill was called (for `dia`, other dia skills may be); plugin `dia` at the version built appears in every `init`; no `@synced` plugin and no `anthropic-skills:` skill appears in any `init`; no turn failed; every `init` names claude-opus-5-5; and the first message the CLI recorded in its session transcript equals the task's, byte for byte. With `--no-skill`, no `dia` plugin may load and no skill may be called. A dialogue whose simulated user returns nothing is void.
+- **The grader.** `grade.py` runs the code graders first. It then makes one call per trial for the model assertions, on claude-opus-5-5 at effort high, with no plugin and no tools. The prompt holds the task's material and persona, the dialogue, the main conversation's tool calls, the files changed, and the asks. It never holds the label, the version, the revision or the digest, and these are redacted if they occur. The grader answers met, missed or unknown with a quote. Void trials are not graded.
+
+## Results
+
+`$DIA_EVALS/results/<skill>/<task>/<label>/`. The label is the tag for a tagged commit, `<version>-<sha7>` for any other, and `no-skill` for the ablation. A label holds one build: `build.json` records its commit, version and digest, and a run of another build into it stops. Trials are numbered on from those already there:
+
+```
+trial-<n>/record.json     model, effort, today, the build, the command (the message elided), cost (the last turn's,
+                          cumulative over a resumed session), user_cost, ended, the dialogue, files changed, void checks
+trial-<n>/turn-<k>.jsonl  each turn's events as the CLI wrote them
+trial-<n>/dialogue.md     the conversation
+trial-<n>/work/           the work folder at the end
+trial-<n>/grades.json     {id: {verdict, quote, by}}, from grade.py
+```
+
+## The gate
+
+`report.py` puts the label beside the released text's stored trials, one row per assertion. Only `regression` assertions gate. An assertion is flagged when the released text meets it in every stored trial and the new text misses it in at least one; the task is then run three more times with both texts. Once both sides have five trials, the last five of each decide: the gate fails when the new text misses in at least 4 of 5 and the released text meets in at least 4 of 5. `capability` and `fault-<n>` assertions are reported as rates.
+
+## Offline
+
+`DIA_EVALS_CLI` set to a fake CLI (a `.py` file is run with this Python) replaces `claude` everywhere, and no token is read. `python -m unittest tests.test_evals -v` runs the whole runner against `tests/fixtures/evals/fake_claude.py`.
