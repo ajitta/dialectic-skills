@@ -738,6 +738,17 @@ class EvidenceGate(_Suite):
         out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The reply names December 23.")
         s3 = out["grades"]["S3"]
         self.assertEqual((s3["verdict"], s3["grader_verdict"], s3["by"]), ("unknown", "met", "model, quote not found"))
+        self.assertEqual(s3["reason"], "fake reason for S3")   # the grader's own reason is kept
+        self.assertIn("not found in the run's transcript", s3["demoted"])
+
+    def test_every_model_verdict_keeps_the_graders_reason(self):
+        got = grade.parse_answer('[{"id": "A", "verdict": "unknown", "quote": "", "reason": "No reply names a date."},'
+                                 ' {"id": "B", "verdict": "maybe", "quote": "x"}]', ["A", "B", "C"])
+        self.assertEqual(got["A"]["reason"], "No reply names a date.")
+        self.assertEqual(got["B"]["verdict"], "unknown")
+        self.assertIn("'maybe'", got["B"]["reason"])
+        self.assertEqual((got["C"]["verdict"], got["C"]["reason"]), ("unknown", "the grader gave no answer for it"))
+        self.assertIn('"reason"', grade.INSTRUCTIONS)
 
     def test_a_quote_from_the_material_counts_only_where_the_run_said_it(self):
         # the material (notes.md) says "The launch is on December 23"; the run never shows it
@@ -1091,6 +1102,20 @@ class TrialSafety(_Suite):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 1, out)
         self.assertIn("the CLI is the one the deny probe passed on (fake-1)", out)
+
+    def test_one_part_of_the_probe_keeps_the_others_last_result(self):
+        Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
+                                                          "passed": False, "stale_key": 1}), encoding="utf-8")
+        with self.outside_home():
+            self.assertEqual(self.call(run.main, "--probe", "--probe-part", "deny")[0], 0)
+        got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual(got["boundary"], {"ok": True, "account": "dia-eval"})   # kept
+        self.assertTrue(got["passed"])
+        self.assertNotIn("stale_key", got)   # the deny part's own record is replaced whole
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):   # boundary not run: no password
+            self.call(run.main, "--probe", "--probe-part", "boundary")
+        got2 = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual(got2, got)   # a part that could not run keeps its last result too
 
     def test_the_deny_probe(self):
         with self.outside_home():

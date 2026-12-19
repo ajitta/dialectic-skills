@@ -492,8 +492,7 @@ def run_probe(home, base, tok, needles=None):
                        reading="failed: a token reached the probe's files (%s)" % ", ".join(leaked))
             write(os.path.join(out, "probe.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
         rec["folder"] = out
-        write(os.path.join(home, PROBE), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
-    return rec
+    return rec   # probe_main merges it into probe.json
 
 
 BAD_GROUPS = ("s-1-5-32-544", "codexsandboxusers")   # Administrators, and the group the profile's ACL lets read
@@ -630,10 +629,13 @@ def probe_main(a):
         print("STOP: %s" % e)
         return 2
     needles = ([tok] if tok else []) + cli.login_secrets()
-    if a.probe_part == "boundary":
-        rec = probe_status(home) or {}
-    else:
-        rec = run_probe(home, base, tok, needles)
+    rec = probe_status(home) or {}   # a part not run keeps its last result
+    if a.probe_part != "boundary":
+        deny = run_probe(home, base, tok, needles)
+        for k in [k for k in rec if k != "boundary"]:   # the deny part's last record is replaced whole
+            del rec[k]
+        rec.update(deny)
+        write(os.path.join(home, PROBE), cli.hide(json.dumps(rec, ensure_ascii=False, indent=1), needles) + NL)
         print("deny probe on CLI %s: %s" % (rec.get("cli_version"), rec["reading"]))
         print("tools: web %s" % ("may run" if rec["read_refused"] else
                                  "stays refused (the Read deny rules did not hold)"))
@@ -644,13 +646,16 @@ def probe_main(a):
         if password:
             needles.append(password)
             boundary = boundary_probe(base, account, password)
-        else:
+        else:   # not run: an earlier result stands
             boundary = dict(account=account, ok=False, reading="not run: no password for %s (cmdkey /generic:%s)"
                             % (account, cli.CRED_TARGET))
+            if rec.get("boundary"):
+                print("boundary as %s %s; the last result stands" % (account, boundary["reading"]))
+                boundary = rec["boundary"]
         rec["boundary"] = boundary
         write(os.path.join(home, PROBE), cli.hide(json.dumps(rec, ensure_ascii=False, indent=1), needles) + NL)
-        print(cli.hide("boundary as %s: %s" % (account, boundary["reading"]), needles))
-        print("Bash toolsets %s" % ("may run as %s" % account if boundary["ok"] else "stay refused under run_as"))
+        print(cli.hide("boundary as %s: %s" % (account, boundary.get("reading", "")), needles))
+        print("Bash toolsets %s" % ("may run as %s" % account if boundary.get("ok") else "stay refused under run_as"))
     if a.probe_part == "boundary":
         return 0 if rec["boundary"]["ok"] else 1
     if a.probe_part == "deny":
