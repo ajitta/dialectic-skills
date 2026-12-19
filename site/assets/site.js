@@ -10,13 +10,13 @@
     { key: 'mobile', label: 'Claude mobile' },
     { key: 'chatgpt', label: 'ChatGPT' },
   ];
-  // Since 2.0.0 every skill starts the same ways: by its name or dia at the start of the message, or by selection.
+  // Every skill starts the same ways (README, Starting a skill): by its name at the start of the message, or by selection.
   const startLine = (surface, skill) => {
     switch (surface) {
       case 'code': return { code: `/dia:${skill}`, note: 'Type it in Claude Code.' };
-      case 'mobile': return { code: `/${skill}`, note: 'Type it in full: the / menu on mobile does not list plugin skills. Starting the message with the skill name or with dia is shorter.' };
-      case 'codex': return { code: `$dia:${skill}`, note: 'Follow it with a space and your request, or start the message with the skill name or with dia.' };
-      case 'chatgpt': return { code: `@${skill}`, note: 'Type @, then pick the skill, or start the message with the skill name or with dia.' };
+      case 'mobile': return { code: skill, note: 'Make it the first word of the message: the / menu on mobile does not list plugin skills.' };
+      case 'codex': return { code: `$dia:${skill}`, note: 'Follow it with a space and your request, or start the message with the skill name.' };
+      case 'chatgpt': return { code: `@${skill}`, note: 'Type @, then pick the skill, or start the message with the skill name.' };
       default: return { code: `/dia:${skill}`, note: 'Type it in the message box on claude.ai or Claude desktop.' };
     }
   };

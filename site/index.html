@@ -6,7 +6,7 @@
 <meta name="google-site-verification" content="jMH7Vovuubz9O26rgOam803mKx9rvFa1m46VuDWj_Os">
 <!-- impeccable-disable cramped-padding: false positive. The static scan cannot resolve the clamp() padding on .intro and .invoke and their .wrap child; rendered URL scans measure 56px or more of inset and still check this rule. -->
 <title>Dialectic Skills (dia): reasoning-and-review skills for Claude, Codex and ChatGPT</title>
-<meta name="description" content="dia is one plugin of reasoning-and-review skills: confirm the task, Socratic dialogue and brainstorm, proof by contradiction, internal critique, argument support, counterexamples, a counterplan, one review pass, verified review rounds, rulings on reviews of a text, and rules for text a model follows. Instructions only; runs on Claude, Codex and ChatGPT, also in chats with no tools.">
+<meta name="description" content="dia is one plugin of reasoning-and-review skills: the request set beside its goal, Socratic dialogue and brainstorm, proof by contradiction, internal critique, argument support, counterexamples, a counterplan, one review pass, revision rounds that move only on outside checks, rulings on reports about a text, rules for text a model follows, and a task done for its goal and checked. Instructions only; runs on Claude, Codex and ChatGPT, also in chats with no tools.">
 <link rel="canonical" href="https://ajitta.github.io/dialectic-skills/">
 <meta name="theme-color" content="#cbe4f2">
 <meta property="og:type" content="website">
@@ -102,19 +102,19 @@
       <p data-reveal style="--i:1">Each is a way of thinking people have used for a long time, turned into a routine the assistant follows. Each is a function: it has one purpose, works from what you hand it and returns one thing. Pick one by what you want to do.</p>
     </div>
     <ul class="wants" aria-label="Pick a skill by what you want to do">
-      <li data-reveal style="--i:0"><a href="#dia-skopos"><span class="dot"></span><span class="wants__goal">Make sure the assistant understood the task before it starts</span><code>dia-skopos</code></a></li>
+      <li data-reveal style="--i:0"><a href="#dia-skopos"><span class="dot"></span><span class="wants__goal">See what you asked for and the goal it is for, then choose between them</span><code>dia-skopos</code></a></li>
       <li data-reveal style="--i:1"><a href="#dia-elenchus"><span class="dot"></span><span class="wants__goal">Find out what you really mean by a word or an idea</span><code>dia-elenchus</code></a></li>
       <li data-reveal style="--i:2"><a href="#dia-quaestio"><span class="dot"></span><span class="wants__goal">Turn a rough idea into options and a plan</span><code>dia-quaestio</code></a></li>
       <li data-reveal style="--i:3"><a href="#dia-reductio"><span class="dot"></span><span class="wants__goal">Check whether a claim holds together</span><code>dia-reductio</code></a></li>
       <li data-reveal style="--i:4"><a href="#dia-negative"><span class="dot"></span><span class="wants__goal">See whether a slogan, policy or promise lives up to its own words</span><code>dia-negative</code></a></li>
       <li data-reveal style="--i:5"><a href="#dia-warrant"><span class="dot"></span><span class="wants__goal">See how well the reasons behind a conclusion actually support it</span><code>dia-warrant</code></a></li>
       <li data-reveal style="--i:6"><a href="#dia-conjecture"><span class="dot"></span><span class="wants__goal">Test an “always” or “never” rule against counterexamples</span><code>dia-conjecture</code></a></li>
-      <li data-reveal style="--i:7"><a href="#dia-counterplan"><span class="dot"></span><span class="wants__goal">Hear the strongest case for a different plan before you commit</span><code>dia-counterplan</code></a></li>
+      <li data-reveal style="--i:7"><a href="#dia-counterplan"><span class="dot"></span><span class="wants__goal">Weigh a plan against the plan its opposite assumptions give, before you commit</span><code>dia-counterplan</code></a></li>
       <li data-reveal style="--i:8"><a href="#dia-emend"><span class="dot"></span><span class="wants__goal">Fix the mistakes in an answer or a draft, once</span><code>dia-emend</code></a></li>
-      <li data-reveal style="--i:9"><a href="#dia-ratchet"><span class="dot"></span><span class="wants__goal">Fact-check something thoroughly, round by round</span><code>dia-ratchet</code></a></li>
-      <li data-reveal style="--i:10"><a href="#dia-adjudicate"><span class="dot"></span><span class="wants__goal">Decide which points in reviews of a text actually hold</span><code>dia-adjudicate</code></a></li>
+      <li data-reveal style="--i:9"><a href="#dia-ratchet"><span class="dot"></span><span class="wants__goal">Revise in rounds that change only what an outside check shows wrong</span><code>dia-ratchet</code></a></li>
+      <li data-reveal style="--i:10"><a href="#dia-adjudicate"><span class="dot"></span><span class="wants__goal">Decide which criticisms of a text or a plan actually hold</span><code>dia-adjudicate</code></a></li>
       <li data-reveal style="--i:11"><a href="#dia-regula"><span class="dot"></span><span class="wants__goal">Write or check a prompt, skill or agent file so a model follows it as meant</span><code>dia-regula</code></a></li>
-      <li data-reveal style="--i:12"><a href="#dia-techne"><span class="dot"></span><span class="wants__goal">Get the deeper version of a task, done the way the field’s best would do it</span><code>dia-techne</code></a></li>
+      <li data-reveal style="--i:12"><a href="#dia-techne"><span class="dot"></span><span class="wants__goal">Get a task done for its goal, the way the field’s best would, and checked</span><code>dia-techne</code></a></li>
     </ul>
   </div>
 
@@ -144,8 +144,8 @@
     </figure>
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-skopos</span></h3>
-      <p class="lead" data-reveal style="--i:2">Agree on the task before work starts.</p>
-      <p data-reveal style="--i:3">Like a good contractor walking you through the job: here is what I understood, here is what I think it is for, here is what only you can decide. Then it asks one thing: should it make what you asked for, or work for the result you are after? It waits for your word instead of guessing.</p>
+      <p class="lead" data-reveal style="--i:2">See the request and its goal before work starts.</p>
+      <p data-reveal style="--i:3">Like a good contractor walking you through the job: here is what I would make from your words, here is the goal I think it is for, here is what I found and what I assume, here is what only you can decide. Then you choose: the thing you asked for, made as the field’s best would make it, or the goal itself as the request, with that thing as one way to it. It does none of the work until you approve.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-skopos</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-skopos</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -173,7 +173,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-elenchus</span></h3>
       <p class="lead" data-reveal style="--i:2">Find out what you really mean.</p>
-      <p data-reveal style="--i:3">The method Socrates uses in Plato’s dialogues. You say what you think something is; the assistant asks about one concrete case at a time until your own answers pull against your definition. Often you end up stuck, in <i>aporia</i>, and that is a result: you now know exactly which part you don’t know. It gives no advice during the dialogue.</p>
+      <p data-reveal style="--i:3">The method Socrates uses in Plato’s dialogues. You say what you think something is; the assistant asks about one concrete case at a time until your own answers pull against your definition. Often you end up stuck, in <i>aporia</i>, and that is a verdict, not a failure: you now know exactly which part you don’t know. It gives no advice during the dialogue, and it ends with a record of your definitions, the premises you agreed to and what is still not known.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-elenchus</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-elenchus</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -201,7 +201,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-quaestio</span></h3>
       <p class="lead" data-reveal style="--i:2">Grow a rough idea, then decide.</p>
-      <p data-reveal style="--i:3">A coach who asks good questions, one at a time, before handing you options. Then you list options, it adds up to three of its own, you choose what matters, and it ends with a verdict and a short brief you can act on. It never builds the thing.</p>
+      <p data-reveal style="--i:3">A questioning partner, not an advisor: it asks one question at a time until you see your idea clearly. Then you list options, it adds up to three of its own, you choose what matters, and it ends with a verdict and a record: what you can decide now, what has to be settled first, and one next step. It never builds the thing.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-quaestio</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-quaestio</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -285,7 +285,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-warrant</span></h3>
       <p class="lead" data-reveal style="--i:2">See how well the reasons support a conclusion.</p>
-      <p data-reveal style="--i:3">Most everyday arguments make a conclusion likely rather than prove it: a trial went well, an expert said so, it worked for someone else. Reasons reach a conclusion only through a rule, usually unsaid, which Stephen Toulmin called the warrant. The assistant lays out the steps, states the rule each one runs on (marked as its own reading where you left it unsaid), and asks what that kind of step is open to. A question is closed only by evidence (the argument’s words, your files, your answers, a cited source), never by the assistant’s memory. Then it judges: what the reasons support, which step is weakest, and whether it would act on the conclusion as things stand. Weak support is kept apart from false.</p>
+      <p data-reveal style="--i:3">Most everyday arguments make a conclusion likely rather than prove it: a trial went well, an expert said so, it worked for someone else. Reasons reach a conclusion only through a rule, usually unsaid, which Stephen Toulmin called the warrant. The assistant lays out the steps, states the rule each one runs on (marked as its own interpretation where you left it unsaid), and asks what that kind of step is open to. A question is closed only by evidence (the argument’s words, your files, your answers, a cited source), never by the assistant’s memory. Then it judges: what the reasons support, which step is weakest, and whether it would act on the conclusion as things stand. Weak support is kept apart from false.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-warrant</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-warrant</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -369,7 +369,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-emend</span></h3>
       <p class="lead" data-reveal style="--i:2">One careful review of an answer or a draft.</p>
-      <p data-reveal style="--i:3">A careful editor’s single pass: factual errors, logical leaps, missing requirements, repetition. It fixes only the errors it could confirm; the ones it suspects but couldn’t confirm are listed separately with the likely correction, so nothing changes silently.</p>
+      <p data-reveal style="--i:3">A careful editor’s single pass: factual errors, logical leaps, missing requirements, repetition. It looks at the passages that seem right as well as those that seem wrong, changes only what has a confirmed basis, and leaves the rest as you wrote it. Where it believes something is wrong but could not check it, nothing changes silently: in a draft in the chat, its correction stands in the passage, marked there as suspected.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-emend</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-emend</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -397,7 +397,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-ratchet</span></h3>
       <p class="lead" data-reveal style="--i:2">Check and fix in rounds.</p>
-      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a search, a tool run or a source you supplied, never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so later rounds can’t undo it. It stops by itself on zero defects, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3).</p>
+      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a search, a tool run or a source you supplied, never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so later rounds can’t undo it. It stops by itself on zero defects, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3). At the end you know which claims were checked, and what no check could settle is listed with what would settle it.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-ratchet</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-ratchet</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -424,8 +424,8 @@
     </figure>
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-adjudicate</span></h3>
-      <p class="lead" data-reveal style="--i:2">Decide which review points hold.</p>
-      <p data-reveal style="--i:3">A referee for reviews. You give it a text and one or more reviews of it, written by people or by other assistants. It first lists what the text itself claims that can be checked, then rules on each review point once, against the source: holds, holds in part, overstated, wrong, or cannot be verified. How many reviews say a thing, and who wrote them, count for nothing. Then it says what is left of the text’s conclusion and what no review raised, says where its own ruling is likeliest to be wrong, and ends with its questions to you or with the course to take.</p>
+      <p class="lead" data-reveal style="--i:2">Decide which criticisms hold.</p>
+      <p data-reveal style="--i:3">A referee for criticism. You give it a target (a text, a claim, a plan) and one or more reports on it (reviews, critiques, checks), written by people or by other assistants. It first lists what the target itself claims that can be checked, then rules on each point the reports make, once, against the source: holds, holds in part, overstated, wrong, or cannot be verified. How many reports make a point, and who wrote them, count for nothing. Then it says what is left of the target’s conclusion and what no report raised, says where its own ruling is likeliest to be wrong, and ends with its questions to you or with the course to take.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-adjudicate</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-adjudicate</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -486,8 +486,8 @@ Only touch files the task needs.
     </figure>
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-techne</span></h3>
-      <p class="lead" data-reveal style="--i:2">Do a task the way the field’s best would.</p>
-      <p data-reveal style="--i:3">Named after <i lang="grc-Latn">technē</i>, the Greek word for craft. A request is often narrower than what it is for. The assistant first says what it takes the request to be for, then treats the thing you asked for as one way of getting there: it sets it beside at least one other way, compares them by the result’s own measure, and takes the one that comes out best. It does the work as a top practitioner of the field would and checks the result with the tools and sources available in the session. It flags checks it could not make.</p>
+      <p class="lead" data-reveal style="--i:2">Do a task for its goal, the way the field’s best would.</p>
+      <p data-reveal style="--i:3">Named after <i lang="grc-Latn">technē</i>, the Greek word for craft. A request is often narrower than the goal it serves. The assistant first states the goal, where you can correct it, then treats the thing you asked for as one way to that goal: it sets it beside at least one other way, compares them by the goal’s own measure, and takes the one that comes out best. It does the work as a top practitioner of the field would and puts the output to an outside check with the tools and sources available in the session. Where it could not check, it says what you should check and how.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-techne</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-techne</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -519,7 +519,6 @@ Only touch files the task needs.
             <li>Update: <code>/plugin marketplace update dialectic-skills</code>, then update the plugin (or turn on auto-update for the marketplace).</li>
             <li>Uninstall: <code>/plugin uninstall dia@dialectic-skills</code>.</li>
             <li>A plugin you added on claude.ai also syncs into Claude Code when you sign in with the same account. Do not install it a second time from the command line.</li>
-            <li>Through the catalog instead: <code>/plugin marketplace add ajitta/claude-plugins</code>, then <code>/plugin install dia@ajitta</code>. Same code, different install name.</li>
           </ul>
         </div>
       </section>
@@ -553,7 +552,7 @@ Only touch files the task needs.
           </ol>
           <ul class="notes">
             <li>Instead of steps 2 and 3 you can upload <a class="link-plain" href="https://github.com/ajitta/dialectic-skills/releases/latest/download/dialectic-skills.zip">dialectic-skills.zip</a> from the latest release: Customize › Plugins › Add › Upload plugin (not Customize › Skills). An upload does not update itself.</li>
-            <li>Claude desktop installs stay on that computer, and a plugin added on claude.ai did not appear in Claude desktop in the owner’s tests. If you use both, install in both places.</li>
+            <li>Claude desktop installs on that computer only.</li>
           </ul>
         </div>
       </section>
@@ -565,7 +564,7 @@ Only touch files the task needs.
             <li>Add dia on claude.ai (the web), as in the claude.ai steps. There is no install step on the phone: a plugin added on the web is saved to your account and reaches the mobile app by itself. One added in Claude desktop does not.</li>
             <li>Start the message with a skill’s full name, for example:
               <div class="code"><pre><code>dia-reductio Every prime is odd.</code></pre></div>
-              The mobile <code>/</code> menu does not list plugin skills, but typing <code>/dia-quaestio</code> in full works too. A request in plain words starts no skill.</li>
+              The mobile <code>/</code> menu does not list plugin skills, so start the message with the skill’s name. A request in plain words starts no skill.</li>
           </ol>
         </div>
       </section>
@@ -580,7 +579,7 @@ Only touch files the task needs.
               or the Git URL <code>https://<wbr>github.com/<wbr>ajitta/<wbr><span class="nobr">dialectic-skills.git</span></code>, then select <code>dia</code> in its plugin list and install it. Updates arrive through the marketplace.</li>
           </ol>
           <ul class="notes">
-            <li>On the phone, type <code>@</code> and pick the skill, or start the message with its name or with <code>dia</code> (such as <code>dia-quaestio …</code> or <code>dia quaestio …</code>).</li>
+            <li>On the phone, type <code>@</code> and pick the skill, or start the message with its name (such as <code>dia-quaestio …</code>).</li>
             <li>On Business and Enterprise workspaces, an admin can also add the plugin for the whole workspace.</li>
           </ul>
         </div>
@@ -611,7 +610,6 @@ Only touch files the task needs.
       <h3 class="rows__group" data-reveal>Selected, per surface</h3>
       <ul class="rows">
         <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">claude.ai, Claude desktop, Claude Code</span><span class="rows__value"><code>/dia:dia-reductio</code></span></li>
-        <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">Claude mobile, typed in full</span><span class="rows__value"><code>/dia-quaestio</code></span></li>
         <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">Codex plugin, then a space</span><span class="rows__value"><code>$dia:dia-skopos write a backup script</code></span></li>
         <li data-reveal style="--i:4"><span class="dot"></span><span class="rows__name">ChatGPT: type @, then pick</span><span class="rows__value"><code>@dia-negative</code></span></li>
       </ul>
@@ -660,7 +658,7 @@ Only touch files the task needs.
       </details>
       <details class="tile" name="faq" data-reveal style="--i:7">
         <summary><span>No dia skills under <code>/</code> on Claude mobile</span></summary>
-        <div class="tile__body"><p>Expected: the mobile menu does not list plugin skills. Start the message with the skill’s full name, or type the full selection (such as <code>/dia-quaestio</code>).</p></div>
+        <div class="tile__body"><p>Expected: the mobile menu does not list plugin skills. Start the message with the skill’s full name.</p></div>
       </details>
       <details class="tile" name="faq" data-reveal style="--i:8">
         <summary><span>It works on one device but not another</span></summary>
