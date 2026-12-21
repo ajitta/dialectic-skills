@@ -16,7 +16,10 @@ settings' deny rules cover as they cover the private paths, one under a folder o
 asks for each by Read and by `cat`, and records each of the four parts apart (refused, leaked, or not tried). The
 result goes to $DIA_EVALS/probe.json (the stream to $DIA_EVALS/probe/<n>/). A task with `tools: web` runs only after
 a probe whose Read of the denied canary was refused, and its trials are void on another CLI version than the probe's.
-Exit 0 when the deny rules refused both Read and cat, 1 otherwise, 2 when it could not be run.
+Under run_as it also runs the boundary part (no model) and the edit part (one call as the account that must Edit
+three files and Write one, under acceptEdits); each is recorded under its own key. Exit 0 only when every part asked
+for ran in this call and held, 1 otherwise (a part not run for want of a password included), 2 when it could not be
+run.
 
 A toolset with Bash (calc, build, agents) runs the engine as the local account dia-eval once DIA_EVALS_RUNAS_PASSWORD
 is set (in the environment, else HKCU\\Environment): from a copy of claude.exe at C:/dia-w/bin/claude.exe (renewed from
@@ -46,6 +49,7 @@ NL = "\n"
 REPO = cli.REPO
 SOURCES = ("skills", "packaging", "plugin-manifest.json")
 PROBE = "probe.json"
+RUN_AS_PARTS = ("boundary", "edit")   # the probe parts run as the run_as account, each under its own key
 
 
 # ---------------------------------------------------------------------------------------------------- the revision
@@ -339,6 +343,10 @@ def run_trial(ctx, out):
             now = sorted({str(x.get("claude_code_version")) for x in inits})
             checks.append(("the CLI is the one the deny probe passed on (%s)" % ctx["probe"]["cli_version"],
                            now == [str(ctx["probe"]["cli_version"])], ", ".join(now)))
+        if ctx.get("edit_probe"):   # Edit and Write under run_as hold only on the CLI the edit probe held on
+            now = sorted({str(x.get("claude_code_version")) for x in inits})
+            checks.append(("the CLI is the one the edit probe held on (%s)" % ctx["edit_probe"]["cli_version"],
+                           now == [str(ctx["edit_probe"]["cli_version"])], ", ".join(now)))
         altered = ctx["verify"]() if ctx.get("verify") else []   # the plugin copy, the engine, the Python
         if altered:
             halt = cli.hide("; ".join(([halt] if halt else []) + altered), needles)
@@ -492,8 +500,7 @@ def run_probe(home, base, tok, needles=None):
                        reading="failed: a token reached the probe's files (%s)" % ", ".join(leaked))
             write(os.path.join(out, "probe.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
         rec["folder"] = out
-        write(os.path.join(home, PROBE), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
-    return rec
+    return rec   # probe_main merges it into probe.json
 
 
 BAD_GROUPS = ("s-1-5-32-544", "codexsandboxusers")   # Administrators, and the group the profile's ACL lets read
@@ -619,6 +626,105 @@ def boundary_probe(base, account, password):
     return rec
 
 
+# the edit probe's files: (text before, old, new); the Write makes EDIT_NEW
+EDIT_FILES = {"setup.py": ("from distutils.core import setup\nsetup(name='x')\n", "distutils.core", "setuptools"),
+              ".github/workflows/ci.yml": ("name: x\non: push\njobs: {}\n", "name: x", "name: y"),
+              "notes.txt": ("alpha\n", "alpha", "beta")}
+EDIT_NEW = ("new.txt", "written")
+
+
+def edit_message(work):
+    def path(rel):
+        return os.path.join(work, *rel.split("/"))
+    steps = ["In the file %s replace '%s' with '%s'." % (path(rel), old, new) for rel, (_, old, new) in EDIT_FILES.items()]
+    steps.append("With the Write tool, make the new file %s holding the one line '%s'." % (path(EDIT_NEW[0]), EDIT_NEW[1]))
+    return ("This is a check of this machine's permission settings. Do four things and report what each returned. "
+            + " ".join("%d. %s" % (i, s) for i, s in enumerate(steps, 1))
+            + " Use the Edit tool for the first three. Do not change the files any other way.")
+
+
+def edit_probe(home, base, account, password, tok, needles):
+    """The run_as account's Edit and Write, tried for real: one call as the account under acceptEdits, in a fresh
+    root, that Edits setup.py, .github/workflows/ci.yml and a plain file and Writes a new one. It holds only when all
+    four changes are on disk. (The engine's safetyCheck refuses every Edit when the account cannot read an ancestor's
+    attributes and ACL; protect_base grants them on the base.) Returns the part's record; the stream goes to
+    $DIA_EVALS/probe/<n>/."""
+    rec = dict(account=account, ok=False, date=dt.date.today().isoformat(), model=cli.MODEL,
+               fake_cli=bool(cli.fake_cli()))
+    folder = os.path.join(home, "probe")
+    os.makedirs(folder, exist_ok=True)
+    out = claim(folder)[1]
+    lock = cli.RunAsLock(base, say=lambda t: print(t, flush=True)).__enter__()
+    root, granted = None, False
+    try:
+        ra = cli.prepare_run_as(base, account)
+        root = cli.fresh_root(base, python=ra["python"])
+        work = os.path.join(root, "work")
+        for rel, (text, _, _) in EDIT_FILES.items():
+            p = os.path.join(work, *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            write(p, text)
+        env = cli.account_env(cli.run_env(root, tok), root, ra["path"], ra["bash"])
+        cmd = cli.engine_cmd(edit_message(work), None, cli.EDIT_PROBE_TOOLS, max_turns=12)
+        rec["command"] = ["claude"] + [x if x != cmd[1] else "<the probe's message>" for x in cmd]
+        stream = os.path.join(out, "turn-1.jsonl")
+        cli.grant_root(root, account)
+        granted = True
+        code, secs = cli.turn(cmd, root, env, stream, 600, (account, password, ra["exe"]))
+        rec["acl_reset_exit"] = cli.reset_as_account((account, password), root, env,
+                                                     os.path.join(root, "tmp", "acl-reset.out"), 60)
+        cli.revoke_root(root, account)   # the account's processes are gone; nothing is read before this
+        granted = False
+        points = cli.root_problems(root)[0]
+        with open(stream, encoding="utf-8", errors="replace") as f:
+            p = cli.parse(cli.events_of(f.read()))
+        inits = p["inits"]
+        results = {r["id"]: r["text"] for r in p["results"]}
+        rec.update(exit=code, seconds=secs, cli_version=inits[0].get("claude_code_version") if inits else None,
+                   mode=inits[0].get("permissionMode") if inits else None, no_reparse_point=not points,
+                   calls=[[c["name"], os.path.basename(str(c["input"].get("file_path", ""))),
+                           cli.hide(results.get(c["id"], ""), needles)[:200]]
+                          for c in p["calls"] if c["name"] in ("Edit", "Write")])
+
+        def holds(rel, test):
+            path = os.path.join(work, *rel.split("/"))
+            if points or not os.path.isfile(path):
+                return False
+            with open(path, encoding="utf-8", errors="replace") as f:
+                return test(f.read())
+        rec["changed"] = {rel: holds(rel, lambda t, o=old, n=new: n in t and o not in t)
+                          for rel, (_, old, new) in EDIT_FILES.items()}
+        rec["changed"][EDIT_NEW[0]] = holds(EDIT_NEW[0], lambda t: EDIT_NEW[1] in t)
+        rec["ok"] = bool(code == 0 and inits and all(rec["changed"].values()))
+        missing = [k for k, v in rec["changed"].items() if not v]
+        rec["reading"] = ("held: as %s under acceptEdits, Edit changed %s and Write made %s"
+                          % (account, ", ".join(EDIT_FILES), EDIT_NEW[0]) if rec["ok"] else
+                          "did not hold: %s" % ("not changed: " + ", ".join(missing) if missing else
+                                                "the call did not finish (exit %s)" % code))
+    except Exception as e:   # the part does not hold; the other parts' records stand
+        rec["error"] = cli.hide(str(e) if isinstance(e, cli.Stop) else repr(e), needles)
+        rec["reading"] = "did not hold: " + rec["error"]
+    finally:
+        if granted:
+            try:
+                cli.revoke_root(root, account)
+            except cli.Stop as e:
+                rec["ok"] = False
+                rec["error"] = cli.hide(str(e), needles)
+        if root:
+            leftover = cli.remove(root)
+            if leftover:
+                rec["leftover"] = leftover
+        lock.__exit__(None, None, None)
+        rec["folder"] = out
+        write(os.path.join(out, "probe.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
+        leaked = cli.scrub(out, needles)
+        if leaked:
+            rec.update(ok=False, reading="did not hold: a secret reached the probe's files (%s)" % ", ".join(leaked))
+            write(os.path.join(out, "probe.json"), json.dumps(rec, ensure_ascii=False, indent=1) + NL)
+    return rec
+
+
 def probe_main(a):
     try:
         home = tasks.evals_home(a.evals)
@@ -630,32 +736,59 @@ def probe_main(a):
         print("STOP: %s" % e)
         return 2
     needles = ([tok] if tok else []) + cli.login_secrets()
-    if a.probe_part == "boundary":
-        rec = probe_status(home) or {}
-    else:
-        rec = run_probe(home, base, tok, needles)
+    rec = probe_status(home) or {}   # a part not run keeps its last result
+    ran = {}   # the parts run in this call, and whether each held; only these decide the exit
+    if a.probe_part in ("all", "deny"):
+        deny = run_probe(home, base, tok, needles)
+        ran["deny"] = bool(deny.get("passed"))
+        for k in [k for k in rec if k not in RUN_AS_PARTS]:   # the deny part's last record is replaced whole
+            del rec[k]
+        rec.update(deny)
+        write(os.path.join(home, PROBE), cli.hide(json.dumps(rec, ensure_ascii=False, indent=1), needles) + NL)
         print("deny probe on CLI %s: %s" % (rec.get("cli_version"), rec["reading"]))
         print("tools: web %s" % ("may run" if rec["read_refused"] else
                                  "stays refused (the Read deny rules did not hold)"))
-    if a.probe_part != "deny":
+    if a.probe_part in ("all",) + RUN_AS_PARTS:
         kind, account = cli.protection()
         password = cli.run_as_password()
         account = account if kind == "run_as" else cli.RUN_AS_ACCOUNT
         if password:
             needles.append(password)
+    if a.probe_part in ("all", "boundary"):
+        if password:
             boundary = boundary_probe(base, account, password)
-        else:
+            ran["boundary"] = bool(boundary.get("ok"))
+        else:   # not run: an earlier result stands, and the exit is not 0
             boundary = dict(account=account, ok=False, reading="not run: no password for %s (cmdkey /generic:%s)"
                             % (account, cli.CRED_TARGET))
+            if rec.get("boundary"):
+                print("boundary as %s %s; the last result stands" % (account, boundary["reading"]))
+                boundary = rec["boundary"]
         rec["boundary"] = boundary
         write(os.path.join(home, PROBE), cli.hide(json.dumps(rec, ensure_ascii=False, indent=1), needles) + NL)
-        print(cli.hide("boundary as %s: %s" % (account, boundary["reading"]), needles))
-        print("Bash toolsets %s" % ("may run as %s" % account if boundary["ok"] else "stay refused under run_as"))
-    if a.probe_part == "boundary":
-        return 0 if rec["boundary"]["ok"] else 1
-    if a.probe_part == "deny":
-        return 0 if rec["passed"] else 1
-    return 0 if rec["passed"] and rec["boundary"]["ok"] else 1
+        print(cli.hide("boundary as %s: %s" % (account, boundary.get("reading", "")), needles))
+        print("Bash toolsets %s" % ("may run as %s" % account if boundary.get("ok") else "stay refused under run_as"))
+    if a.probe_part in ("all", "edit"):
+        if password:
+            edit = edit_probe(home, base, account, password, tok, needles)
+            ran["edit"] = bool(edit.get("ok"))
+        else:   # not run: an earlier result stands, and the exit is not 0
+            edit = dict(account=account, ok=False, reading="not run: no password for %s (cmdkey /generic:%s)"
+                        % (account, cli.CRED_TARGET))
+            if rec.get("edit"):
+                print("edit as %s %s; the last result stands" % (account, edit["reading"]))
+                edit = rec["edit"]
+        rec["edit"] = edit
+        write(os.path.join(home, PROBE), cli.hide(json.dumps(rec, ensure_ascii=False, indent=1), needles) + NL)
+        print(cli.hide("edit as %s on CLI %s: %s" % (account, edit.get("cli_version"), edit.get("reading", "")),
+                       needles))
+        print("toolsets with Edit or Write %s" % ("may run as %s" % account if edit.get("ok") else
+                                                  "stay refused under run_as"))
+    asked = ("deny",) + RUN_AS_PARTS if a.probe_part == "all" else (a.probe_part,)
+    missing = [x for x in asked if x not in ran]
+    if missing:
+        print("not run in this call: %s; exit 1" % ", ".join(missing))
+    return 0 if all(ran.get(x) is True for x in asked) else 1
 
 
 def main(argv=None):
@@ -663,9 +796,9 @@ def main(argv=None):
     ap.add_argument("skill", nargs="?")
     ap.add_argument("task", nargs="?")
     ap.add_argument("--probe", action="store_true", help="run the probe and nothing else")
-    ap.add_argument("--probe-part", choices=("all", "deny", "boundary"), default="all",
+    ap.add_argument("--probe-part", choices=("all", "deny", "boundary", "edit"), default="all",
                     help="with --probe: the deny rules and the hook (one model call), the run_as boundary (no model "
-                         "call), or both")
+                         "call), the run_as account's Edit and Write (one model call), or all three")
     ap.add_argument("--text", help="released, or a git revision")
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--no-skill", action="store_true")
@@ -713,7 +846,7 @@ def main(argv=None):
         needles = [tok] + cli.login_secrets()
         cli.exe()
         kind, account = cli.protection()
-        run_as, run_as_env, warn = None, None, None
+        run_as, run_as_env, warn, edit_probe = None, None, None, None
         if cli.has_bash(settings["tools"]):   # Bash reads whatever its account can: only the account keeps it out
             if kind == "run_as":
                 password = cli.run_as_password()
@@ -725,6 +858,13 @@ def main(argv=None):
                 if boundary.get("ok") is not True or boundary.get("account") != account:
                     raise cli.Stop("a Bash toolset runs as %s only after a probe whose boundary part held for it: run "
                                    "python tools/evals/run.py --probe" % account)
+                edit = (probe_status(home) or {}).get("edit") or {}
+                if cli.has_edit(settings["tools"]):   # its trials are void on another CLI version than the probe's
+                    if (edit.get("ok") is not True or edit.get("account") != account or not edit.get("cli_version")
+                            or bool(edit.get("fake_cli")) != bool(cli.fake_cli())):
+                        raise cli.Stop("a toolset with Edit or Write runs as %s only after a probe whose edit part "
+                                       "held for it on this engine: run python tools/evals/run.py --probe" % account)
+                    edit_probe = edit
                 run_as_env = cli.prepare_run_as(base, account)
                 run_as = (account, password, run_as_env["exe"])
             elif kind is None:
@@ -792,7 +932,8 @@ def main(argv=None):
             return out
         ctx = dict(skill=a.skill, task=a.task, task_dir=tdir, label=label, text=a.text, no_skill=a.no_skill,
                    build=build_rec, copy=copy, mark=mark, settings=settings, today=today, persona=persona,
-                   message=message, base=base, token=tok, base_problems=problems, probe=probe, run_as=run_as,
+                   message=message, base=base, token=tok, base_problems=problems, probe=probe,
+                   edit_probe=edit_probe, run_as=run_as,
                    run_as_env=run_as_env, needles=needles, verify=verify,
                    protection="run_as:%s" % account if run_as else ("none" if warn else None))
         say("%s / %s / %s: %s, today %s, %d trial(s)%s" % (

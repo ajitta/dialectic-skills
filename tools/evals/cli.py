@@ -42,6 +42,8 @@ TOOLSETS = {
 }
 # the deny probe's own set, not a task's: Read and Bash both unasked, so only the deny rules stand in the way
 PROBE_TOOLS = ("Read,Bash", "Read,Bash", None)
+# the edit probe's set: the file tools as a Bash toolset under run_as has them, without Bash
+EDIT_PROBE_TOOLS = ("Read,Edit,Write", "Edit,Write", "acceptEdits")
 
 
 class Stop(Exception):
@@ -141,6 +143,11 @@ MARK = ".dia-copy.json"                         # in a copy: what was copied, an
 def has_bash(tools):
     names = tools[0] if isinstance(tools, tuple) else TOOLSETS[tools][0]
     return "Bash" in names.split(",")
+
+
+def has_edit(tools):
+    names = tools[0] if isinstance(tools, tuple) else TOOLSETS[tools][0]
+    return bool({"Edit", "Write"} & set(names.split(",")))
 
 
 def credential(target=CRED_TARGET):
@@ -415,14 +422,20 @@ def owner_sid():
     return sid
 
 
+# The account's rights on the base folder itself, not inherited: traverse, and read of its own attributes, extended
+# attributes and ACL. The engine's safetyCheck refuses every Edit and Write when it cannot read these on an ancestor of
+# the file. No list (RD): the account never sees the other roots' names.
+BASE_RIGHTS = "(X,RA,REA,RC,S)"
+
+
 def protect_base(base, account):
     """The base's ACL, at its top with inheritance broken: the owner and SYSTEM full control, inherited by all
-    below, and the account traverse only, on the base itself. C:/ grants Authenticated Users Modify on new folders;
+    below, and the account BASE_RIGHTS on the base itself. C:/ grants Authenticated Users Modify on new folders;
     this takes it away. The account then reaches only what is granted it by name: read and execute on the engine's
     and the Python's folders and on a batch's plugin copy (grant_read), and Modify on a trial's root while that
-    trial runs (grant_root, revoke_root). It never reads another batch's roots."""
+    trial runs (grant_root, revoke_root). It never lists the base or reads another batch's roots."""
     code, out = _icacls([base, "/inheritance:r", "/grant:r", "*%s:(OI)(CI)F" % owner_sid(), "*S-1-5-18:(OI)(CI)F",
-                         "%s:(X)" % account])
+                         "%s:%s" % (account, BASE_RIGHTS)])
     if code:
         raise Stop("could not set the ACL of %s: %s" % (base, out.strip()[-300:]))
 
