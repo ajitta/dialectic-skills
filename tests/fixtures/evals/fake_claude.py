@@ -14,7 +14,7 @@ FAKE_WRITE names a file of the work folder to append a line to. FAKE_HANG makes 
 sleeps, write the child's pid to hang.pid in the work folder, and sleep itself. FAKE_CLI_VERSION sets claude_code_version.
 FAKE_JUNCTION names a folder: an engine call makes a junction (a symlink off Windows) named "outside" in the work
 folder that points at it.
-For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (default: the first 40 characters of the run's
+For the grader: FAKE_GRADER_VERDICT (default met), FAKE_GRADER_QUOTE (a JSON list when it starts with "["; default: the first 40 characters of the run's
 first message), FAKE_GRADER_FAIL=n fails the first n grader calls; each verdict carries the reason "fake reason for <id>" (counted in a file under FAKE_STATE).
 Every tool call first goes through the PreToolUse hook of settings.json, as the CLI does: the hook's module is loaded
 in this process and its decide() asked; on exit 2 the call gets the hook's message instead of running. FAKE_HOOK_OFF
@@ -168,6 +168,8 @@ def plain(text):
         verdict = os.environ.get("FAKE_GRADER_VERDICT", "met")
         run = text.split("### The user", 1)[-1].strip()
         quote = os.environ.get("FAKE_GRADER_QUOTE", run[:40])
+        if quote.startswith("["):   # a list of passages, as JSON
+            quote = json.loads(quote)
         out = [{"id": i, "verdict": verdict, "quote": quote, "reason": "fake reason for " + i} for i in ids]
         print(json.dumps({"result": "```json" + NL + json.dumps(out) + NL + "```", "total_cost_usd": 0.02}))
         return
