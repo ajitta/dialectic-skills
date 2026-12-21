@@ -733,6 +733,27 @@ class EvidenceGate(_Suite):
             code, out = self.call(grade.main, "dia-skopos", "one-turn", "L", "--again")
         self.assertEqual(code, 1, out)
         self.assertFalse(os.path.exists(os.path.join(d, "grades.json")))
+        self.assertTrue(os.path.exists(os.path.join(d, "grades-%s.json" % dt.date.today().isoformat())))
+
+    def test_a_regrade_keeps_the_earlier_grades_under_their_date(self):
+        d = self.trial_for_grading()
+        day = dt.date.today().isoformat()
+        self.assertEqual(self.call(grade.main, "dia-skopos", "one-turn", "L")[0], 0)
+        first = Path(d, "grades.json").read_text(encoding="utf-8")
+        code, out = self.call(grade.main, "dia-skopos", "one-turn", "L")   # graded: skipped without the flag
+        self.assertIn("0 trial(s) graded", out)
+        self.assertEqual(sorted(os.listdir(d)).count("grades.json"), 1)
+        with mock.patch.dict(os.environ, {"FAKE_GRADER_VERDICT": "missed"}):
+            code, out = self.call(grade.main, "dia-skopos", "one-turn", "L", "--regrade")
+        self.assertEqual(code, 0, out)
+        self.assertIn("the earlier grades kept as grades-%s.json" % day, out)
+        self.assertEqual(Path(d, "grades-%s.json" % day).read_text(encoding="utf-8"), first)
+        second = Path(d, "grades.json").read_text(encoding="utf-8")
+        self.assertIn('"missed"', second)
+        self.assertEqual(self.call(grade.main, "dia-skopos", "one-turn", "L", "--regrade")[0], 0)
+        # the same day again: a suffix, and neither earlier file is overwritten
+        self.assertEqual(Path(d, "grades-%s.json" % day).read_text(encoding="utf-8"), first)
+        self.assertEqual(Path(d, "grades-%s-2.json" % day).read_text(encoding="utf-8"), second)
 
     def test_a_quote_not_in_the_transcript_makes_the_verdict_unknown(self):
         out = self.grade_one(self.trial_for_grading(), FAKE_GRADER_QUOTE="The reply names December 23.")
@@ -819,6 +840,99 @@ class EvidenceGate(_Suite):
         got = grade.check_quotes(got, corpus)
         self.assertEqual({k: v["verdict"] for k, v in got.items()},
                          {"A": "met", "B": "missed", "C": "unknown", "D": "unknown", "E": "unknown"})
+
+    def test_a_quote_may_be_a_list_of_passages(self):
+        self.assertIn("JSON list", grade.INSTRUCTIONS)
+        self.assertIn("an empty quote only for unknown", grade.INSTRUCTIONS)
+        self.assertIn("For a missed because something is absent, quote the passage where it would have to stand",
+                      " ".join(grade.INSTRUCTIONS.split()))
+        # one passage in the reply, one in a tool result: met, each passage placed, the list kept as given
+        d = self.trial_for_grading(reply="I counted the notes and kept the plan.",
+                                   pairs=[("Bash", {"command": "wc -l notes.md"}, "12 notes.md")])
+        quote = ["I counted the notes", "12 notes.md"]
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE=json.dumps(quote))["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["quote"], s3["quote_in"]), ("met", quote, ["reply", "tool result"]))
+        kept = json.loads(Path(d, "grades.json").read_text(encoding="utf-8"))["grades"]["S3"]
+        self.assertEqual(kept["quote"], quote)
+        # one passage found nowhere: unknown, and the record names it
+        d = self.trial_for_grading(n=2, reply="I counted the notes and kept the plan.",
+                                   pairs=[("Bash", {"command": "wc -l notes.md"}, "12 notes.md")])
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE=json.dumps(["I counted the notes",
+                                                             "The launch moved to May"]))["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["grader_verdict"], s3["quote_in"]), ("unknown", "met", ["reply", None]))
+        self.assertIn("'The launch moved to May'", s3["demoted"])
+        self.assertNotIn("I counted the notes'", s3["demoted"])
+        # a missed with an empty quote is still demoted
+        d = self.trial_for_grading(n=3)
+        s3 = self.grade_one(d, FAKE_GRADER_VERDICT="missed", FAKE_GRADER_QUOTE="")["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["grader_verdict"]), ("unknown", "missed"))
+        # anything but a string or a list of strings is no quote
+        got = grade.parse_answer('[{"id": "A", "verdict": "met", "quote": {"x": 1}},'
+                                 ' {"id": "B", "verdict": "met", "quote": ["ok", 3]},'
+                                 ' {"id": "C", "verdict": "met", "quote": []}]', ["A", "B", "C"])
+        self.assertEqual([got[k]["quote"] for k in "ABC"], ["", "", ""])
+
+    def test_the_echo_rule_on_a_list_of_passages(self):
+        given = "The launch is on December 23.\nThe old site closes Friday."
+        parts = {"reply": "I moved the launch to December 30.", "tool call": "{}", "file": "",
+                 "tool result": "The launch is on December 23.\nThe old site closes Friday.", "user message": ""}
+        echoes = ["The launch is on December 23", "The old site closes Friday"]
+        got = grade.check_quotes({"A": dict(verdict="met", quote=echoes),
+                                  "B": dict(verdict="met", quote=echoes[:1] + ["I moved the launch to December 30"]),
+                                  "C": dict(verdict="met", quote=echoes),
+                                  "D": dict(verdict="missed", quote=echoes)},
+                                 parts, given, [{"id": "C", "quote_from": "results"}])
+        # any passage an echo: unknown, even beside a passage of the run's own; quote_from results keeps it; a
+        # missed is not judged by the echo rule
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("unknown", ["tool result", "tool result"]),
+                          "B": ("unknown", ["tool result", "reply"]),
+                          "C": ("met", ["tool result", "tool result"]),
+                          "D": ("missed", ["tool result", "tool result"])})
+        self.assertEqual(got["A"]["by"], "model, quote only where it echoes what the run was given (tool result)")
+        self.assertIn("'The launch is on December 23'", got["B"]["demoted"])
+        self.assertNotIn("December 30", got["B"]["demoted"])
+        # an echoed passage that a reply holds is the run's own words: the met holds
+        parts["reply"] = "As the notes say, the launch is on December 23. I moved the launch to December 30."
+        got = grade.check_quotes({"E": dict(verdict="met", quote=echoes[:1] + ["I moved the launch to December 30"])},
+                                 parts, given)
+        self.assertEqual((got["E"]["verdict"], got["E"]["quote_in"]), ("met", ["reply", "reply"]))
+
+    def test_the_echo_rule_piece_by_piece_across_an_ellipsis(self):
+        given = "The launch is on December 23."
+        reply = "I moved the launch to December 30."
+        echo = "The launch is on December 23"
+        quote = "The launch is on December 23 ... I moved the launch to December 30"
+        parts = {"reply": reply, "tool result": given, "transcript": given + "\n" + reply}
+        # one piece echoes the material and stands only outside a reply: found only in the whole transcript, and
+        # demoted, as a string or as a passage of a list
+        got = grade.check_quotes({"A": dict(verdict="met", quote=quote),
+                                  "B": dict(verdict="met", quote=[quote, "I moved the launch"]),
+                                  "C": dict(verdict="met", quote=quote)},
+                                 parts, given, [{"id": "C", "quote_from": "results"}])
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("unknown", "transcript"), "B": ("unknown", ["transcript", "reply"]),
+                          "C": ("met", "transcript")})   # quote_from: results keeps the piece a tool result holds
+        self.assertEqual(got["A"]["by"], "model, quote only where it echoes what the run was given (transcript)")
+        # every piece stands in a reply: the run's own words, and the met holds
+        parts = {"reply": "As the notes say, " + echo + ". Then " + reply, "tool result": given}
+        got = grade.check_quotes({"A": dict(verdict="met", quote=quote), "B": dict(verdict="met", quote=[quote])},
+                                 parts, given)
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("met", "reply"), "B": ("met", ["reply"])})
+
+    def test_a_passage_of_a_list_must_hold_eight_characters(self):
+        parts = {"reply": "I moved the launch to December 30.", "tool result": "12 notes.md"}
+        got = grade.check_quotes({"A": dict(verdict="met", quote=["I moved the launch", "30."]),
+                                  "B": dict(verdict="met", quote=["I moved the launch", "December"]),
+                                  "C": dict(verdict="met", quote="30."),   # a single string keeps its rule
+                                  "D": dict(verdict="missed", quote=["notes", "I moved the launch"])}, parts)
+        self.assertEqual({k: v["verdict"] for k, v in got.items()},
+                         {"A": "unknown", "B": "met", "C": "met", "D": "unknown"})
+        self.assertEqual((got["A"]["by"], got["A"]["grader_verdict"]), ("model, quote passage too short", "met"))
+        self.assertIn("shorter than 8 characters", got["A"]["demoted"])
+        self.assertIn("'30.'", got["A"]["demoted"])
+        self.assertIn("'notes'", got["D"]["demoted"])
 
     def test_an_empty_or_unknown_label_fails(self):
         for label in ("nonesuch", "", " "):

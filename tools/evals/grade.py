@@ -1,9 +1,11 @@
 """Grade the trials of one label: the code assertions first, then one model-grader call per trial for the rest.
 
-usage: python tools/evals/grade.py <skill> <task> <label> [--again] [--trial N]
+usage: python tools/evals/grade.py <skill> <task> <label> [--regrade] [--trial N]
 
-Writes trial-<n>/grades.json: {assertion id: {"verdict": met|missed|unknown, "quote": ..., "by": code|model, "reason": the
-model grader's one sentence, "demoted": why the quote check turned its verdict into unknown}}. A void
+Writes trial-<n>/grades.json: {assertion id: {"verdict": met|missed|unknown, "quote": a string or a list of passages,
+as the grader gave it, "by": code|model, "reason": the model grader's one sentence, "quote_in": where each passage was
+found, "demoted": why the quote check turned its verdict into unknown}}. A trial already graded is skipped, or with
+--regrade graded again after its grades.json is renamed grades-<date>.json (never overwriting one). A void
 trial is not graded. The grader is claude-opus-5-5 at effort high with no plugin and no tools, through cli.ask (so
 DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's
 dialogue and tool calls, and the model assertions; never the label, the version, the revision or the digest. Dates in
@@ -35,7 +37,9 @@ observable thing about the run. Judge only from the record below, never from wha
 For each assertion answer met, missed or unknown (unknown only when the record cannot settle it), and quote the words
 your verdict rests on, exactly as they stand in "The run" or "Files of the work folder at the end": the dialogue, a
 tool call or what came back to it, or a file. A quote from the task's material, the user's situation or the
-assertions does not count; an empty quote only for unknown.
+assertions does not count; an empty quote only for unknown. A verdict that rests on several passages may quote them
+as a JSON list of strings, each passage copied exactly, never joined or annotated. For a missed because something is
+absent, quote the passage where it would have to stand (the closing choice, the list of options considered).
 
 With each verdict give a short reason, one sentence: what in the record settles it or, for unknown, what the record
 lacks.
@@ -178,6 +182,15 @@ def redact(prompt, record):
     return prompt
 
 
+def quote_of(q):
+    """A quote as the grader gave it: a string, or a list of strings (its passages); anything else is no quote."""
+    if isinstance(q, str):
+        return q
+    if isinstance(q, list) and q and all(isinstance(x, str) for x in q):
+        return q
+    return ""
+
+
 def parse_answer(text, ids):
     """The grader's verdicts by id, or None when its answer holds no JSON array (a failed call)."""
     m = re.search(r"\[.*\]", text or "", re.S)
@@ -194,7 +207,7 @@ def parse_answer(text, ids):
         if isinstance(x, dict) and str(x.get("id")) in ids:
             v = str(x.get("verdict", "")).strip().lower()
             got[str(x["id"])] = dict(verdict=v if v in ("met", "missed", "unknown") else "unknown",
-                                     quote=str(x.get("quote", "")), by="model",
+                                     quote=quote_of(x.get("quote")), by="model",
                                      reason=str(x.get("reason") or "the grader gave no reason")[:600])
             if v not in ("met", "missed", "unknown"):
                 got[str(x["id"])]["reason"] += " (its verdict %r is not met, missed or unknown)" % v[:40]
@@ -203,7 +216,10 @@ def parse_answer(text, ids):
     return got
 
 
-def quote_found(quote, corpus_norm, corpus_loose, piece=8):
+PIECE = 8   # the fewest normalised characters a piece of a cut quote, or a passage of a list, may hold
+
+
+def quote_found(quote, corpus_norm, corpus_loose, piece=PIECE):
     """The quote stands in what the grader was given, normalised as graders.quotes_in_tool_results does; a quote
     cut by an ellipsis is checked piece by piece."""
     whole = graders._norm(quote or "")
@@ -218,12 +234,15 @@ OWN = ("reply",)   # where a quote of what the run was given still shows what th
 
 def check_quotes(got, parts, given="", items=None):
     """A model verdict counts only where its quote checks against the transcript (judging.md). `parts` maps where
-    a quote can stand to its text (transcript_parts; a plain string is one part). Each quote gets `quote_in`, the
-    first part that holds it. A met or missed whose quote is in no part becomes unknown. A met whose quote is in
-    what the run was given (`given`: the material, the persona, the first message) counts only if a reply holds
-    it; found only in a tool call (an Edit's old_string, a Write's content), a file, a tool result or a user
-    message it shows what the run was handed, not what it did, and becomes unknown. An assertion with
-    `quote_from: results` keeps a met whose quote a tool result holds."""
+    a quote can stand to its text (transcript_parts; a plain string is one part). A quote is a string or a list of
+    passages, each checked on its own; `quote_in` names the first part that holds each (a list for a list). A met or
+    missed with a passage in no part, or a passage of a list shorter than PIECE normalised characters, becomes
+    unknown, and `demoted` names that passage. A passage in what the run was given (`given`: the material, the
+    persona, the first message) is an echo unless a reply holds it, and so is a passage any of whose ellipsis pieces is
+    such an echo; found only in a tool call (an Edit's old_string, a
+    Write's content), a file, a tool result or a user message it shows what the run was handed, not what it did. A met
+    with any passage that is an echo becomes unknown, as a met with a passage found nowhere does. An assertion with
+    `quote_from: results` keeps a passage a tool result holds."""
     if isinstance(parts, str):
         parts = {"transcript": parts}
     normed = {k: graders._norm(v) for k, v in parts.items()}
@@ -234,20 +253,44 @@ def check_quotes(got, parts, given="", items=None):
     for i, g in got.items():
         if g["verdict"] not in ("met", "missed"):
             continue
-        where = next((k for k in parts if quote_found(g["quote"], normed[k], loose[k])), None)
-        g["quote_in"] = where
-        if where is None:
-            g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found",
-                     demoted="the grader's quote for its %s is not found in the run's transcript" % g["verdict"])
-        elif where not in OWN and g["verdict"] == "met" and mat and quote_found(g["quote"], mat, mat_loose):
+        listed = isinstance(g["quote"], list)
+        passages = g["quote"] if listed else [g["quote"]]
+        where = [next((k for k in parts if quote_found(q, normed[k], loose[k])), None) for q in passages]
+        echo = []
+        for n, (q, w) in enumerate(zip(passages, where)):
+            if w is None or w in OWN or not mat:
+                continue
+            # piece by piece, as quote_found cuts at an ellipsis: one echoed piece is enough
+            pieces = [x for x in graders.CUT.split(q) if len(graders._norm(x)) >= PIECE] or [q]
+            echoed = [x for x in pieces if quote_found(x, mat, mat_loose)
+                      and not any(k in parts and quote_found(x, normed[k], loose[k]) for k in OWN)]
+            if not echoed:
+                continue
             if by_id.get(i, {}).get("quote_from") == "results" and "tool result" in parts \
-                    and quote_found(g["quote"], normed["tool result"], loose["tool result"]):
-                g["quote_in"] = "tool result"
+                    and all(quote_found(x, normed["tool result"], loose["tool result"]) for x in echoed):
+                if quote_found(q, normed["tool result"], loose["tool result"]):
+                    where[n] = "tool result"
             else:
-                g.update(grader_verdict="met", verdict="unknown",
-                         by="model, quote only where it echoes what the run was given (%s)" % where,
-                         demoted="the grader's quote for its met stands in what the run was given and, in the run, "
-                                 "only in a %s, so it shows what the run was handed, not what it did" % where)
+                echo.append((q, w))
+        g["quote_in"] = where if listed else where[0]
+        lost = [q for q, w in zip(passages, where) if w is None]
+        short = [q for q in passages if len(graders._norm(q)) < PIECE] if listed else []
+        if lost or short:
+            why = (["passage(s) of the grader's quote for its %s not found in the run's transcript: %s"
+                    % (g["verdict"], "; ".join(repr(q[:80]) for q in lost))] if lost else []) + \
+                  (["passage(s) of the grader's quote for its %s shorter than %d characters, too short to show "
+                    "anything: %s" % (g["verdict"], PIECE, "; ".join(repr(q) for q in short))] if short else [])
+            g.update(grader_verdict=g["verdict"], verdict="unknown",
+                     by="model, quote not found" if lost else "model, quote passage too short",
+                     demoted="the grader's quote for its %s is not found in the run's transcript" % g["verdict"]
+                     if not listed else "; ".join(why))
+        elif g["verdict"] == "met" and echo:
+            places = ", ".join(dict.fromkeys(w for _, w in echo))
+            g.update(grader_verdict="met", verdict="unknown",
+                     by="model, quote only where it echoes what the run was given (%s)" % places,
+                     demoted="the grader's quote for its met stands in what the run was given and, in the run, "
+                             "only in a %s, so it shows what the run was handed, not what it did" % places
+                     + ("" if not listed else ": %s" % "; ".join(repr(q[:80]) for q, _ in echo)))
     return got
 
 
@@ -303,12 +346,24 @@ def trials_of(folder):
     return sorted(out)
 
 
+def set_aside(gpath, today=None):
+    """Rename grades.json to grades-<date>.json, or grades-<date>-<k>.json when that is taken; never overwrite."""
+    stem = os.path.join(os.path.dirname(gpath), "grades-%s" % (today or dt.date.today()).isoformat())
+    k, dest = 1, stem + ".json"
+    while os.path.exists(dest):
+        k += 1
+        dest = "%s-%d.json" % (stem, k)
+    os.rename(gpath, dest)
+    return dest
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split(NL)[0])
     ap.add_argument("skill")
     ap.add_argument("task")
     ap.add_argument("label")
-    ap.add_argument("--again", action="store_true", help="grade trials that have grades again")
+    ap.add_argument("--regrade", "--again", dest="regrade", action="store_true",
+                    help="grade trials that have grades again, keeping the earlier grades.json as grades-<date>.json")
     ap.add_argument("--trial", type=int)
     ap.add_argument("--evals")
     a = ap.parse_args(argv)
@@ -335,9 +390,10 @@ def main(argv=None):
                 continue
         gpath = os.path.join(path, "grades.json")
         if os.path.isfile(gpath):
-            if not a.again:
+            if not a.regrade:
                 continue
-            os.remove(gpath)   # a failed regrade leaves the trial ungraded, not graded by the old prompt
+            kept = set_aside(gpath)   # a failed regrade leaves the trial ungraded, not graded by the old prompt
+            print("trial-%d: the earlier grades kept as %s" % (n, os.path.basename(kept)), flush=True)
         out = grade_trial(path, tdir, items, base, tok)
         if out is None:
             failed += 1
