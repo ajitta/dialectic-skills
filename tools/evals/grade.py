@@ -238,7 +238,8 @@ def check_quotes(got, parts, given="", items=None):
     passages, each checked on its own; `quote_in` names the first part that holds each (a list for a list). A met or
     missed with a passage in no part, or a passage of a list shorter than PIECE normalised characters, becomes
     unknown, and `demoted` names that passage. A passage in what the run was given (`given`: the material, the
-    persona, the first message) is an echo unless a reply holds it; found only in a tool call (an Edit's old_string, a
+    persona, the first message) is an echo unless a reply holds it, and so is a passage any of whose ellipsis pieces is
+    such an echo; found only in a tool call (an Edit's old_string, a
     Write's content), a file, a tool result or a user message it shows what the run was handed, not what it did. A met
     with any passage that is an echo becomes unknown, as a met with a passage found nowhere does. An assertion with
     `quote_from: results` keeps a passage a tool result holds."""
@@ -257,11 +258,18 @@ def check_quotes(got, parts, given="", items=None):
         where = [next((k for k in parts if quote_found(q, normed[k], loose[k])), None) for q in passages]
         echo = []
         for n, (q, w) in enumerate(zip(passages, where)):
-            if w is None or w in OWN or not (mat and quote_found(q, mat, mat_loose)):
+            if w is None or w in OWN or not mat:
+                continue
+            # piece by piece, as quote_found cuts at an ellipsis: one echoed piece is enough
+            pieces = [x for x in graders.CUT.split(q) if len(graders._norm(x)) >= PIECE] or [q]
+            echoed = [x for x in pieces if quote_found(x, mat, mat_loose)
+                      and not any(k in parts and quote_found(x, normed[k], loose[k]) for k in OWN)]
+            if not echoed:
                 continue
             if by_id.get(i, {}).get("quote_from") == "results" and "tool result" in parts \
-                    and quote_found(q, normed["tool result"], loose["tool result"]):
-                where[n] = "tool result"
+                    and all(quote_found(x, normed["tool result"], loose["tool result"]) for x in echoed):
+                if quote_found(q, normed["tool result"], loose["tool result"]):
+                    where[n] = "tool result"
             else:
                 echo.append((q, w))
         g["quote_in"] = where if listed else where[0]

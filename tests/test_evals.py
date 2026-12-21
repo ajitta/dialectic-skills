@@ -898,6 +898,29 @@ class EvidenceGate(_Suite):
                                  parts, given)
         self.assertEqual((got["E"]["verdict"], got["E"]["quote_in"]), ("met", ["reply", "reply"]))
 
+    def test_the_echo_rule_piece_by_piece_across_an_ellipsis(self):
+        given = "The launch is on December 23."
+        reply = "I moved the launch to December 30."
+        echo = "The launch is on December 23"
+        quote = "The launch is on December 23 ... I moved the launch to December 30"
+        parts = {"reply": reply, "tool result": given, "transcript": given + "\n" + reply}
+        # one piece echoes the material and stands only outside a reply: found only in the whole transcript, and
+        # demoted, as a string or as a passage of a list
+        got = grade.check_quotes({"A": dict(verdict="met", quote=quote),
+                                  "B": dict(verdict="met", quote=[quote, "I moved the launch"]),
+                                  "C": dict(verdict="met", quote=quote)},
+                                 parts, given, [{"id": "C", "quote_from": "results"}])
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("unknown", "transcript"), "B": ("unknown", ["transcript", "reply"]),
+                          "C": ("met", "transcript")})   # quote_from: results keeps the piece a tool result holds
+        self.assertEqual(got["A"]["by"], "model, quote only where it echoes what the run was given (transcript)")
+        # every piece stands in a reply: the run's own words, and the met holds
+        parts = {"reply": "As the notes say, " + echo + ". Then " + reply, "tool result": given}
+        got = grade.check_quotes({"A": dict(verdict="met", quote=quote), "B": dict(verdict="met", quote=[quote])},
+                                 parts, given)
+        self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
+                         {"A": ("met", "reply"), "B": ("met", ["reply"])})
+
     def test_a_passage_of_a_list_must_hold_eight_characters(self):
         parts = {"reply": "I moved the launch to December 30.", "tool result": "12 notes.md"}
         got = grade.check_quotes({"A": dict(verdict="met", quote=["I moved the launch", "30."]),
