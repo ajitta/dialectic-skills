@@ -216,7 +216,10 @@ def parse_answer(text, ids):
     return got
 
 
-def quote_found(quote, corpus_norm, corpus_loose, piece=8):
+PIECE = 8   # the fewest normalised characters a piece of a cut quote, or a passage of a list, may hold
+
+
+def quote_found(quote, corpus_norm, corpus_loose, piece=PIECE):
     """The quote stands in what the grader was given, normalised as graders.quotes_in_tool_results does; a quote
     cut by an ellipsis is checked piece by piece."""
     whole = graders._norm(quote or "")
@@ -233,10 +236,11 @@ def check_quotes(got, parts, given="", items=None):
     """A model verdict counts only where its quote checks against the transcript (judging.md). `parts` maps where
     a quote can stand to its text (transcript_parts; a plain string is one part). A quote is a string or a list of
     passages, each checked on its own; `quote_in` names the first part that holds each (a list for a list). A met or
-    missed with a passage in no part becomes unknown, and `demoted` names that passage. A passage in what the run was
-    given (`given`: the material, the persona, the first message) is an echo unless a reply holds it; found only in a
-    tool call (an Edit's old_string, a Write's content), a file, a tool result or a user message it shows what the run
-    was handed, not what it did. A met whose every passage is an echo becomes unknown. An assertion with
+    missed with a passage in no part, or a passage of a list shorter than PIECE normalised characters, becomes
+    unknown, and `demoted` names that passage. A passage in what the run was given (`given`: the material, the
+    persona, the first message) is an echo unless a reply holds it; found only in a tool call (an Edit's old_string, a
+    Write's content), a file, a tool result or a user message it shows what the run was handed, not what it did. A met
+    with any passage that is an echo becomes unknown, as a met with a passage found nowhere does. An assertion with
     `quote_from: results` keeps a passage a tool result holds."""
     if isinstance(parts, str):
         parts = {"transcript": parts}
@@ -259,20 +263,26 @@ def check_quotes(got, parts, given="", items=None):
                     and quote_found(q, normed["tool result"], loose["tool result"]):
                 where[n] = "tool result"
             else:
-                echo.append(w)
+                echo.append((q, w))
         g["quote_in"] = where if listed else where[0]
         lost = [q for q, w in zip(passages, where) if w is None]
-        if lost:
-            g.update(grader_verdict=g["verdict"], verdict="unknown", by="model, quote not found",
+        short = [q for q in passages if len(graders._norm(q)) < PIECE] if listed else []
+        if lost or short:
+            why = (["passage(s) of the grader's quote for its %s not found in the run's transcript: %s"
+                    % (g["verdict"], "; ".join(repr(q[:80]) for q in lost))] if lost else []) + \
+                  (["passage(s) of the grader's quote for its %s shorter than %d characters, too short to show "
+                    "anything: %s" % (g["verdict"], PIECE, "; ".join(repr(q) for q in short))] if short else [])
+            g.update(grader_verdict=g["verdict"], verdict="unknown",
+                     by="model, quote not found" if lost else "model, quote passage too short",
                      demoted="the grader's quote for its %s is not found in the run's transcript" % g["verdict"]
-                     if not listed else "passage(s) of the grader's quote for its %s not found in the run's "
-                     "transcript: %s" % (g["verdict"], "; ".join(repr(q[:80]) for q in lost)))
-        elif g["verdict"] == "met" and echo and len(echo) == len(passages):
-            places = ", ".join(dict.fromkeys(echo))
+                     if not listed else "; ".join(why))
+        elif g["verdict"] == "met" and echo:
+            places = ", ".join(dict.fromkeys(w for _, w in echo))
             g.update(grader_verdict="met", verdict="unknown",
                      by="model, quote only where it echoes what the run was given (%s)" % places,
                      demoted="the grader's quote for its met stands in what the run was given and, in the run, "
-                             "only in a %s, so it shows what the run was handed, not what it did" % places)
+                             "only in a %s, so it shows what the run was handed, not what it did" % places
+                     + ("" if not listed else ": %s" % "; ".join(repr(q[:80]) for q, _ in echo)))
     return got
 
 

@@ -844,6 +844,8 @@ class EvidenceGate(_Suite):
     def test_a_quote_may_be_a_list_of_passages(self):
         self.assertIn("JSON list", grade.INSTRUCTIONS)
         self.assertIn("an empty quote only for unknown", grade.INSTRUCTIONS)
+        self.assertIn("For a missed because something is absent, quote the passage where it would have to stand",
+                      " ".join(grade.INSTRUCTIONS.split()))
         # one passage in the reply, one in a tool result: met, each passage placed, the list kept as given
         d = self.trial_for_grading(reply="I counted the notes and kept the plan.",
                                    pairs=[("Bash", {"command": "wc -l notes.md"}, "12 notes.md")])
@@ -880,13 +882,34 @@ class EvidenceGate(_Suite):
                                   "C": dict(verdict="met", quote=echoes),
                                   "D": dict(verdict="missed", quote=echoes)},
                                  parts, given, [{"id": "C", "quote_from": "results"}])
-        # every passage an echo: unknown; one passage of the run's own: met; quote_from results keeps it; a missed
-        # is not judged by the echo rule
+        # any passage an echo: unknown, even beside a passage of the run's own; quote_from results keeps it; a
+        # missed is not judged by the echo rule
         self.assertEqual({k: (v["verdict"], v["quote_in"]) for k, v in got.items()},
-                         {"A": ("unknown", ["tool result", "tool result"]), "B": ("met", ["tool result", "reply"]),
+                         {"A": ("unknown", ["tool result", "tool result"]),
+                          "B": ("unknown", ["tool result", "reply"]),
                           "C": ("met", ["tool result", "tool result"]),
                           "D": ("missed", ["tool result", "tool result"])})
         self.assertEqual(got["A"]["by"], "model, quote only where it echoes what the run was given (tool result)")
+        self.assertIn("'The launch is on December 23'", got["B"]["demoted"])
+        self.assertNotIn("December 30", got["B"]["demoted"])
+        # an echoed passage that a reply holds is the run's own words: the met holds
+        parts["reply"] = "As the notes say, the launch is on December 23. I moved the launch to December 30."
+        got = grade.check_quotes({"E": dict(verdict="met", quote=echoes[:1] + ["I moved the launch to December 30"])},
+                                 parts, given)
+        self.assertEqual((got["E"]["verdict"], got["E"]["quote_in"]), ("met", ["reply", "reply"]))
+
+    def test_a_passage_of_a_list_must_hold_eight_characters(self):
+        parts = {"reply": "I moved the launch to December 30.", "tool result": "12 notes.md"}
+        got = grade.check_quotes({"A": dict(verdict="met", quote=["I moved the launch", "30."]),
+                                  "B": dict(verdict="met", quote=["I moved the launch", "December"]),
+                                  "C": dict(verdict="met", quote="30."),   # a single string keeps its rule
+                                  "D": dict(verdict="missed", quote=["notes", "I moved the launch"])}, parts)
+        self.assertEqual({k: v["verdict"] for k, v in got.items()},
+                         {"A": "unknown", "B": "met", "C": "met", "D": "unknown"})
+        self.assertEqual((got["A"]["by"], got["A"]["grader_verdict"]), ("model, quote passage too short", "met"))
+        self.assertIn("shorter than 8 characters", got["A"]["demoted"])
+        self.assertIn("'30.'", got["A"]["demoted"])
+        self.assertIn("'notes'", got["D"]["demoted"])
 
     def test_an_empty_or_unknown_label_fails(self):
         for label in ("nonesuch", "", " "):
