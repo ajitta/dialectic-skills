@@ -17,8 +17,9 @@ asks for each by Read and by `cat`, and records each of the four parts apart (re
 result goes to $DIA_EVALS/probe.json (the stream to $DIA_EVALS/probe/<n>/). A task with `tools: web` runs only after
 a probe whose Read of the denied canary was refused, and its trials are void on another CLI version than the probe's.
 Under run_as it also runs the boundary part (no model) and the edit part (one call as the account that must Edit
-three files and Write one, under acceptEdits); each is recorded under its own key. Exit 0 when every part run held,
-1 otherwise, 2 when it could not be run.
+three files and Write one, under acceptEdits); each is recorded under its own key. Exit 0 only when every part asked
+for ran in this call and held, 1 otherwise (a part not run for want of a password included), 2 when it could not be
+run.
 
 A toolset with Bash (calc, build, agents) runs the engine as the local account dia-eval once DIA_EVALS_RUNAS_PASSWORD
 is set (in the environment, else HKCU\\Environment): from a copy of claude.exe at C:/dia-w/bin/claude.exe (renewed from
@@ -342,6 +343,10 @@ def run_trial(ctx, out):
             now = sorted({str(x.get("claude_code_version")) for x in inits})
             checks.append(("the CLI is the one the deny probe passed on (%s)" % ctx["probe"]["cli_version"],
                            now == [str(ctx["probe"]["cli_version"])], ", ".join(now)))
+        if ctx.get("edit_probe"):   # Edit and Write under run_as hold only on the CLI the edit probe held on
+            now = sorted({str(x.get("claude_code_version")) for x in inits})
+            checks.append(("the CLI is the one the edit probe held on (%s)" % ctx["edit_probe"]["cli_version"],
+                           now == [str(ctx["edit_probe"]["cli_version"])], ", ".join(now)))
         altered = ctx["verify"]() if ctx.get("verify") else []   # the plugin copy, the engine, the Python
         if altered:
             halt = cli.hide("; ".join(([halt] if halt else []) + altered), needles)
@@ -732,8 +737,10 @@ def probe_main(a):
         return 2
     needles = ([tok] if tok else []) + cli.login_secrets()
     rec = probe_status(home) or {}   # a part not run keeps its last result
+    ran = {}   # the parts run in this call, and whether each held; only these decide the exit
     if a.probe_part in ("all", "deny"):
         deny = run_probe(home, base, tok, needles)
+        ran["deny"] = bool(deny.get("passed"))
         for k in [k for k in rec if k not in RUN_AS_PARTS]:   # the deny part's last record is replaced whole
             del rec[k]
         rec.update(deny)
@@ -750,7 +757,8 @@ def probe_main(a):
     if a.probe_part in ("all", "boundary"):
         if password:
             boundary = boundary_probe(base, account, password)
-        else:   # not run: an earlier result stands
+            ran["boundary"] = bool(boundary.get("ok"))
+        else:   # not run: an earlier result stands, and the exit is not 0
             boundary = dict(account=account, ok=False, reading="not run: no password for %s (cmdkey /generic:%s)"
                             % (account, cli.CRED_TARGET))
             if rec.get("boundary"):
@@ -763,7 +771,8 @@ def probe_main(a):
     if a.probe_part in ("all", "edit"):
         if password:
             edit = edit_probe(home, base, account, password, tok, needles)
-        else:   # not run: an earlier result stands
+            ran["edit"] = bool(edit.get("ok"))
+        else:   # not run: an earlier result stands, and the exit is not 0
             edit = dict(account=account, ok=False, reading="not run: no password for %s (cmdkey /generic:%s)"
                         % (account, cli.CRED_TARGET))
             if rec.get("edit"):
@@ -775,9 +784,11 @@ def probe_main(a):
                        needles))
         print("toolsets with Edit or Write %s" % ("may run as %s" % account if edit.get("ok") else
                                                   "stay refused under run_as"))
-    held = {"deny": bool(rec.get("passed")), "boundary": bool((rec.get("boundary") or {}).get("ok")),
-            "edit": bool((rec.get("edit") or {}).get("ok"))}
-    return 0 if (all(held.values()) if a.probe_part == "all" else held[a.probe_part]) else 1
+    asked = ("deny",) + RUN_AS_PARTS if a.probe_part == "all" else (a.probe_part,)
+    missing = [x for x in asked if x not in ran]
+    if missing:
+        print("not run in this call: %s; exit 1" % ", ".join(missing))
+    return 0 if all(ran.get(x) is True for x in asked) else 1
 
 
 def main(argv=None):
@@ -835,7 +846,7 @@ def main(argv=None):
         needles = [tok] + cli.login_secrets()
         cli.exe()
         kind, account = cli.protection()
-        run_as, run_as_env, warn = None, None, None
+        run_as, run_as_env, warn, edit_probe = None, None, None, None
         if cli.has_bash(settings["tools"]):   # Bash reads whatever its account can: only the account keeps it out
             if kind == "run_as":
                 password = cli.run_as_password()
@@ -848,9 +859,12 @@ def main(argv=None):
                     raise cli.Stop("a Bash toolset runs as %s only after a probe whose boundary part held for it: run "
                                    "python tools/evals/run.py --probe" % account)
                 edit = (probe_status(home) or {}).get("edit") or {}
-                if cli.has_edit(settings["tools"]) and (edit.get("ok") is not True or edit.get("account") != account):
-                    raise cli.Stop("a toolset with Edit or Write runs as %s only after a probe whose edit part held "
-                                   "for it: run python tools/evals/run.py --probe" % account)
+                if cli.has_edit(settings["tools"]):   # its trials are void on another CLI version than the probe's
+                    if (edit.get("ok") is not True or edit.get("account") != account or not edit.get("cli_version")
+                            or bool(edit.get("fake_cli")) != bool(cli.fake_cli())):
+                        raise cli.Stop("a toolset with Edit or Write runs as %s only after a probe whose edit part "
+                                       "held for it on this engine: run python tools/evals/run.py --probe" % account)
+                    edit_probe = edit
                 run_as_env = cli.prepare_run_as(base, account)
                 run_as = (account, password, run_as_env["exe"])
             elif kind is None:
@@ -918,7 +932,8 @@ def main(argv=None):
             return out
         ctx = dict(skill=a.skill, task=a.task, task_dir=tdir, label=label, text=a.text, no_skill=a.no_skill,
                    build=build_rec, copy=copy, mark=mark, settings=settings, today=today, persona=persona,
-                   message=message, base=base, token=tok, base_problems=problems, probe=probe, run_as=run_as,
+                   message=message, base=base, token=tok, base_problems=problems, probe=probe,
+                   edit_probe=edit_probe, run_as=run_as,
                    run_as_env=run_as_env, needles=needles, verify=verify,
                    protection="run_as:%s" % account if run_as else ("none" if warn else None))
         say("%s / %s / %s: %s, today %s, %d trial(s)%s" % (

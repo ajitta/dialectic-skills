@@ -1115,10 +1115,19 @@ class TrialSafety(_Suite):
         self.assertTrue(got["passed"])
         self.assertNotIn("stale_key", got)   # the deny part's own record is replaced whole
         with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):   # not run: no password
-            self.call(run.main, "--probe", "--probe-part", "boundary")
-            self.call(run.main, "--probe", "--probe-part", "edit")
+            for part in ("boundary", "edit"):
+                code, out = self.call(run.main, "--probe", "--probe-part", part)
+                self.assertEqual(code, 1, out)   # a stored "ok" is not a part run now
+                self.assertIn("not run in this call: %s; exit 1" % part, out)
         got2 = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
         self.assertEqual(got2, got)   # a part that could not run keeps its last result too
+        with self.outside_home(), mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):
+            code, out = self.call(run.main, "--probe")   # the deny part runs and holds; the run_as parts cannot
+        self.assertEqual(code, 1, out)
+        self.assertIn("not run in this call: boundary, edit; exit 1", out)
+        got3 = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+        self.assertEqual((got3["boundary"], got3["edit"], got3["passed"]),
+                         ({"ok": True, "account": "dia-eval"}, {"ok": True, "account": "dia-eval"}, True))
 
     def test_the_deny_probe(self):
         with self.outside_home():
@@ -1183,10 +1192,10 @@ class TrialSafety(_Suite):
             return 0, None, None
         return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
 
-    def boundary_held(self, account="dia-eval", edit=True):
+    def boundary_held(self, account="dia-eval", edit=True, cli_version="fake-1"):
         rec = {"boundary": {"ok": True, "account": account}}
         if edit:
-            rec["edit"] = {"ok": True, "account": account}
+            rec["edit"] = {"ok": True, "account": account, "cli_version": cli_version, "fake_cli": True}
         Path(self.d, "probe.json").write_text(json.dumps(rec), encoding="utf-8")
 
     def test_a_bash_toolset_runs_as_dia_eval_only_after_a_boundary_probe_held(self):
@@ -1213,6 +1222,27 @@ class TrialSafety(_Suite):
         self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
         self.assertTrue(cli.has_edit("build") and cli.has_edit("agents") and cli.has_edit("edit"))
         self.assertFalse(cli.has_edit("calc") or cli.has_edit("chat") or cli.has_edit("web"))
+
+    def test_an_edit_toolset_holds_only_on_the_engine_the_edit_probe_held_on(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"), \
+                mock.patch.object(cli, "_logon_spawn", self.as_owner):
+            # a record made on a real CLI does not open a fake batch's gate (nor the reverse), nor one with no version
+            for edit in ({"ok": True, "account": "dia-eval", "cli_version": "fake-1", "fake_cli": False},
+                         {"ok": True, "account": "dia-eval", "fake_cli": True}):
+                Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
+                                                                  "edit": edit}), encoding="utf-8")
+                code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+                self.assertEqual(code, 2, out)
+                self.assertIn("whose edit part held for it on this engine", out)
+            self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
+            # the engine was updated after the edit part held: the trial runs, and is void
+            self.boundary_held(cli_version="fake-0")
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+        self.assertEqual(code, 1, out)
+        rec = self.record("dia-skopos", "one-turn")
+        self.assertTrue(rec["void"])
+        self.assertIn(["the CLI is the one the edit probe held on (fake-0)", False, "fake-1"], rec["void_checks"])
 
     def test_the_base_acl_lets_the_account_read_the_base_itself_and_no_more(self):
         with mock.patch.object(cli, "owner_sid", lambda: "S-1-5-21-9"):
@@ -1342,6 +1372,7 @@ class TrialSafety(_Suite):
         self.assertIn(os.path.join(py, "python.exe").replace("\\", "/"), hook["hooks"][0]["command"])
         rec = self.record("dia-skopos", "one-turn")
         self.assertEqual(rec["bash_protection"], "run_as:dia-eval")
+        self.assertIn(["the CLI is the one the edit probe held on (fake-1)", True, "fake-1"], rec["void_checks"])
         for dirpath, _, names in os.walk(self.folder("dia-skopos", "one-turn")):
             for n in names:
                 self.assertNotIn(b"pw-secret-123", Path(dirpath, n).read_bytes(), n)
