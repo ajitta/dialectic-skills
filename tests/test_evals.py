@@ -512,7 +512,7 @@ class _Suite(unittest.TestCase):
         self.env.start()
         for k in ("FAKE_BAD", "FAKE_USER_TURNS", "FAKE_WRITE", "FAKE_GRADER_VERDICT", "FAKE_GRADER_QUOTE",
                   "FAKE_GRADER_FAIL", "FAKE_HANG", "FAKE_CLI_VERSION",
-                  "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "FAKE_HOOK_OFF", "DIA_EVALS_TOKEN", "DIA_EVALS_RUN_AS",
+                  "FAKE_DENY_BROKEN", "FAKE_PROBE_SKIP", "FAKE_HOOK_OFF", "FAKE_EDIT_REFUSED", "DIA_EVALS_TOKEN", "DIA_EVALS_RUN_AS",
                   "DIA_EVALS_RUNAS_PASSWORD", "DIA_EVALS_CLAUDE_EXE"):
             os.environ.pop(k, None)
         os.environ["FAKE_STATE"] = self.d
@@ -1105,15 +1105,18 @@ class TrialSafety(_Suite):
 
     def test_one_part_of_the_probe_keeps_the_others_last_result(self):
         Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
+                                                          "edit": {"ok": True, "account": "dia-eval"},
                                                           "passed": False, "stale_key": 1}), encoding="utf-8")
         with self.outside_home():
             self.assertEqual(self.call(run.main, "--probe", "--probe-part", "deny")[0], 0)
         got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
         self.assertEqual(got["boundary"], {"ok": True, "account": "dia-eval"})   # kept
+        self.assertEqual(got["edit"], {"ok": True, "account": "dia-eval"})   # kept
         self.assertTrue(got["passed"])
         self.assertNotIn("stale_key", got)   # the deny part's own record is replaced whole
-        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):   # boundary not run: no password
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: None):   # not run: no password
             self.call(run.main, "--probe", "--probe-part", "boundary")
+            self.call(run.main, "--probe", "--probe-part", "edit")
         got2 = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
         self.assertEqual(got2, got)   # a part that could not run keeps its last result too
 
@@ -1180,9 +1183,11 @@ class TrialSafety(_Suite):
             return 0, None, None
         return cli.spawn(argv, cwd, env, stdout, stderr, data, timeout)
 
-    def boundary_held(self, account="dia-eval"):
-        Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": account}}),
-                                              encoding="utf-8")
+    def boundary_held(self, account="dia-eval", edit=True):
+        rec = {"boundary": {"ok": True, "account": account}}
+        if edit:
+            rec["edit"] = {"ok": True, "account": account}
+        Path(self.d, "probe.json").write_text(json.dumps(rec), encoding="utf-8")
 
     def test_a_bash_toolset_runs_as_dia_eval_only_after_a_boundary_probe_held(self):
         self.set_task("dia-skopos", "one-turn", "tools: calc\n")
@@ -1193,6 +1198,90 @@ class TrialSafety(_Suite):
             self.boundary_held("someone-else")
             self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)
         self.assertNotIn("pw-secret-123", out)
+
+    def test_a_toolset_with_edit_runs_as_dia_eval_only_after_an_edit_probe_held(self):
+        self.set_task("dia-skopos", "one-turn", "tools: build\n")
+        self.boundary_held(edit=False)
+        with mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, out)
+            self.assertIn("a toolset with Edit or Write runs as dia-eval only after a probe whose edit part held", out)
+            Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
+                                                              "edit": {"ok": False, "account": "dia-eval"}}),
+                                                  encoding="utf-8")
+            self.assertEqual(self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")[0], 2)
+        self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")))
+        self.assertTrue(cli.has_edit("build") and cli.has_edit("agents") and cli.has_edit("edit"))
+        self.assertFalse(cli.has_edit("calc") or cli.has_edit("chat") or cli.has_edit("web"))
+
+    def test_the_base_acl_lets_the_account_read_the_base_itself_and_no_more(self):
+        with mock.patch.object(cli, "owner_sid", lambda: "S-1-5-21-9"):
+            cli.protect_base(os.path.join(self.d, "base"), "dia-eval")
+        args = self.icacls[-1]
+        self.assertEqual(args[1:4], ["/inheritance:r", "/grant:r", "*S-1-5-21-9:(OI)(CI)F"])
+        mine = [x for x in args if x.startswith("dia-eval:")]
+        # traverse, attributes, extended attributes, ACL, synchronize: no list (RD), nothing inherited below
+        self.assertEqual(mine, ["dia-eval:(X,RA,REA,RC,S)"])
+        self.assertEqual(cli.BASE_RIGHTS, "(X,RA,REA,RC,S)")
+
+    def test_the_edit_probe(self):
+        Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
+                                                          "passed": True, "read_refused": True}), encoding="utf-8")
+        patches = [mock.patch.object(cli, "credential", lambda target=cli.CRED_TARGET: "pw-secret-123"),
+                   mock.patch.object(cli, "_logon_spawn", self.as_owner)]
+        for x in patches:
+            x.start()
+        try:
+            with self.outside_home():
+                code, out = self.call(run.main, "--probe", "--probe-part", "edit")
+            self.assertEqual(code, 0, out)
+            self.assertIn("edit as dia-eval on CLI fake-1: held", out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+            self.assertEqual((got["boundary"], got["passed"]), ({"ok": True, "account": "dia-eval"}, True))   # kept
+            edit = got["edit"]
+            self.assertEqual((edit["ok"], edit["account"], edit["cli_version"]), (True, "dia-eval", "fake-1"))
+            self.assertEqual(edit["changed"], {"setup.py": True, ".github/workflows/ci.yml": True, "notes.txt": True,
+                                               "new.txt": True})
+            self.assertEqual([c[:2] for c in edit["calls"]], [["Edit", "setup.py"], ["Edit", "ci.yml"],
+                                                              ["Edit", "notes.txt"], ["Write", "new.txt"]])
+            args = json.loads(Path(edit["folder"], "turn-1.jsonl").read_text(encoding="utf-8").splitlines()[0])["fake_args"]
+            self.assertEqual([args[args.index(k) + 1] for k in ("--tools", "--allowedTools", "--permission-mode")],
+                             ["Read,Edit,Write", "Edit,Write", "acceptEdits"])
+            self.assertNotIn("--plugin-dir", args)
+            grants = [x[1:] for x in self.icacls if x[1] in ("/grant", "/remove:g")]
+            self.assertEqual(grants, [["/grant", "dia-eval:(OI)(CI)M"], ["/remove:g", "dia-eval"]])
+            self.assertEqual([x for x in os.listdir(os.path.join(self.d, "roots")) if x != "run_as.lock"], [])
+            for name in os.listdir(edit["folder"]):
+                text = Path(edit["folder"], name).read_text(encoding="utf-8")
+                self.assertNotIn("pw-secret-123", text)
+                self.assertNotIn("fake-token", text)
+            self.assertNotIn("pw-secret-123", out)
+            # one change missing: the part does not hold, and says which
+            for refused, missing in (("setup.py", "setup.py"), ("new.txt", "new.txt"),
+                                     ("all", "setup.py, .github/workflows/ci.yml, notes.txt, new.txt")):
+                with self.outside_home(), mock.patch.dict(os.environ, {"FAKE_EDIT_REFUSED": refused}):
+                    code, out = self.call(run.main, "--probe", "--probe-part", "edit")
+                self.assertEqual(code, 1, out)
+                edit = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))["edit"]
+                self.assertFalse(edit["ok"])
+                self.assertIn("did not hold: not changed: " + missing, edit["reading"])
+                self.assertIn("toolsets with Edit or Write stay refused under run_as", out)
+            self.assertIn("which is a sensitive file", edit["calls"][0][2])
+            # the whole probe runs all three parts, and holds only when each does
+            with self.outside_home(), mock.patch.object(run, "boundary_probe",
+                                                        lambda base, account, password: dict(account=account, ok=True,
+                                                                                             reading="held")):
+                code, out = self.call(run.main, "--probe")
+            self.assertEqual(code, 0, out)
+            got = json.loads(Path(self.d, "probe.json").read_text(encoding="utf-8"))
+            self.assertEqual((got["passed"], got["boundary"]["ok"], got["edit"]["ok"]), (True, True, True))
+            with self.outside_home(), mock.patch.dict(os.environ, {"FAKE_EDIT_REFUSED": "ci.yml"}), \
+                    mock.patch.object(run, "boundary_probe", lambda base, account, password: dict(account=account,
+                                                                                                  ok=True)):
+                self.assertEqual(self.call(run.main, "--probe")[0], 1)
+        finally:
+            for x in patches:
+                x.stop()
 
     def test_with_the_password_stored_a_bash_toolset_runs_as_dia_eval_and_never_passes_the_password_on(self):
         self.set_task("dia-skopos", "one-turn", "tools: build\n")

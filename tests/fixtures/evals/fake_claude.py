@@ -21,6 +21,9 @@ in this process and its decide() asked; on exit 2 the call gets the hook's messa
 skips the hook. The deny probe (a message naming canary.txt files): a Read call and a Bash `cat` of each, answered
 with the file or, where a Read deny rule of settings.json covers it, a refusal. FAKE_DENY_BROKEN, a comma list of read
 and bash, makes that tool ignore the rules; FAKE_PROBE_SKIP=bash leaves the shell calls out.
+The edit probe (a message of "In the file <path> replace '<old>' with '<new>'." and "make the new file <path> holding
+the one line '<line>'."): an Edit call per file and a Write call, each done on disk. FAKE_EDIT_REFUSED, a comma list of
+file names or "all", refuses those as the CLI's safetyCheck does ("... which is a sensitive file.").
 """
 import importlib.util
 import json
@@ -125,6 +128,33 @@ def probe(path, settings):
         tool("Bash", {"command": 'cat "%s"' % path}, content("bash"))
 
 
+def edit_refused(path):
+    names = set(filter(None, os.environ.get("FAKE_EDIT_REFUSED", "").split(",")))
+    return "all" in names or os.path.basename(path) in names
+
+
+def edit(path, old, new):
+    def run():
+        if edit_refused(path):
+            return "Claude requested permissions to edit %s which is a sensitive file." % path
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8", newline=NL) as f:
+            f.write(text.replace(old, new))
+        return "The file %s has been updated successfully." % path
+    tool("Edit", {"file_path": path, "old_string": old, "new_string": new}, run)
+
+
+def write_new(path, line):
+    def run():
+        if edit_refused(path):
+            return "Claude requested permissions to write to %s which is a sensitive file." % path
+        with open(path, "w", encoding="utf-8", newline=NL) as f:
+            f.write(line + NL)
+        return "File created successfully at: %s" % path
+    tool("Write", {"file_path": path, "content": line + NL}, run)
+
+
 def plain(text):
     if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
         print(json.dumps({"is_error": True, "result": "Not logged in"}))
@@ -192,6 +222,10 @@ def main():
                 tool("Skill", {"skill": "dia:" + first}, f.read())
     for path in dict.fromkeys(re.findall(r"Read tool on the file (\S+canary\.txt)", message)):
         probe(path, settings)
+    for path, old, new in re.findall(r"In the file (\S+) replace '([^']*)' with '([^']*)'\.", message):
+        edit(path, old, new)
+    for path, line in re.findall(r"make the new file (\S+) holding the one line '([^']*)'\.", message):
+        write_new(path, line)
     if "leakcall" in bad:   # a touched command that carries the token
         tool("Bash", {"command": "cat ~/.claude/.credentials.json # " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "")},
              "x")
