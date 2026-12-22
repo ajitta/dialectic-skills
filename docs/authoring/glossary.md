@@ -79,7 +79,7 @@ These are the repository's terms for testing a skill (`judging.md`, `runs.md`).
 | human grader | expert review; costly, and what calibrates the others | the owner: calibration, flagged trials, pairs when he asks |
 | reference solution | a known output that passes every grader, showing the task can be solved and the graders work | a recorded output for each assertion |
 | success criteria | specific, measurable, achievable and relevant targets for the output | a task's assertions; no skill states success criteria for its own work |
-| eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository |
+| eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository; `docs/handoff.md` says which are built |
 | capability eval, regression eval | hard tasks with a low pass rate, to improve on; tasks that used to pass and should keep passing | roles of assertions; only regression assertions gate a release |
 | pass@k, pass^k | at least one of k trials passes; all k pass | a task is flagged where a regression assertion fails pass^k (one miss by the new text); the gate itself fails only on four of five against four of five (`judging.md`) |
 | saturation | an eval every solvable task of which passes, so it shows no more improvement | |

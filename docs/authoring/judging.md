@@ -19,7 +19,7 @@ Each assertion of a task is one observable thing about the transcript or the out
 
 ## The eval suite
 
-Each skill has an eval suite of three tasks, kept outside the repository at `$DIA_EVALS/tasks/<skill>/` (now `C:/Users/ajitta/work/dia-probes/evals/`). Tasks come from the owner's real use, from recorded faults and from the tasks of earlier batches.
+Each skill is to have an eval suite of three tasks (`docs/handoff.md` says which skills' suites are built), kept outside the repository at `$DIA_EVALS/tasks/<skill>/` (now `C:/Users/ajitta/work/dia-probes/evals/`). Tasks come from the owner's real use, from recorded faults and from the tasks of earlier batches.
 
 - **Assertions** are written before any trial, from the task's own material, and checked once by an independent reader against that material when they are added; one that rests on a named theory is checked against a primary source. An assertion is split until two graders would reach the same verdict on it. Each has a role: **regression** (the released text meets it and must keep meeting it), **capability** (a skill should meet it and does not reliably), or **fault-n** (an instance of a counted fault).
 - Each assertion has a **reference solution**: a recorded output that meets it, which shows that it can be met and that its grader reads it right.
@@ -43,7 +43,7 @@ A failed gate holds the change back, unless the owner releases past it; the reco
 
 ## Kinds of change, and what releases each
 
-The plan names the kind before any trial.
+The plan names the kind before any trial. Where a release below asks that the gate pass and the skill's suite does not exist yet, its tasks are built first: the gate does not pass on no tasks.
 
 - **A wording edit** is meant to change nothing a model does. It is released after one independent review (`runs.md`), and the gate once the skill's suite exists.
 - **A cut** removes a sentence as something the engine does without being told. It is released when the gate, run on the text without the sentence, flags none of the assertions the skill earns. Until the skill's suite exists, only a cut that one review finds to serve no assertion is made.
