@@ -45,7 +45,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 - Install routes (README, Install): Claude Code (`/plugin marketplace add ajitta/dialectic-skills`,
   `/plugin install dia@dialectic-skills`); Codex CLI (`codex plugin marketplace add
   ajitta/dialectic-skills`, `codex plugin add dia@dialectic-skills`); claude.ai and Claude desktop
-  (Customize › Plugins); Claude mobile (no install step, reaches the app from a web install); ChatGPT
+  (Customize › Plugins); Claude mobile (add the repository in the app, or let an install made on claude.ai reach it through the account); ChatGPT
   (zip upload on the web, marketplace in the desktop app).
 - Where you install decides where dia shows up: web installs follow the account to mobile; desktop
   installs stay on that computer.
