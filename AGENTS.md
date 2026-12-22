@@ -62,7 +62,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 ## Review findings
 
 - Fix only a finding under which a model would act wrongly in an ordinary case. Report the others with the change and leave their text as it is.
-- Three things are not grounds for leaving a fault: that its harm is low or it shows only in some trials; that the behaviour was never tried and no wrong act was seen; that an earlier decision made the text deliberate. Judge that decision on its merits.
+- Three things are not grounds for leaving a fault: that its harm is low or it shows only in some trials; that the behaviour was never tried and no wrong act was seen; that an earlier decision made the text deliberate. Judge that decision on its merits. The list in `docs/authoring/frame.md`, "Not to be proposed again without new evidence", is the exception: an item there is reopened by a run on the engine, not by a reading.
 - A fix that adds words names the words it removes, or says that it removes none and why the addition is still needed.
 - Ask a reviewer for what would harm the user or defeat the skill's purpose, a few findings at most, not for every condition lost.
 
