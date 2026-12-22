@@ -76,7 +76,7 @@ These are the repository's terms for testing a skill (`judging.md`, `runs.md`).
 | assertion | one check a grader makes | one observable thing, with a role: regression, capability or fault |
 | code-based grader | programmatic checks: string match, tests, static analysis, the outcome verified | run first |
 | model-based grader | a model scoring by a rubric, a comparison or natural-language assertions; calibrated against people | one per trial, for what code cannot check |
-| human grader | expert review; costly, and what calibrates the others | the owner: calibration, flagged trials, pairs when he asks |
+| human grader | expert review; costly, and what calibrates the others | the owner: calibration (or a reader he names for it), flagged trials, pairs when he asks |
 | reference solution | a known output that passes every grader, showing the task can be solved and the graders work | a recorded output for each assertion |
 | success criteria | specific, measurable, achievable and relevant targets for the output | a task's assertions; no skill states success criteria for its own work |
 | eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository; `docs/handoff.md` says which are built |
