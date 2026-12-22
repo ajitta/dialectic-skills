@@ -286,7 +286,7 @@ class TestRules(unittest.TestCase):
             rows.append(line)
         return rows
 
-    def test_contract_table_in_two_places(self):
+    def test_contract_table_in_dia_and_the_plugin_readme(self):
         # the model reads the table in `dia`; a person reads it in the plugin README; they are one table
         body = (ROOT / "skills" / "dia" / "SKILL.md").read_text(encoding="utf-8")
         readme = (ROOT / "packaging" / "plugin-README.md").read_text(encoding="utf-8")
@@ -438,6 +438,16 @@ class TestReleaseCheck(unittest.TestCase):
         self.skill("dia-a", "1.1.0", "body edited again\n")  # a second edit after the bump needs nothing more
         self.assertEqual(self.errors(), [])
 
+    def test_gits_own_variables_do_not_reach_the_throwaway_repository(self):
+        # as inside a git hook: without the clean-up in setUp, `git -C <tmp>` would write the repository GIT_DIR names
+        with unittest.mock.patch.dict(os.environ, {"GIT_DIR": os.path.join(str(self.root), "no-such.git"),
+                                                   "GIT_INDEX_FILE": os.path.join(str(self.root), "no-such-index")}):
+            inner = TestReleaseCheck("test_unchanged_or_docs_only_passes")
+            result = unittest.TestResult()
+            inner.run(result)
+        self.assertTrue(result.wasSuccessful(), result.errors + result.failures)
+        self.assertEqual(result.testsRun, 1)
+
     def test_a_version_only_rises(self):
         self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "0.9.9"}))
         self.skill("dia-a", "0.9.0", "body edited\n")
@@ -447,7 +457,15 @@ class TestReleaseCheck(unittest.TestCase):
         self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.10"}))
         self.skill("dia-a", "1.0.10", "body edited\n")
         self.assertEqual(self.errors(), [])
-        self.assertTrue(pkg._lower("1.0.9", "1.0.10"))    # read as numbers, not as text
+        self.commit("1.0.10")   # from 1.0.10 as the base, 1.0.9 is lower and 1.0.11 higher: numbers, not text
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.9"}))
+        self.skill("dia-a", "1.0.9", "body edited twice\n")
+        self.assertEqual(len(self.errors()), 2)
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.11"}))
+        self.skill("dia-a", "1.0.11", "body edited twice\n")
+        self.assertEqual(self.errors(), [])
+        self.assertTrue(pkg._lower("1.0.9", "1.0.10"))
         self.assertFalse(pkg._lower("1.0.10", "1.0.9"))
         self.assertFalse(pkg._lower("10.0.0", "9.9.9"))
         self.assertFalse(pkg._lower("8.2.0-rc1", "8.2.0"))   # not dotted numbers: not compared

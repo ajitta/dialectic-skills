@@ -62,9 +62,11 @@ def git(*args, binary=False):
     return out.stdout if binary else out.stdout.decode("utf-8").strip()
 
 
+RELEASE_TAG = re.compile(r"v[0-9]+(\.[0-9]+)*")   # vX.Y.Z; vX.Y.Z-<suffix> is a pre-release (release.yml)
+
+
 def released_tag():
-    tags = [t for t in git("tag", "--list", "v[0-9]*", "--sort=-v:refname").split(NL)
-            if re.fullmatch(r"v[0-9]+(\.[0-9]+)*", t)]   # vX.Y.Z-<suffix> is a pre-release (release.yml)
+    tags = [t for t in git("tag", "--list", "v[0-9]*", "--sort=-v:refname").split(NL) if RELEASE_TAG.fullmatch(t)]
     if not tags:
         raise cli.Stop("no vX.Y.Z tag in this clone: fetch the tags, or give a revision")
     return tags[0]
@@ -77,7 +79,8 @@ def resolve(text):
         sha = git("rev-parse", "--verify", "--quiet", rev + "^{commit}")
     except cli.Stop:
         raise cli.Stop("no commit %s in this clone" % rev)
-    tags = [t for t in git("tag", "--points-at", sha, "--list", "v[0-9]*", "--sort=-v:refname").split(NL) if t]
+    tags = [t for t in git("tag", "--points-at", sha, "--list", "v[0-9]*", "--sort=-v:refname").split(NL)
+            if RELEASE_TAG.fullmatch(t)]   # a commit that carries only a pre-release tag is labelled <version>-<sha7>
     return sha, (tags[0] if tags else None)
 
 

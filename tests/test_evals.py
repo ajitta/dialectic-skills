@@ -131,6 +131,12 @@ class Released(unittest.TestCase):
             self.assertEqual(run.released_tag(), "v8.2.0")
         with mock.patch.object(run, "git", lambda *a, **k: "v8.2.0-rc1"), self.assertRaises(cli.Stop):
             run.released_tag()
+        # the label of a commit that carries both tags is the release's, and of one with the pre-release only, none
+        answers = {"rev-parse": "abc1234", "tag": "v8.2.0-rc1\nv8.2.0"}
+        with mock.patch.object(run, "git", lambda *a, **k: answers[a[0]]):
+            self.assertEqual(run.resolve("released"), ("abc1234", "v8.2.0"))
+            answers["tag"] = "v8.2.0-rc1"
+            self.assertEqual(run.resolve("abc1234"), ("abc1234", None))
 
 
 class Claim(unittest.TestCase):
@@ -547,12 +553,13 @@ class _Suite(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.built = tempfile.mkdtemp()
         try:
             cls.head = run.git("rev-parse", "HEAD")
+            cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
         except (cli.Stop, OSError) as e:   # a zip download: the runner builds its copy from a git revision
-            raise unittest.SkipTest("no git work tree: %s" % e)
-        cls.built = tempfile.mkdtemp()
-        cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
+            cli.remove(cls.built)
+            raise unittest.SkipTest("no git work tree to build from: %s" % e)
         cls.tag = run.resolve("HEAD")[1]
         cls.label = run.label_of(cls.head, cls.tag, cls.build_rec["version"])
 
@@ -672,6 +679,13 @@ class DryRun(_Suite):
         if link:
             with self.assertRaises(tasks.TaskError):
                 tasks.evals_home(link)
+            with mock.patch.object(tasks, "REPO", os.path.join(self.d, "repo")):   # a link in the repository that leads out
+                os.makedirs(os.path.join(self.d, "repo"))
+                os.makedirs(os.path.join(self.d, "out"))
+                os.symlink(os.path.join(self.d, "out"), os.path.join(self.d, "repo", "suite"))
+                with self.assertRaises(tasks.TaskError):
+                    tasks.evals_home(os.path.join(self.d, "repo", "suite"))
+                self.assertTrue(tasks.evals_home(os.path.join(self.d, "out")))
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--evals", cli.REPO)
         self.assertEqual(code, 2, out)
         self.assertIn("inside the repository", out)
@@ -2040,8 +2054,8 @@ class Redaction(unittest.TestCase):
 
 class NotInTheRepository(unittest.TestCase):
     """tools/evals/README.md, "Never in the repository": the suite's files are tracked only as the synthetic fixtures."""
-    NAMES = re.compile(r"(^|/)(tasks/dia[^/]*/[^/]+|trial-[0-9]+)/"   # a task's folder, a trial's folder
-                       r"|(^|/)(persona\.md|assertions\.(yaml|yml|json)|record\.json|dialogue\.md|blocked\.log|"
+    NAMES = re.compile(r"(^|/)((tasks|results)/dia[^/]*/[^/]+|trial-[0-9]+)/"   # a task's, a label's, a trial's folder
+                       r"|(^|/)(persona\.md|assertions\.(yaml|yml|json)|record\.json|probe\.json|blocked\.log|"
                        r"grades[^/]*\.json|turn-[0-9]+\.(jsonl|stderr\.txt))$")
 
     def test_no_file_of_the_suite_is_tracked_outside_the_fixtures(self):
@@ -2056,9 +2070,11 @@ class NotInTheRepository(unittest.TestCase):
         stray = [p for p in tracked if self.NAMES.search(p) and not p.startswith("tests/fixtures/evals/")]
         self.assertEqual(stray, [], "a file of the eval suite is tracked (tools/evals/README.md, Never in the repository)")
         for p in ("x/results/dia-a/t/8.1.0/trial-1/grades-2026-12-21.json", "evals/tasks/dia-a/t/material/data.csv",
-                  "evals/tasks/dia-a/t/key.py", "r/trial-3/work/out.txt", "r/trial-3/turn-1.stderr.txt", "assertions.yml"):
+                  "evals/tasks/dia-a/t/key.py", "r/trial-3/work/out.txt", "r/trial-3/turn-1.stderr.txt", "assertions.yml",
+                  "evals/results/dia-a/t/8.1.0/build.json", "evals/probe.json"):
             self.assertTrue(self.NAMES.search(p), p)
-        for p in ("docs/task.md", "site/build.json", "tools/evals/tasks.py", "skills/dia-x/references/key.py"):
+        for p in ("docs/task.md", "site/build.json", "tools/evals/tasks.py", "skills/dia-x/references/key.py",
+                  "skills/dia-x/references/dialogue.md"):
             self.assertFalse(self.NAMES.search(p), p)
 
 

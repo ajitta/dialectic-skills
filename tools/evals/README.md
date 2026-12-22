@@ -6,7 +6,7 @@ The suite itself lives outside the repository, in the folder `$DIA_EVALS` names.
 
 ## Never in the repository
 
-Tasks, first messages, material, personas, `assertions.yaml`, keys (`key.py`), reference solutions, results, grades, calibration records, and the token. The tests use only the synthetic tasks under `tests/fixtures/evals/`. A folder inside the repository is refused as `$DIA_EVALS`, and a test fails when a file with one of the suite's file names is tracked outside those fixtures.
+Tasks, first messages, material, personas, `assertions.yaml`, keys (`key.py`), reference solutions, results, grades, calibration records, and the token. The tests use only the synthetic tasks under `tests/fixtures/evals/`. A folder inside the repository is refused as `$DIA_EVALS`, and a test fails when a file is tracked outside those fixtures that sits in a task's, a label's or a trial's folder (`tasks/<skill>/<task>/`, `results/<skill>/<task>/`, `trial-<n>/`) or has a name only the suite uses (`assertions.yaml`, `persona.md`, `record.json`, `grades*.json`, `probe.json`, a turn's stream). It goes by place and name, so a reference solution or a calibration record kept elsewhere is not caught.
 
 ## A task
 
@@ -50,7 +50,7 @@ Code graders (`graders.py`): `no_request_echo(min_words)`, `files_changed(expect
 
 ```bash
 export DIA_EVALS=<the suite folder>                       # tasks/ and results/
-export DIA_EVALS_ROOT=C:/dia-w                              # neutral, outside the home folder and the repository (the default on Windows; <tmp>/dia-w elsewhere)
+export DIA_EVALS_ROOT=C:/dia-w                              # neutral, outside the home folder and the repository (the default on Windows; /tmp/dia-w elsewhere)
 
 python tools/evals/run.py dia-skopos launch --text released --trials 2   # the newest vX.Y.Z tag (a vX.Y.Z-<suffix> pre-release is not one)
 python tools/evals/run.py dia-skopos launch --text my-branch --trials 2   # any git revision

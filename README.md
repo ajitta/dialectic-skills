@@ -153,7 +153,7 @@ claude plugin validate --strict plugins/dia
 claude plugin validate --strict .   # the marketplace
 ```
 
-Edit `skills/`, never the generated output. Any change to a shipped file needs a new `version` in `plugin-manifest.json`, and a changed skill a new `metadata.version`. When this README changes, update `README.ko.md` in the same commit; a test checks that it keeps the same structure.
+Edit `skills/`, never the generated output. Any change to a shipped file needs a higher `version` in `plugin-manifest.json`, and a changed skill a higher `metadata.version`. When this README changes, update `README.ko.md` in the same commit; a test checks that it keeps the same structure.
 
 ## License
 

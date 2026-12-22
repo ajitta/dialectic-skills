@@ -153,7 +153,7 @@ claude plugin validate --strict plugins/dia
 claude plugin validate --strict .   # the marketplace
 ```
 
-`skills/`를 고치고, 생성된 결과물은 손대지 않습니다. 배포되는 파일이 바뀌면 `plugin-manifest.json`의 `version`을 새로 올리고, 스킬이 바뀌면 그 스킬의 `metadata.version`도 올립니다. `README.md`가 바뀌면 같은 커밋에서 이 `README.ko.md`도 고칩니다. 테스트가 같은 구조인지 확인합니다.
+`skills/`를 고치고, 생성된 결과물은 손대지 않습니다. 배포되는 파일이 바뀌면 `plugin-manifest.json`의 `version`을 더 높은 값으로 올리고, 스킬이 바뀌면 그 스킬의 `metadata.version`도 올립니다. `README.md`가 바뀌면 같은 커밋에서 이 `README.ko.md`도 고칩니다. 테스트가 같은 구조인지 확인합니다.
 
 ## 라이선스
 

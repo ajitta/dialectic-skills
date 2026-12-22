@@ -13,7 +13,7 @@ Where the truth is, in order of precedence:
 3. `docs/spec.md` holds the design in force (§3) and the package rules (§4 names, §6 language, §7 package format, §8 layout). Where it disagrees with 1 or 2, the skill or the code holds and the spec is corrected.
 4. `docs/handoff.md` holds the current state and what is open.
 
-Every document here says what holds now. The reason for a change goes in its commit and pull request; the records of trials (transcripts, grades, reports) stay outside the repository, in the batch folder or the eval suite, and the handoff gives a count with the path of its report. Those folders (`C:/Users/ajitta/work/dia-probes/`) and the records of the owner's use are on his computer: a session that cannot read them says so, and neither plans nor judges a change to a skill text on what it could not read. Older texts and records are in git and are not instructions.
+Every document here says what holds now. The reason for a change goes in its commit and pull request; the records of trials (transcripts, grades, reports) stay outside the repository, in the batch folder or the eval suite, and the handoff gives a count with the batch folder or the report it comes from. Those folders (`C:/Users/ajitta/work/dia-probes/`) and the records of the owner's use are on his computer: a session that cannot read them says so, and neither plans nor judges a change to a skill text on what it could not read. Older texts and records are in git and are not instructions.
 
 ## What to read first
 
