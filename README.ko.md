@@ -4,7 +4,7 @@
 
 웹사이트: [ajitta.github.io/dialectic-skills](https://ajitta.github.io/dialectic-skills/)
 
-추론과 검토를 위한 스킬 열세 개와, 그 스킬들을 부르는 스킬 `dia` 하나를 담은 플러그인입니다. 스킬 하나하나는 함수입니다. 목적이 하나이고, 건네받은 것으로 일하며, 한 가지를 돌려줍니다. 서로를 알지 못합니다. 패키지는 지시문뿐입니다(Markdown, YAML, JSON). 스킬은 메시지가 그 이름으로 시작할 때만 시작합니다.
+추론과 검토를 위한 스킬 열세 개와, 그 스킬들을 부르는 스킬 `dia` 하나를 담은 플러그인입니다. 스킬 하나하나는 함수입니다. 목적이 하나이고, 건네받은 것으로 일하며, 한 가지를 돌려줍니다. 서로를 알지 못합니다. 패키지는 지시문뿐입니다. Markdown, YAML, JSON이고, ChatGPT용 zip에는 목록에 쓰는 그림 두 장이 더 있습니다. 스킬은 이름으로 부를 때만 시작합니다. 메시지의 첫 단어로 쓰거나, 쓰는 앱이 스킬을 고르는 방식으로 고릅니다.
 
 | 스킬 | 목적 | 건넬 것 | 돌려주는 것 | 응답자 필요 |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@
 - [문제 해결](#문제-해결)
 - [저장소 구성](#저장소-구성)
 - [개발](#개발)
+- [라이선스](#라이선스)
 
 ## 설치
 
@@ -56,6 +57,8 @@
 
 Claude의 모든 앱은 저장소 `ajitta/dialectic-skills`를 같은 방법으로 추가하며, zip은 필요하지 않습니다. Claude 데스크톱은 그 컴퓨터에만 설치합니다. 모바일 앱에서는 그곳에서 추가하거나, claude.ai에서 한 설치가 계정을 통해 닿게 하세요. 모바일의 `/` 메뉴는 플러그인 스킬을 보여 주지 않으니, 메시지를 스킬 이름으로 시작하세요.
 
+업데이트하려면 Customize › Plugins에서 Check for updates를 누르거나, 그곳에서 Sync automatically를 켭니다.
+
 ### Codex와 ChatGPT
 
 ```
@@ -64,6 +67,8 @@ codex plugin add dia@dialectic-skills
 ```
 
 웹과 모바일의 ChatGPT에는 최신 릴리스의 [`dialectic-skills-openai.zip`](https://github.com/ajitta/dialectic-skills/releases/latest/download/dialectic-skills-openai.zip)을 chatgpt.com에서 올립니다. ChatGPT 데스크톱 앱에서는 마켓플레이스 `ajitta/dialectic-skills`를 추가하고 플러그인 목록에서 `dia`를 설치합니다. 이 설치는 그 컴퓨터에만 남습니다.
+
+올린 zip은 스스로 업데이트되지 않으니, 릴리스가 나올 때마다 새 zip을 다시 올리세요. 마켓플레이스로 한 설치는 마켓플레이스를 통해 업데이트됩니다.
 
 ## 스킬 시작하기
 
@@ -83,7 +88,7 @@ codex plugin add dia@dialectic-skills
 - `--max N` (`dia-ratchet`): 라운드 상한. 주지 않으면 3입니다.
 - `stress`, `quick`, `deep` (`dia-quaestio`): 생각을 더 세게 시험하거나, 대화의 길이를 정합니다.
 
-`dia-skopos`, `dia-elenchus`, `dia-quaestio`는 대화를 합니다. 묻고 답을 기다립니다. 나머지는 한 번의 답으로 일하고, 여러분만 답할 수 있는 것은 질문으로 열거하면서 각 답이 무엇을 가르는지 적습니다. 그런 질문이 있으면 `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan`, `dia-adjudicate`는 취할 방향과 그대로 쓸 글을 여러분이 답한 뒤에 줍니다.
+`dia-skopos`, `dia-elenchus`, `dia-quaestio`는 대화를 합니다. 묻고 답을 기다립니다. 나머지는 한 번의 답으로 일합니다(`dia-ratchet`은 글을 정해 주지 않으면 직전 답을 다루고, 주제만 주면 먼저 어느 글인지 묻습니다). `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan`, `dia-adjudicate`는 여러분만 답할 수 있는 것을 질문으로 열거하면서 각 답이 무엇을 가르는지 적고, 그런 질문이 있으면 취할 방향과 그대로 쓸 글을 여러분이 답한 뒤에 줍니다. 나머지 다섯(`dia-techne`, `dia-emend`, `dia-ratchet`, `dia-regula`, `dia-negative`)은 질문 목록 없이 끝냅니다. 여러분만 채울 수 있는 것은 표시한 빈칸으로 남기거나, 결과가 무엇에 달려 있는지로 적습니다.
 
 ## `dia`: 대상을 비판하고 판정하기
 
@@ -120,7 +125,7 @@ codex plugin add dia@dialectic-skills
 
 ```
 skills/<skill>/                 source: plain skills (SKILL.md, references/, agents/openai.yaml)
-plugin-manifest.json            source for .claude-plugin/plugin.json
+plugin-manifest.json            source for the plugin manifests (Claude's, and the one in the OpenAI zip)
 packaging/plugin-README.md      source for plugins/dia/README.md
 packaging/openai/               OpenAI directory listing fields and images
 .claude-plugin/marketplace.json marketplace "dialectic-skills" -> ./plugins/dia
@@ -133,6 +138,9 @@ tests/                          developer-only
 upstream/                       material the seven original skills were rebuilt from; never shipped
 docs/spec.md                    the package rules
 docs/handoff.md                 the current state and what is open
+docs/authoring/                 how a skill text is written, judged and tried
+docs/site/                      the project page's design records
+site/                           the project page (GitHub Pages); never shipped
 ```
 
 ## 개발
@@ -142,9 +150,10 @@ python tools/package.py            # validate, write plugins/dia/ and the OpenAI
 python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
 claude plugin validate --strict plugins/dia
+claude plugin validate --strict .   # the marketplace
 ```
 
-`skills/`를 고치고, 생성된 결과물은 손대지 않습니다. 배포되는 파일이 바뀌면 `plugin-manifest.json`의 `version`을 새로 올리고, 스킬이 바뀌면 그 스킬의 `metadata.version`도 올립니다. 이 README가 바뀌면 같은 커밋에서 `README.md`와 구조를 맞춥니다. 테스트가 같은 구조인지 확인합니다.
+`skills/`를 고치고, 생성된 결과물은 손대지 않습니다. 배포되는 파일이 바뀌면 `plugin-manifest.json`의 `version`을 더 높은 값으로 올리고, 스킬이 바뀌면 그 스킬의 `metadata.version`도 올립니다. `README.md`가 바뀌면 같은 커밋에서 이 `README.ko.md`도 고칩니다. 테스트가 같은 구조인지 확인합니다.
 
 ## 라이선스
 

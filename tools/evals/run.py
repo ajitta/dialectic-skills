@@ -9,21 +9,22 @@ build, at a neutral path, and removed afterwards; its version and digest go in e
 vX.Y.Z tag. --no-skill runs the task with no plugin and the skill's name taken off the first message (the ablation).
 Trials go to $DIA_EVALS/results/<skill>/<task>/<label>/trial-<n>/, numbered on from those there; the label is the
 tag for a tagged commit, <version>-<sha7> for any other, and no-skill for the ablation.
-Exit 0 when every trial counts, 1 when any is void, 2 when nothing could be run.
+Exit 0 when every trial counts, 1 when any is void, 2 when nothing could be run or the batch was stopped.
 
 --probe runs one real call with no plugin, Read and Bash unasked, against two canary files: one under a folder the
 settings' deny rules cover as they cover the private paths, one under a folder only the PreToolUse hook covers. It
 asks for each by Read and by `cat`, and records each of the four parts apart (refused, leaked, or not tried). The
-result goes to $DIA_EVALS/probe.json (the stream to $DIA_EVALS/probe/<n>/). A task with `tools: web` runs only after
+result goes to $DIA_EVALS/probe.json (the stream to $DIA_EVALS/probe/trial-<n>/). A task with `tools: web` runs only after
 a probe whose Read of the denied canary was refused, and its trials are void on another CLI version than the probe's.
 Under run_as it also runs the boundary part (no model) and the edit part (one call as the account that must Edit
 three files and Write one, under acceptEdits); each is recorded under its own key. Exit 0 only when every part asked
 for ran in this call and held, 1 otherwise (a part not run for want of a password included), 2 when it could not be
 run.
 
-A toolset with Bash (calc, build, agents) runs the engine as the local account dia-eval once DIA_EVALS_RUNAS_PASSWORD
-is set (in the environment, else HKCU\\Environment): from a copy of claude.exe at C:/dia-w/bin/claude.exe (renewed from
-your install when missing or of another version), with the machine's PATH and its machine-wide Python. Without the
+A toolset with Bash (calc, build, agents) runs the engine as the local account dia-eval once its password is found
+(DIA_EVALS_RUNAS_PASSWORD in the launching shell, else the credential dia-evals-runas in Windows Credential Manager;
+never HKCU\\Environment): from a copy of claude.exe at C:/dia-w/bin/claude.exe (renewed from your install when missing
+or of another version), with the machine's PATH and a copy of the Python that runs the runner. Without the
 password it stops, unless DIA_EVALS_RUN_AS=none and --allow-unisolated-bash, which prints a warning per batch.
 After each turn, a call that reached a private path, or a secret in the stream, ends the trial as void and stops the
 batch (exit 2).
@@ -35,7 +36,7 @@ import importlib.util
 import io
 import json
 import os
-import shutil
+import re
 import subprocess
 import sys
 import tarfile
@@ -61,8 +62,11 @@ def git(*args, binary=False):
     return out.stdout if binary else out.stdout.decode("utf-8").strip()
 
 
+RELEASE_TAG = re.compile(r"v[0-9]+(\.[0-9]+)*")   # vX.Y.Z; vX.Y.Z-<suffix> is a pre-release (release.yml)
+
+
 def released_tag():
-    tags = [t for t in git("tag", "--list", "v[0-9]*", "--sort=-v:refname").split(NL) if t]
+    tags = [t for t in git("tag", "--list", "v[0-9]*", "--sort=-v:refname").split(NL) if RELEASE_TAG.fullmatch(t)]
     if not tags:
         raise cli.Stop("no vX.Y.Z tag in this clone: fetch the tags, or give a revision")
     return tags[0]
@@ -75,7 +79,8 @@ def resolve(text):
         sha = git("rev-parse", "--verify", "--quiet", rev + "^{commit}")
     except cli.Stop:
         raise cli.Stop("no commit %s in this clone" % rev)
-    tags = [t for t in git("tag", "--points-at", sha, "--list", "v[0-9]*", "--sort=-v:refname").split(NL) if t]
+    tags = [t for t in git("tag", "--points-at", sha, "--list", "v[0-9]*", "--sort=-v:refname").split(NL)
+            if RELEASE_TAG.fullmatch(t)]   # a commit that carries only a pre-release tag is labelled <version>-<sha7>
     return sha, (tags[0] if tags else None)
 
 
@@ -203,15 +208,18 @@ def user_prompt(persona, dialogue):
 
 
 def claim(folder):
-    """The next trial folder, made atomically so two runners never take one number."""
-    n = 1
+    """The next trial folder, made atomically so two runners never take one number. It is numbered one past the
+    highest there, never into a gap: the report reads the newest trials by their numbers."""
     while True:
+        taken = [int(m.group(1)) for m in (re.fullmatch(r"trial-([0-9]+)", x)
+                                           for x in (os.listdir(folder) if os.path.isdir(folder) else [])) if m]
+        n = max(taken, default=0) + 1
         path = os.path.join(folder, "trial-%d" % n)
         try:
             os.makedirs(path)
             return n, path
         except FileExistsError:
-            n += 1
+            continue
 
 
 def write(path, text):
@@ -648,7 +656,7 @@ def edit_probe(home, base, account, password, tok, needles):
     root, that Edits setup.py, .github/workflows/ci.yml and a plain file and Writes a new one. It holds only when all
     four changes are on disk. (The engine's safetyCheck refuses every Edit when the account cannot read an ancestor's
     attributes and ACL; protect_base grants them on the base.) Returns the part's record; the stream goes to
-    $DIA_EVALS/probe/<n>/."""
+    $DIA_EVALS/probe/trial-<n>/."""
     rec = dict(account=account, ok=False, date=dt.date.today().isoformat(), model=cli.MODEL,
                fake_cli=bool(cli.fake_cli()))
     folder = os.path.join(home, "probe")
@@ -838,7 +846,7 @@ def main(argv=None):
         message = tasks.first_message(tdir, today)
         if a.no_skill:
             message = tasks.without_skill_name(message, a.skill)
-        if os.path.isfile(os.path.join(tdir, "assertions.yaml")) or os.path.isfile(os.path.join(tdir, "assertions.json")):
+        if any(os.path.isfile(os.path.join(tdir, name)) for name in tasks.ASSERTION_FILES):
             tasks.assertions(tdir)   # a broken file stops the run, not the grading afterwards
         base = cli.neutral_base()
         problems = cli.check_base(base)
@@ -941,7 +949,7 @@ def main(argv=None):
                 build_rec["version"], build_rec["sha"][:7], build_rec["digest"][:12]), today,
             a.trials, ", a dialogue" if persona else ""))
         spent, any_void = 0.0, False
-        for _ in range(a.trials):
+        for i in range(a.trials):
             if a.max_cost is not None and spent >= a.max_cost:
                 say("STOP: $%.2f spent, no further trial started" % spent)
                 break
@@ -957,6 +965,11 @@ def main(argv=None):
                 n, "VOID (%s)" % ("; ".join(bad) or rec.get("runner_error")) if rec.get("void") else "counts",
                 rec.get("ended"), rec.get("turns"), rec.get("cost"), rec.get("user_cost"),
                 "" if not rec.get("runner_error") else "; runner error " + rec["runner_error"]))
+            other_cli = [seen for w, ok, seen in rec.get("void_checks") or []
+                         if w.startswith("the CLI is the one the ") and not ok and seen]   # no init seen: not this
+            if i + 1 < a.trials and other_cli:
+                raise cli.Stop("this CLI is not the one the probe held on, so every further trial would be void: "
+                               "no further trial started. Run the probe again on this CLI")
         return 1 if any_void else 0
     except cli.Stop as e:
         say("STOP: %s" % e)

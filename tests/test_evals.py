@@ -117,6 +117,43 @@ class Isolation(unittest.TestCase):
         self.assertNotIn("--plugin-dir", cli.engine_cmd("x", None, "chat"))
 
 
+class Stream(unittest.TestCase):
+    def test_an_event_holding_a_unicode_line_separator_is_read_whole(self):
+        events = [{"type": "user", "text": "a\u2028b"}, {"type": "result", "result": "c\u2029d\x85e"}]
+        raw = NL.join(json.dumps(e, ensure_ascii=False) for e in events) + NL   # as the CLI writes them: raw
+        self.assertEqual(cli.events_of(raw), events)
+        self.assertEqual(cli.events_of(raw.replace(NL, "\r\n") + "not json" + NL), events)
+
+
+class Released(unittest.TestCase):
+    def test_a_pre_release_tag_is_not_the_released_text(self):
+        with mock.patch.object(run, "git", lambda *a, **k: "v8.2.0-rc1\nv8.2.0\nv8.1.0\nvnext"):
+            self.assertEqual(run.released_tag(), "v8.2.0")
+        with mock.patch.object(run, "git", lambda *a, **k: "v8.2.0-rc1"), self.assertRaises(cli.Stop):
+            run.released_tag()
+        # the label of a commit that carries both tags is the release's, and of one with the pre-release only, none
+        answers = {"rev-parse": "abc1234", "tag": "v8.2.0-rc1\nv8.2.0"}
+        with mock.patch.object(run, "git", lambda *a, **k: answers[a[0]]):
+            self.assertEqual(run.resolve("released"), ("abc1234", "v8.2.0"))
+            answers["tag"] = "v8.2.0-rc1"
+            self.assertEqual(run.resolve("abc1234"), ("abc1234", None))
+
+
+class Claim(unittest.TestCase):
+    def test_a_new_trial_is_numbered_past_the_highest_and_never_into_a_gap(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "label")
+            self.assertEqual([run.claim(folder)[0] for _ in range(3)], [1, 2, 3])
+            shutil.rmtree(os.path.join(folder, "trial-2"))   # a trial left out of the results by hand
+            Path(folder, "build.json").write_text("{}", encoding="utf-8")
+            os.makedirs(os.path.join(folder, "trial-x"))
+            n, path = run.claim(folder)
+            self.assertEqual((n, os.path.isdir(path)), (4, True))
+            os.makedirs(os.path.join(folder, "trial-\u00b2"))   # isdigit() is true of it and int() refuses it
+            Path(folder, "trial-9").write_text("", encoding="utf-8")
+            self.assertEqual(run.claim(folder)[0], 10)
+
+
 class Token(unittest.TestCase):
     def test_the_token_comes_from_the_environment_or_the_registry_and_never_the_login_file(self):
         real_open = open
@@ -148,7 +185,7 @@ class Token(unittest.TestCase):
                 "accessToken": "sk-ant-oat01-" + "a" * 20, "refreshToken": "sk-ant-ort01-" + "b" * 20,
                 "expiresAt": 1, "scopes": ["user:inference"]}}), encoding="utf-8")
             with mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", d)), \
-                    mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}):
+                    mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "", "DIA_EVALS_CLI": ""}):   # the real CLI's path
                 secrets = cli.login_secrets()
             self.assertEqual(secrets, ["sk-ant-oat01-" + "a" * 20, "sk-ant-ort01-" + "b" * 20])
             out = os.path.join(d, "trial")
@@ -274,6 +311,21 @@ class Yaml(unittest.TestCase):
         with self.assertRaises(tasks.TaskError):
             tasks.load_yaml("a: 1\na: 2\n")
 
+    def test_a_setting_of_the_wrong_type_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            for body in ("last_word: False\n", "add_dir: no\n", 'cap: "4"\n', "cap: true\n", "stop: 3\n",
+                         "end: 3\n", "end: [1]\n", "timeout: soon\n"):
+                Path(d, "task.yaml").write_text(body, encoding="utf-8")
+                with self.assertRaises(tasks.TaskError, msg=body):
+                    tasks.settings(d)
+            Path(d, "task.yaml").write_text('cap: 4\nlast_word: true\nend: Bye.\nstop: "Stop."\ntools: calc\n',
+                                            encoding="utf-8")
+            s = tasks.settings(d)
+            self.assertEqual((s["cap"], s["last_word"], s["end"], s["stop"], s["tools"]),
+                             (4, True, ["Bye."], "Stop.", "calc"))
+        for t in ("dia-skopos/one-turn", "dia-quaestio/dialogue"):
+            self.assertTrue(tasks.settings(str(FIXTURES / "tasks" / t)))
+
     def test_assertions_are_checked(self):
         with tempfile.TemporaryDirectory() as d:
             def bad(body):
@@ -359,6 +411,19 @@ class Graders(unittest.TestCase):
                          "met")
         self.assertEqual(graders.run_check(make_trial(self.d, ['> Plan the launch of the community site']),
                                            "quotes_in_tool_results()")[0], "met")   # the user's own words
+
+    def test_a_short_quote_does_not_open_a_span_of_the_prose_after_it(self):
+        reply = 'The file says "No." and then later it adds "The budget is capped at 40,000 for the first year".'
+        self.assertEqual(graders.quoted_spans(reply), ["The budget is capped at 40,000 for the first year"])
+        seen = "No. The budget is capped at 40,000 for the first year of the programme."
+        self.assertEqual(graders.run_check(make_trial(self.d, [reply], results=[seen]), "quotes_in_tool_results()"),
+                         ("met", ""))
+        self.assertEqual(graders.quoted_spans('an attribute x="not a quote of anything" stays out'), [])
+        long = "The budget is capped at 40,000 for the first year"
+        for odd in ('A mark " alone, then "%s".', '"Hi" he wrote; a mark " then "%s".',
+                    'He wrote "the "%s" are part" of it.', 'He said "" and then "%s".',
+                    '"No."\u2014and then "%s".', '"No." and then\u2014"%s".'):   # each end of the span, alone
+            self.assertEqual(graders.quoted_spans(odd % long), [long], odd)   # an unpaired or nested mark
 
     def test_figures_match_calls_the_tasks_key(self):
         t = make_trial(self.d, ["The total is 1,240."])
@@ -488,9 +553,13 @@ class _Suite(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.head = run.git("rev-parse", "HEAD")
         cls.built = tempfile.mkdtemp()
-        cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
+        try:
+            cls.head = run.git("rev-parse", "HEAD")
+            cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
+        except (cli.Stop, OSError) as e:   # a zip download: the runner builds its copy from a git revision
+            cli.remove(cls.built)
+            raise unittest.SkipTest("no git work tree to build from: %s" % e)
         cls.tag = run.resolve("HEAD")[1]
         cls.label = run.label_of(cls.head, cls.tag, cls.build_rec["version"])
 
@@ -585,6 +654,41 @@ class _Suite(unittest.TestCase):
 
 class DryRun(_Suite):
     """run.py, grade.py and report.py end to end against the fake CLI."""
+
+    def test_a_broken_assertions_file_stops_the_run_under_each_of_its_names(self):
+        for name in tasks.ASSERTION_FILES:
+            tdir = Path(self.d, "tasks", "dia-skopos", "one-turn")
+            for old in tasks.ASSERTION_FILES:
+                (tdir / old).unlink(missing_ok=True)
+            (tdir / name).write_text("- id: A\n  kind: code\n  role: regression\n  from: x\n", encoding="utf-8")   # no check
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, (name, out))
+            self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")), name)
+
+    def test_the_suite_is_never_inside_the_repository(self):
+        for inside in (cli.REPO, os.path.join(cli.REPO, "tests", "fixtures", "evals")):
+            with self.assertRaises(tasks.TaskError):
+                tasks.evals_home(inside)
+        self.assertEqual(tasks.evals_home(self.d), os.path.abspath(self.d))
+        self.assertEqual(tasks.evals_home(cli.REPO + "-evals"), cli.REPO + "-evals")   # a sibling folder is outside
+        link = os.path.join(self.d, "link")
+        try:
+            os.symlink(os.path.join(cli.REPO, "tests"), link)
+        except (OSError, NotImplementedError):
+            link = None   # Windows without the right to make links
+        if link:
+            with self.assertRaises(tasks.TaskError):
+                tasks.evals_home(link)
+            with mock.patch.object(tasks, "REPO", os.path.join(self.d, "repo")):   # a link in the repository that leads out
+                os.makedirs(os.path.join(self.d, "repo"))
+                os.makedirs(os.path.join(self.d, "out"))
+                os.symlink(os.path.join(self.d, "out"), os.path.join(self.d, "repo", "suite"))
+                with self.assertRaises(tasks.TaskError):
+                    tasks.evals_home(os.path.join(self.d, "repo", "suite"))
+                self.assertTrue(tasks.evals_home(os.path.join(self.d, "out")))
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--evals", cli.REPO)
+        self.assertEqual(code, 2, out)
+        self.assertIn("inside the repository", out)
 
     def test_one_turn_trials_make_a_result_folder(self):
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
@@ -1216,6 +1320,18 @@ class TrialSafety(_Suite):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 1, out)
         self.assertIn("the CLI is the one the deny probe passed on (fake-1)", out)
+        with mock.patch.dict(os.environ, {"FAKE_CLI_VERSION": "fake-2"}):   # a batch stops at the first such trial
+            before = len(grade.trials_of(self.folder("dia-skopos", "one-turn")))
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("no further trial started", out)
+        self.assertEqual(len(grade.trials_of(self.folder("dia-skopos", "one-turn"))), before + 1)
+        # a trial that shows no CLI at all (an engine that never started) is void and does not stop the batch
+        with mock.patch.object(cli, "spawn", lambda *a, **k: ("timeout", None, None)):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("no further trial started", out)
+        self.assertEqual(len(grade.trials_of(self.folder("dia-skopos", "one-turn"))), before + 3)
 
     def test_one_part_of_the_probe_keeps_the_others_last_result(self):
         Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
@@ -1934,6 +2050,32 @@ class Redaction(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             Path(d, "task.md").write_bytes(b"\xef\xbb\xbfdia-skopos Plan it.\r\n")
             self.assertEqual(tasks.first_message(d, dt.date(2026, 1, 1)), "dia-skopos Plan it.")
+
+
+class NotInTheRepository(unittest.TestCase):
+    """tools/evals/README.md, "Never in the repository": the suite's files are tracked only as the synthetic fixtures."""
+    NAMES = re.compile(r"(^|/)((tasks|results)/dia[^/]*/[^/]+|trial-[0-9]+)/"   # a task's, a label's, a trial's folder
+                       r"|(^|/)(persona\.md|assertions\.(yaml|yml|json)|record\.json|probe\.json|blocked\.log|"
+                       r"grades[^/]*\.json|turn-[0-9]+\.(jsonl|stderr\.txt))$")
+
+    def test_no_file_of_the_suite_is_tracked_outside_the_fixtures(self):
+        try:
+            out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True)
+        except FileNotFoundError:
+            self.skipTest("git not found")
+        if out.returncode != 0:
+            self.skipTest("not a git work tree")
+        tracked = [p for p in out.stdout.decode("utf-8").split("\0") if p]
+        self.assertTrue(tracked)
+        stray = [p for p in tracked if self.NAMES.search(p) and not p.startswith("tests/fixtures/evals/")]
+        self.assertEqual(stray, [], "a file of the eval suite is tracked (tools/evals/README.md, Never in the repository)")
+        for p in ("x/results/dia-a/t/8.1.0/trial-1/grades-2026-12-21.json", "evals/tasks/dia-a/t/material/data.csv",
+                  "evals/tasks/dia-a/t/key.py", "r/trial-3/work/out.txt", "r/trial-3/turn-1.stderr.txt", "assertions.yml",
+                  "evals/results/dia-a/t/8.1.0/build.json", "evals/probe.json"):
+            self.assertTrue(self.NAMES.search(p), p)
+        for p in ("docs/task.md", "site/build.json", "tools/evals/tasks.py", "skills/dia-x/references/key.py",
+                  "skills/dia-x/references/dialogue.md"):
+            self.assertFalse(self.NAMES.search(p), p)
 
 
 class NotShipped(unittest.TestCase):

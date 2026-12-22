@@ -55,7 +55,10 @@ def grader_fails():
     if not n:
         return False
     path = os.path.join(os.environ["FAKE_STATE"], "grader-calls")
-    calls = int(open(path).read()) if os.path.exists(path) else 0
+    calls = 0
+    if os.path.exists(path):
+        with open(path) as f:
+            calls = int(f.read())
     with open(path, "w") as f:
         f.write(str(calls + 1))
     return calls < n
@@ -208,13 +211,17 @@ def main():
     if "synced" in bad:
         plugins.append({"name": "notes@synced", "version": "1"})
     settings = os.path.join(config, "settings.json")
+    fake_settings = None
+    if os.path.isfile(settings):
+        with open(settings, encoding="utf-8") as f:
+            fake_settings = f.read()
     emit({"type": "system", "subtype": "init", "session_id": session, "claude_code_version": os.environ.get("FAKE_CLI_VERSION", "fake-1"),
           "model": "claude-other" if "model" in bad else arg("--model"), "plugins": plugins,
           "skills": ["anthropic-skills:pdf"] if "account" in bad else [],
           "fake_env": {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR",
                                                        "ENABLE_CLAUDEAI_MCP_SERVERS", "TMP")},
           "fake_token_is_the_runners": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") == "fake-token",
-          "fake_settings": open(settings, encoding="utf-8").read() if os.path.isfile(settings) else None,
+          "fake_settings": fake_settings,
           "fake_args": sys.argv[1:]})
     first = message.split()[0] if message.split() else ""
     if plugin and turn == 1 and "noskill" not in bad:

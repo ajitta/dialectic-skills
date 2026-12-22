@@ -9,13 +9,14 @@ import json
 import os
 import re
 
-from cli import TOOLSETS
+from cli import REPO, TOOLSETS
 
 NL = "\n"
 ROLE_RE = re.compile(r"^(regression|capability|fault-[0-9a-z-]+)$")
 DATE_RE = re.compile(r"\{today(?:([+-])(\d+))?(?::([^{}]*))?\}")
 TEXT_SUFFIXES = {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".py", ".html", ".js", ".ts", ".tsv", ".xml", ".ini",
                  ".toml", ".cfg", ".sql", ".sh", ".css", ".rst", ".tex", ".log", ""}
+ASSERTION_FILES = ("assertions.yaml", "assertions.yml", "assertions.json")
 DEFAULTS = dict(tools="chat", cap=8, last_word=False, end=[], stop="Let's stop here.", max_turns=100, timeout=1800,
                 add_dir=False)
 
@@ -220,7 +221,13 @@ def evals_home(given=None):
     home = given or os.environ.get("DIA_EVALS")
     if not home:
         raise TaskError("set DIA_EVALS to the folder holding tasks/ and results/")
-    return os.path.abspath(home)
+    home = os.path.abspath(home)
+    fold = os.path.normcase
+    for path in {fold(home), fold(os.path.realpath(home))}:   # as written, and where a link leads
+        for repo in {fold(REPO), fold(os.path.realpath(REPO))}:
+            if path == repo or path.startswith(repo.rstrip("\\/") + os.sep):   # the suite is never in the repository
+                raise TaskError("%s is inside the repository: the suite stays outside it (tools/evals/README.md)" % home)
+    return home
 
 
 def task_dir(home, skill, task):
@@ -253,6 +260,14 @@ def settings(path):
         unknown = set(given) - set(DEFAULTS)
         if unknown:
             raise TaskError("%s: unknown keys %s" % (yml, sorted(unknown)))
+        for key, value in given.items():   # `last_word: False` or `cap: "4"` would load as a string and pass as true
+            want = type(DEFAULTS[key])
+            ok = (isinstance(value, str) or isinstance(value, list) and all(isinstance(x, str) for x in value)
+                  if key == "end" else type(value) is want)
+            if not ok:
+                raise TaskError("%s: %s must be %s, not %r" % (
+                    yml, key, "a string or a list of strings" if key == "end" else
+                    {bool: "true or false", int: "a whole number", str: "a string"}[want], value))
         out.update(given)
     if isinstance(out["end"], str):
         out["end"] = [out["end"]]
@@ -268,7 +283,7 @@ def persona(path, today):
 
 def assertions(path):
     """assertions.yaml (or .json) as a checked list of dicts."""
-    for name in ("assertions.yaml", "assertions.yml", "assertions.json"):
+    for name in ASSERTION_FILES:
         p = os.path.join(path, name)
         if os.path.isfile(p):
             items = load_yaml(read(p), p) or []

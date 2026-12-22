@@ -15,7 +15,7 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | XML tags | descriptive tags that separate instructions, inputs and examples | not used in skill texts; briefs to agents may use them |
 | system prompt, role | system-level instructions that set role and behaviour | not used: a skill loads into the conversation, not the system prompt |
 | chain of thought | asking the model to reason before answering, where thinking is off | not used: runs use adaptive thinking at an effort level |
-| adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | every run: claude-opus-5-5 at effort high |
+| adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | the engine, the graders and the reviewers: claude-opus-5-5 at effort high; the simulated user at effort low (`runs.md`) |
 | self-check | the model verifies its answer against stated criteria before finishing | a skill's "Before it is returned" |
 | prompt chaining | a task split into sequential calls, each working on the last one's output | a dialogue continued with its record (spec §3 item 6) |
 
@@ -41,7 +41,7 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | metadata, description | the name (at most 64 characters: lowercase letters, digits, hyphens) and the description (at most 1,024, no XML tags), always loaded; the description says what the skill does and when to use it, in the third person | every description is what the skill does, then the gate (spec §7.2) |
 | consistent terminology | one term for each concept throughout | `vocabulary.md` and this file |
 | a default, not a menu | one way to do a thing, with one way out, not a list of options | |
-| progressive disclosure | metadata first, the body when the skill starts, other files when read | body under 200 lines, `references/` one level deep |
+| progressive disclosure | metadata first, the body when the skill starts, other files when read | body of at most 200 lines, `references/` one level deep (`references/ko/`, which no skill has now, would be the one folder below it) |
 | concise is key | add only what the model does not already have: "Claude is already very smart"; ask of each paragraph whether it justifies its tokens | a skill states what the engine would not do by default, and no more |
 | degrees of freedom | how prescriptive a text is, matched to how fragile the task is: prose, a pattern with parameters, an exact script | prose throughout: no step of these skills is fragile in that sense |
 | feedback loop | do, check against something, fix, repeat | a skill's outside check; dia-ratchet's rounds |
@@ -76,12 +76,12 @@ These are the repository's terms for testing a skill (`judging.md`, `runs.md`).
 | assertion | one check a grader makes | one observable thing, with a role: regression, capability or fault |
 | code-based grader | programmatic checks: string match, tests, static analysis, the outcome verified | run first |
 | model-based grader | a model scoring by a rubric, a comparison or natural-language assertions; calibrated against people | one per trial, for what code cannot check |
-| human grader | expert review; costly, and what calibrates the others | the owner: calibration, flagged trials, pairs when he asks |
+| human grader | expert review; costly, and what calibrates the others | the owner: calibration (or a reader he names for it), flagged trials, pairs when he asks |
 | reference solution | a known output that passes every grader, showing the task can be solved and the graders work | a recorded output for each assertion |
 | success criteria | specific, measurable, achievable and relevant targets for the output | a task's assertions; no skill states success criteria for its own work |
-| eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository |
+| eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository; `docs/handoff.md` says which are built |
 | capability eval, regression eval | hard tasks with a low pass rate, to improve on; tasks that used to pass and should keep passing | roles of assertions; only regression assertions gate a release |
-| pass@k, pass^k | at least one of k trials passes; all k pass | the gate asks pass^k of regression assertions |
+| pass@k, pass^k | at least one of k trials passes; all k pass | a task is flagged where a regression assertion fails pass^k (one miss by the new text); the gate itself fails only on four of five against four of five (`judging.md`) |
 | saturation | an eval every solvable task of which passes, so it shows no more improvement | |
 | baseline | performance without the change under test; in the skill guide, the model without the skill | the stored trials of the released text, and once per skill the no-skill baseline |
 | ablation | (not in the sources; general usage) the same test with one part taken out, to see what that part does | a cut tested by the gate on the text without the sentence |

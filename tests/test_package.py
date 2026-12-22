@@ -7,6 +7,7 @@ the version check runs on a throwaway git repository and is skipped without git)
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -129,6 +130,127 @@ class TestRules(unittest.TestCase):
         ):
             self.assertTrue(pkg.shipped_violations({rel: b"x"}), rel)
 
+    def test_the_zips_assets_are_the_listing_images_only(self):
+        self.assertEqual(pkg.shipped_violations({"assets/logo.svg": b"<svg/>"}), [])
+        for rel, data in (("assets/run.sh", b"x"), ("assets/shot.png", b"\x89PNG\xff"), ("assets/a/logo.svg", b"<svg/>"),
+                          ("assets/logo.svg", "<svg>\uc124\uba85</svg>".encode()), ("logo.svg", b"<svg/>")):
+            self.assertTrue(pkg.shipped_violations({rel: data}), rel)
+        interface, assets = pkg.openai_parts()
+        extra = dict(assets, **{"assets/extra.svg": b'<svg viewBox="0 0 64 64"/>'})
+        self.assertTrue(any("extra.svg" in e for e in pkg.validate_openai_interface(interface, extra)))
+
+    def test_the_marketplace_holds_no_hangul(self):
+        self.assertEqual(pkg.validate_marketplace(), [])
+        data = json.loads(pkg.MARKETPLACE.read_text(encoding="utf-8"))
+        data["description"] += " \uc124\uba85"
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "marketplace.json"
+            f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            with unittest.mock.patch.object(pkg, "MARKETPLACE", f):
+                self.assertTrue(any("Hangul" in e for e in pkg.validate_marketplace()))
+
+    def test_a_manifest_names_only_skills_that_exist(self):
+        errs = pkg.crossref_violations({".claude-plugin/plugin.json": b'{"description": "See dia-foo and dia-a."}'}, ["dia-a"])
+        self.assertEqual(len(errs), 1, errs)
+        files = pkg.plugin_files(pkg.skill_dirs())
+        zipped = {k: v for k, v in pkg.openai_files(files).items() if k.startswith(".codex-plugin/")}
+        self.assertTrue(zipped)
+        self.assertEqual(pkg.crossref_violations(zipped, list(pkg.SKILL_NAMES)), [])
+
+    def test_a_name_after_an_escaped_line_break_is_read(self):
+        manifest = json.dumps({"interface": {"longDescription": "them.\ndia-foo\n- dia-a: ok", "dia-key": 1}}).encode()
+        self.assertEqual(pkg.crossref_violations({".codex-plugin/plugin.json": manifest}, ["dia-a"]),
+                         [".codex-plugin/plugin.json: unknown skill 'dia-foo'"])
+
+    def test_the_marketplace_names_only_skills_that_exist(self):
+        self.assertEqual(pkg.crossref_violations(pkg.marketplace_text(), list(pkg.SKILL_NAMES)), [])   # renames is left out
+        data = json.loads(pkg.MARKETPLACE.read_text(encoding="utf-8"))
+        data["plugins"][0]["description"] += " See dia-foo."
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "marketplace.json"
+            f.write_text(json.dumps(data), encoding="utf-8")
+            with unittest.mock.patch.object(pkg, "MARKETPLACE", f):
+                self.assertEqual(len(pkg.crossref_violations(pkg.marketplace_text(), list(pkg.SKILL_NAMES))), 1)
+
+    def test_the_whole_check_reads_the_zip_and_the_marketplace(self):
+        # the validators above are held one by one; this holds that collect_errors calls them on the zip's own files
+        skills = pkg.skill_dirs()
+        files = pkg.plugin_files(skills)
+        self.assertEqual(pkg.collect_errors(skills, files), [])
+        interface, assets = pkg.openai_parts()
+        spoiled = (dict(interface, longDescription=interface["longDescription"] + "\ndia-foo"),
+                   dict(assets, **{"assets/run.sh": b"x"}))
+        with unittest.mock.patch.object(pkg, "openai_parts", lambda: spoiled):
+            errs = pkg.collect_errors(skills, files)
+        self.assertTrue(any("openai zip" in e and "dia-foo" in e for e in errs), errs)
+        self.assertTrue(any("openai zip" in e and "assets/run.sh" in e for e in errs), errs)
+        with unittest.mock.patch.object(pkg, "marketplace_text", lambda: {".claude-plugin/marketplace.json": b'{"d": "dia-foo"}'}):
+            self.assertTrue(any("marketplace.json" in e and "dia-foo" in e for e in pkg.collect_errors(skills, files)))
+
+    def test_only_the_paths_of_the_package_are_shipped(self):
+        for rel in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "README.md", "skills/dia-x/SKILL.md",
+                    "skills/dia-x/agents/openai.yaml", "skills/dia-x/references/theory.md", "assets/logo.svg"):
+            self.assertEqual(pkg.shipped_violations({rel: b"x"}), [], rel)
+        for rel in ("skills/dia-x/notes.md", "skills/dia-x/data.json", "skills/dia-x/agents/extra.yaml",
+                    "skills/dia-x/references/tool.yaml", "skills/dia-x/references/a/b.md",
+                    "skills/dia-x/references/ko/law.yaml", "skills/dia-x/references/ko/sub/x.md", "NOTES.md",
+                    "skills/SKILL.md"):
+            self.assertTrue(pkg.shipped_violations({rel: b"x"}), rel)
+        self.assertEqual(pkg.shipped_violations(pkg.plugin_files(pkg.skill_dirs())), [])
+
+    def test_openai_yaml_names_the_skill_and_starts_its_prompt_with_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = Path(d) / "dia-emend"
+            shutil.copytree(ROOT / "skills" / "dia-emend", s)
+            y = s / "agents" / "openai.yaml"
+            good = y.read_text(encoding="utf-8")
+            self.assertFalse([e for e in pkg.validate_skill(s) if "display_name" in e or "default_prompt" in e])
+            y.write_text(good.replace("Use $dia:dia-emend ", "Use $dia:dia-ratchet "), encoding="utf-8", newline="\n")
+            self.assertTrue(any("default_prompt" in e for e in pkg.validate_skill(s)))
+            y.write_text("\n".join(x for x in good.split("\n") if "display_name" not in x), encoding="utf-8", newline="\n")
+            self.assertTrue(any("display_name" in e for e in pkg.validate_skill(s)))
+
+    def test_the_manifest_keeps_its_keywords_and_the_listing_its_named_prompts(self):
+        self.assertEqual(pkg.validate_manifest(), [])
+        data = json.loads(pkg.MANIFEST.read_text(encoding="utf-8"))
+        del data["keywords"]
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "plugin-manifest.json"
+            f.write_text(json.dumps(data), encoding="utf-8")
+            with unittest.mock.patch.object(pkg, "MANIFEST", f):
+                self.assertTrue(any("keywords" in e for e in pkg.validate_manifest()))
+                for bad in ([], [""], "reasoning", [1]):
+                    f.write_text(json.dumps(dict(data, keywords=bad)), encoding="utf-8")
+                    self.assertTrue(any("keywords" in e for e in pkg.validate_manifest()), bad)
+        interface, assets = pkg.openai_parts()
+        errs = pkg.validate_openai_interface(dict(interface, defaultPrompt=["please review my draft"]), assets)
+        self.assertTrue(any("starts with a skill's name" in e for e in errs), errs)
+
+    # Named products and projects a SKILL.md could come to name (AGENTS.md: "A SKILL.md names no product and no
+    # other project"). A reference may name one as a source, so only SKILL.md is read.
+    PRODUCTS = re.compile(r"\b(Claude|ChatGPT|Codex|OpenAI|Anthropic|GitHub|Copilot|Gemini|GPT|Opus|Sonnet|"
+                          r"[Ss]uper[Cc]laude)\b")
+
+    def test_no_skill_text_names_a_product_and_the_thirteen_do_not_name_dia(self):
+        self.assertTrue(self.PRODUCTS.search("as Claude Code does"))
+        bare = re.compile(r"(?<![\w$:/`-])dia(?![\w-])")
+        self.assertTrue(bare.search("hand it to dia, which"))
+        self.assertFalse(bare.search("Use only when the message starts with dia-emend, or `$dia:dia-emend`"))
+        for s in pkg.skill_dirs():
+            text = (s / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIsNone(self.PRODUCTS.search(text), s.name)
+            if s.name != pkg.CALLER:
+                self.assertIsNone(bare.search(text), f"{s.name} names dia")
+
+    def test_an_unknown_argument_builds_nothing(self):
+        with unittest.mock.patch.object(pkg, "write_outputs") as write, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pkg.main(["--chekc"]), 2)
+            self.assertEqual(pkg.main(["--check", "extra"]), 2)
+            self.assertEqual(pkg.main(["--help"]), 0)
+            write.assert_not_called()
+        self.assertIn("unknown argument --chekc", out.getvalue())
+        self.assertIn("Usage:", out.getvalue())
+
     def test_crossrefs(self):
         files = {"skills/dia-a/SKILL.md": b"use dia-b, then self-refine\nsee https://x/negative-dialectics"}
         errs = pkg.crossref_violations(files, ["dia-a"])
@@ -164,7 +286,7 @@ class TestRules(unittest.TestCase):
             rows.append(line)
         return rows
 
-    def test_contract_table_in_two_places(self):
+    def test_contract_table_in_dia_and_the_plugin_readme(self):
         # the model reads the table in `dia`; a person reads it in the plugin README; they are one table
         body = (ROOT / "skills" / "dia" / "SKILL.md").read_text(encoding="utf-8")
         readme = (ROOT / "packaging" / "plugin-README.md").read_text(encoding="utf-8")
@@ -173,6 +295,23 @@ class TestRules(unittest.TestCase):
         names = [r.split("|")[1].strip() for r in rows[2:]]
         self.assertEqual(sorted(names), sorted(set(pkg.SKILL_NAMES) - {pkg.CALLER}))
         self.assertNotRegex(body, pkg.MENU_NUMBER_RE)
+
+    # The repository README carries the table a third time, said to the reader: "the user" is "you".
+    SECOND_PERSON = (("the user's", "your"), ("the user", "you"), ("their facts", "your facts"),
+                     ("you approves", "you approve"), ("you knows", "you know"), ("you has", "you have"))
+
+    def test_the_readme_table_is_the_same_table_said_to_the_reader(self):
+        rows = self._contract_table((ROOT / "skills" / "dia" / "SKILL.md").read_text(encoding="utf-8"))
+        said = []
+        for row in rows:
+            cells = row.split("|")
+            if cells[1].strip() in pkg.SKILL_NAMES:
+                cells[1] = cells[1].replace(cells[1].strip(), f"`{cells[1].strip()}`")
+            row = "|".join(cells)
+            for a, b in self.SECOND_PERSON:
+                row = row.replace(a, b)
+            said.append(row)
+        self.assertEqual(said, self._contract_table((ROOT / "README.md").read_text(encoding="utf-8")))
 
     def test_no_skill_names_another(self):
         # a skill is a function: only the caller knows the others
@@ -240,6 +379,10 @@ class TestReleaseCheck(unittest.TestCase):
         self._env = unittest.mock.patch.dict(os.environ, self.ENV)
         self._env.start()
         self.addCleanup(self._env.stop)
+        # Inside a git hook or a linked worktree git exports these, and `git -C <tmp>` would then write this
+        # repository's own refs and index instead of the throwaway one.
+        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"):
+            os.environ.pop(name, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
@@ -294,6 +437,38 @@ class TestReleaseCheck(unittest.TestCase):
         self.commit("bump")
         self.skill("dia-a", "1.1.0", "body edited again\n")  # a second edit after the bump needs nothing more
         self.assertEqual(self.errors(), [])
+
+    def test_gits_own_variables_do_not_reach_the_throwaway_repository(self):
+        # as inside a git hook: without the clean-up in setUp, `git -C <tmp>` would write the repository GIT_DIR names
+        with unittest.mock.patch.dict(os.environ, {"GIT_DIR": os.path.join(str(self.root), "no-such.git"),
+                                                   "GIT_INDEX_FILE": os.path.join(str(self.root), "no-such-index")}):
+            inner = TestReleaseCheck("test_unchanged_or_docs_only_passes")
+            result = unittest.TestResult()
+            inner.run(result)
+        self.assertTrue(result.wasSuccessful(), result.errors + result.failures)
+        self.assertEqual(result.testsRun, 1)
+
+    def test_a_version_only_rises(self):
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "0.9.9"}))
+        self.skill("dia-a", "0.9.0", "body edited\n")
+        errs = self.errors()
+        self.assertEqual(len(errs), 2, errs)
+        self.assertTrue(all("only rises" in e for e in errs), errs)
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.10"}))
+        self.skill("dia-a", "1.0.10", "body edited\n")
+        self.assertEqual(self.errors(), [])
+        self.commit("1.0.10")   # from 1.0.10 as the base, 1.0.9 is lower and 1.0.11 higher: numbers, not text
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.9"}))
+        self.skill("dia-a", "1.0.9", "body edited twice\n")
+        self.assertEqual(len(self.errors()), 2)
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.11"}))
+        self.skill("dia-a", "1.0.11", "body edited twice\n")
+        self.assertEqual(self.errors(), [])
+        self.assertTrue(pkg._lower("1.0.9", "1.0.10"))
+        self.assertFalse(pkg._lower("1.0.10", "1.0.9"))
+        self.assertFalse(pkg._lower("10.0.0", "9.9.9"))
+        self.assertFalse(pkg._lower("8.2.0-rc1", "8.2.0"))   # not dotted numbers: not compared
 
     def test_packaging_needs_the_plugin_version_only(self):
         self.write("packaging/plugin-README.md", "readme changed\n")
@@ -361,6 +536,9 @@ class TestReadmeTranslations(unittest.TestCase):
     def test_translations_mirror_english(self):
         en = (ROOT / "README.md").read_text(encoding="utf-8")
         en_heads, en_blocks, en_tables, en_links = self._parse(en)
+        en_anchors = {self._slug(h) for h in re.findall(r"^#{2,6} (.+)$", en, re.M)}
+        for anchor in re.findall(r"\]\(#([^)]+)\)", en):
+            self.assertIn(anchor, en_anchors, f"README.md: dead anchor #{anchor}")
         for lang in self.LANGS:
             path = ROOT / f"README.{lang}.md"
             self.assertTrue(path.is_file(), path)
@@ -395,6 +573,28 @@ class TestHandoff(unittest.TestCase):
             "docs/handoff.md is %d bytes (limit %d). Replace a fact that changed and delete the line of an item "
             "that closed; a finished batch's account belongs in its REPORT.md outside the repository, not here."
             % (size, self.LIMIT))
+
+
+class TestUpstream(unittest.TestCase):
+    """upstream/ is read-only provenance: every file but its README is a hashed item, and each hash holds."""
+
+    def test_every_item_keeps_its_sha256(self):
+        root = ROOT / "upstream"
+        rows = re.findall(r"^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$", (root / "README.md").read_text(encoding="utf-8"), re.M)
+        self.assertTrue(rows)
+        covered = {root / "README.md"}
+        for item, want in rows:
+            path = root / item
+            files = [path] if path.is_file() else sorted(
+                (f for f in path.rglob("*") if f.is_file()), key=lambda f: f.relative_to(path).as_posix())
+            self.assertTrue(files, item)
+            h = hashlib.sha256()
+            for f in files:  # path, NUL, bytes, NUL; a file item goes by its own name
+                rel = f.name if path.is_file() else f.relative_to(path).as_posix()
+                h.update(rel.encode() + b"\0" + f.read_bytes() + b"\0")
+            self.assertEqual(h.hexdigest(), want, f"upstream/{item} was edited")
+            covered |= set(files)
+        self.assertEqual(sorted(f for f in root.rglob("*") if f.is_file() and f not in covered), [])
 
 
 class TestDirectoryPackages(unittest.TestCase):

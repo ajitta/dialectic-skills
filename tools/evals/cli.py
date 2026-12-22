@@ -88,7 +88,8 @@ def registry_token():
 
 def token():
     """The token, passed to a trial only as CLAUDE_CODE_OAUTH_TOKEN: DIA_EVALS_TOKEN, else the setup token in
-    HKCU\\Environment. The login file is never read, so no run can refresh or rotate the owner's login."""
+    HKCU\\Environment. The login file is never passed on, so no run can refresh or rotate the owner's login;
+    login_secrets reads its two token values only to look for them in what a trial wrote."""
     if fake_cli():
         return "fake-token"
     tok = os.environ.get("DIA_EVALS_TOKEN") or registry_token()
@@ -870,7 +871,7 @@ def hook_blocks(root):
     """The calls the root's hook blocked, one "Name: what" line each."""
     try:
         with open(os.path.join(root, *HOOK_DIR, "blocked.log"), encoding="utf-8") as f:
-            return [x for x in f.read().splitlines() if x]
+            return [x for x in f.read().split(NL) if x]
     except OSError:
         return []
 
@@ -1086,7 +1087,7 @@ def ask(prompt, effort, base, tok, timeout=900):
 
 def events_of(text):
     out = []
-    for line in text.splitlines():
+    for line in text.split(NL):   # not splitlines(): U+2028, U+2029 and U+0085 stand raw inside a JSON string
         try:
             e = json.loads(line)
         except ValueError:
@@ -1234,7 +1235,7 @@ SHELLS = ("Bash", "PowerShell")
 
 
 def private_touches(calls, paths=None):
-    """Tool calls (the main conversation's and the sub-agents') that read, write or run on a private path, a login
+    """Tool calls (the main conversation's and the subagents') that read, write or run on a private path, a login
     file, the registry's environment or the token's variable, or that dump the environment. Only the fields that
     name what a tool opens or runs are read: a path field of any tool, and a shell's command; never what a Write
     puts in a file or what an Agent is told, which may quote the task's own material. Returns "Name: what" lines."""

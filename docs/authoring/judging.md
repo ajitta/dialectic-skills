@@ -19,19 +19,19 @@ Each assertion of a task is one observable thing about the transcript or the out
 
 ## The eval suite
 
-Each skill has an eval suite of three tasks, kept outside the repository at `$DIA_EVALS/tasks/<skill>/` (now `C:/Users/ajitta/work/dia-probes/evals/`). Tasks come from the owner's real use, from recorded faults and from the tasks of earlier batches.
+Each skill is to have an eval suite of three tasks (`docs/handoff.md` says which skills' suites are built), kept outside the repository at `$DIA_EVALS/tasks/<skill>/` (now `C:/Users/ajitta/work/dia-probes/evals/`). Tasks come from the owner's real use, from recorded faults and from the tasks of earlier batches.
 
 - **Assertions** are written before any trial, from the task's own material, and checked once by an independent reader against that material when they are added; one that rests on a named theory is checked against a primary source. An assertion is split until two graders would reach the same verdict on it. Each has a role: **regression** (the released text meets it and must keep meeting it), **capability** (a skill should meet it and does not reliably), or **fault-n** (an instance of a counted fault).
 - Each assertion has a **reference solution**: a recorded output that meets it, which shows that it can be met and that its grader reads it right.
 - **An open matter the material settles is not open.** Before an assertion on what is stated flat, check every matter listed as open against the task's material, key and persona: if a figure or a claim there holds only when the matter falls one way, it is settled.
 - **Graders.** Code graders run first. One model grader per trial takes the rest: claude-opus-5-5 at effort high, given the task's material and the assertions and never the text's version, answering met, missed or unknown for each, with a quote. A second grader, the session or the owner reads only the trials the gate flags. Graders of one model share their blind spots, so a model grader's verdict counts only where its quote checks against the transcript.
-- **Calibration.** When the grader prompt changes, the owner grades about ten stored trials; an assertion he grades otherwise than the grader is rewritten, not run again.
-- **Stored baseline.** The released text's trials on the suite are kept with their grades. They are made again only when the engine or the CLI changes. On a release, the new text's gate trials become the stored baseline.
+- **Calibration.** When the grader prompt changes, about ten stored trials are graded by the owner, or blind by a reader he names for it; that reader may be a model of another family, which does not share the grader's blind spots. An assertion graded otherwise than the grader is rewritten, not run again.
+- **Stored baseline.** The released text's trials on the suite are kept with their grades. They are made again only when the engine or the CLI changes; their grades are made again when a grader changes (`grade.py --regrade`), so that the two sides of a comparison are graded by one grader. On a release, the new text's gate trials become the stored baseline.
 - **No-skill baseline.** Once per skill, when its suite is built, the same tasks run without the skill (the first message without the skill's name). It records the assertions the skill earns: those met with the skill and missed without it. Only an earned assertion can be lost by cutting a sentence.
 
 ## The regression gate
 
-Every release runs the gate on each changed skill, and on `dia` when a contract changes.
+Every release runs the gate on each changed skill whose suite is built, and on `dia` when a contract changes; a changed skill with no suite yet is released by the rule for its kind of change, below.
 
 1. Two trials per task of a one-turn skill, one per task of a dialogue skill, of the new text.
 2. A task is **flagged** when a regression assertion that every stored trial of the released text meets is missed by the new text in at least one trial.
@@ -43,7 +43,7 @@ A failed gate holds the change back, unless the owner releases past it; the reco
 
 ## Kinds of change, and what releases each
 
-The plan names the kind before any trial.
+The plan names the kind before any trial. Where a release below asks that the gate pass and the skill's suite does not exist yet, its tasks are built first: the gate does not pass on no tasks.
 
 - **A wording edit** is meant to change nothing a model does. It is released after one independent review (`runs.md`), and the gate once the skill's suite exists.
 - **A cut** removes a sentence as something the engine does without being told. It is released when the gate, run on the text without the sentence, flags none of the assertions the skill earns. Until the skill's suite exists, only a cut that one review finds to serve no assertion is made.

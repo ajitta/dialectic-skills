@@ -34,7 +34,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 
 ## Positioning
 
-- Instructions only: Markdown, YAML and JSON, no scripts, hooks or servers. The plugin installs on
+- Instructions only: Markdown, YAML and JSON (and two listing images in the ChatGPT zip), no scripts, hooks or servers. The plugin installs on
   Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT.
 - Each skill is a function: one purpose, worked from what it is handed, one thing returned.
 - Each skill leaves the decision with the user; `dia-elenchus` often ends in aporia, which the page
@@ -45,7 +45,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 - Install routes (README, Install): Claude Code (`/plugin marketplace add ajitta/dialectic-skills`,
   `/plugin install dia@dialectic-skills`); Codex CLI (`codex plugin marketplace add
   ajitta/dialectic-skills`, `codex plugin add dia@dialectic-skills`); claude.ai and Claude desktop
-  (Customize › Plugins); Claude mobile (no install step, reaches the app from a web install); ChatGPT
+  (Customize › Plugins); Claude mobile (add the repository in the app, or let an install made on claude.ai reach it through the account); ChatGPT
   (zip upload on the web, marketplace in the desktop app).
 - Where you install decides where dia shows up: web installs follow the account to mobile; desktop
   installs stay on that computer.
@@ -59,7 +59,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 
 - The plugin version is in `plugin-manifest.json`. License MIT. The page is published only from `main`.
 - The project page lives at `https://ajitta.github.io/dialectic-skills/` and is plain static
-  HTML/CSS/JS in `site/`; all asset URLs must be relative. **(stack observed in the repository)**
+  HTML/CSS/JS in `site/`; asset URLs are relative, and only the canonical, social-card and sitemap URLs are absolute. **(stack observed in the repository)**
 - Undecided: whether the page should ever carry translated versions (the README has a Korean
   translation; the page is English only and links to it). **(open)**
 
@@ -84,7 +84,9 @@ install on the visitor's surface and a first skill started. **(success definitio
    **(inferred)**
 2. Show real output, not adjectives: a shortened real session beats a description of one.
    **(inferred)**
-3. Exactness over reach: commands, names and surfaces must match the README word for word.
+3. Exactness over reach: a command, a name or a surface that the README gives is given in the README's
+   words. What the page adds to it (the Codex update and list commands, the skills-folder route, the Git
+   URL, workspace installs) is checked at that surface's own documentation before it goes on the page.
 4. Works anywhere, needs nothing: no setup beyond the install route for the surface in use.
 
 ## Accessibility & Inclusion

@@ -4,7 +4,7 @@
 
 Website: [ajitta.github.io/dialectic-skills](https://ajitta.github.io/dialectic-skills/)
 
-Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill that calls them. Each skill is a function: it has one purpose, works from what it is handed, and returns one thing. None of them knows the others. The package is instructions only (Markdown, YAML, JSON). A skill starts only when your message starts with its name.
+Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill that calls them. Each skill is a function: it has one purpose, works from what it is handed, and returns one thing. None of them knows the others. The package is instructions only: Markdown, YAML and JSON, and two listing images in the ChatGPT zip. A skill starts only when you call it by name: as the first word of your message, or selected the way your app selects a skill.
 
 | Skill | What it is for | Hand it | It returns | Needs a respondent |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@ Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill tha
 - [Troubleshooting](#troubleshooting)
 - [Repository layout](#repository-layout)
 - [Develop](#develop)
+- [License](#license)
 
 ## Install
 
@@ -56,6 +57,8 @@ Where you install decides where dia shows up. An install made on the web (claude
 
 Every Claude app adds the repository `ajitta/dialectic-skills` the same way, and none needs a zip. Claude desktop installs on that computer only. In the mobile app, add it there too, or let an install made on claude.ai reach it through your account. Its `/` menu does not list plugin skills, so start the message with the skill's name.
 
+To update, select Check for updates in Customize › Plugins, or turn on Sync automatically there.
+
 ### Codex and ChatGPT
 
 ```
@@ -64,6 +67,8 @@ codex plugin add dia@dialectic-skills
 ```
 
 For ChatGPT on the web and mobile, upload [`dialectic-skills-openai.zip`](https://github.com/ajitta/dialectic-skills/releases/latest/download/dialectic-skills-openai.zip) from the latest release on chatgpt.com. In the ChatGPT desktop app, add the marketplace `ajitta/dialectic-skills` and install `dia` from its plugin list; that install stays on the computer.
+
+An uploaded zip does not update itself: upload the new one after each release. An install made through the marketplace updates through it.
 
 ## Starting a skill
 
@@ -83,7 +88,7 @@ What follows the name is what the skill works from: the claim, the plan, the dra
 - `--max N` (`dia-ratchet`): the round cap, three where none is given.
 - `stress`, `quick`, `deep` (`dia-quaestio`): test the idea harder, or set the length of the dialogue.
 
-`dia-skopos`, `dia-elenchus` and `dia-quaestio` hold a dialogue: they ask and wait for your answer. The others work in one reply and list what only you can answer as questions, each with what its answer decides. Where they have such questions, `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan` and `dia-adjudicate` give the course and the text to act on only after you answer.
+`dia-skopos`, `dia-elenchus` and `dia-quaestio` hold a dialogue: they ask and wait for your answer. The others work in one reply (`dia-ratchet` works on the last answer when you name no text, and first asks which text when your message gives only a topic). `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan` and `dia-adjudicate` list what only you can answer as questions, each with what its answer decides, and where they have such questions they give the course and the text to act on only after you answer. The other five (`dia-techne`, `dia-emend`, `dia-ratchet`, `dia-regula`, `dia-negative`) finish without a list of questions: what only you can supply is left as a marked placeholder, or named as what the result depends on.
 
 ## `dia`: a target criticised and judged
 
@@ -120,7 +125,7 @@ An agent sees nothing of your conversation. What it is not handed it fills with 
 
 ```
 skills/<skill>/                 source: plain skills (SKILL.md, references/, agents/openai.yaml)
-plugin-manifest.json            source for .claude-plugin/plugin.json
+plugin-manifest.json            source for the plugin manifests (Claude's, and the one in the OpenAI zip)
 packaging/plugin-README.md      source for plugins/dia/README.md
 packaging/openai/               OpenAI directory listing fields and images
 .claude-plugin/marketplace.json marketplace "dialectic-skills" -> ./plugins/dia
@@ -133,6 +138,9 @@ tests/                          developer-only
 upstream/                       material the seven original skills were rebuilt from; never shipped
 docs/spec.md                    the package rules
 docs/handoff.md                 the current state and what is open
+docs/authoring/                 how a skill text is written, judged and tried
+docs/site/                      the project page's design records
+site/                           the project page (GitHub Pages); never shipped
 ```
 
 ## Develop
@@ -142,9 +150,10 @@ python tools/package.py            # validate, write plugins/dia/ and the OpenAI
 python tools/package.py --check    # validate; fail if the committed output lags the source or a version was not bumped
 python -m unittest discover -s tests -v
 claude plugin validate --strict plugins/dia
+claude plugin validate --strict .   # the marketplace
 ```
 
-Edit `skills/`, never the generated output. Any change to a shipped file needs a new `version` in `plugin-manifest.json`, and a changed skill a new `metadata.version`. When this README changes, update `README.ko.md` in the same commit; a test checks that it keeps the same structure.
+Edit `skills/`, never the generated output. Any change to a shipped file needs a higher `version` in `plugin-manifest.json`, and a changed skill a higher `metadata.version`. When this README changes, update `README.ko.md` in the same commit; a test checks that it keeps the same structure.
 
 ## License
 

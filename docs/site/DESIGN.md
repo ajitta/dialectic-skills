@@ -257,7 +257,7 @@ Round, heavy and quiet: a pill of colour with display-face text.
 - **Shape:** full pill (999px); 3.25rem tall, 2.75rem for the small size.
 - **Primary (amber):** "Install dia" in the hero, the switch bar and the footer. Ink text on amber.
 - **Ink:** "Copy the prompt" on each plate. Paper on ink; hover to blue-1.
-- **Tone:** "Full guide" and the film toggle. Ink on the field's tone; hover inverts to paper on ink.
+- **Tone:** the film toggle, through its own class (`film__toggle`). Ink on the field's tone; hover inverts to paper on ink. No button takes `.button--tone` now; the class stays in the stylesheet.
 - **Press:** scales to 0.96 over 140ms. Hover colour changes only on fine pointers.
 - **Copy (install):** a small pill in the stage's ink colour with the stage colour as text, beside each command; wraps below the command when the line is too short.
 
@@ -265,13 +265,15 @@ Round, heavy and quiet: a pill of colour with display-face text.
 Navigation and footer links carry a transparent underline that appears on hover. Plain inline links keep a thin underline (0.07em, offset 0.2em) that turns burnt amber on hover.
 
 ### Surface Switch ("Where do you use it?")
-The page's live control and its signature component. A sticky ink bar at the top of the skills section, present only when JavaScript runs. On wide screens: the label "Where do you use it?", five pill tabs (inactive blue-5 text, active amber pill with ink text) and a small amber Install button. Below 900px the tabs become a native select styled as an amber pill with an ink chevron, prefixed "Use on". Choosing a surface rewrites every skill's start command and copied prompt, and opens that surface's install stage; the choice persists in local storage.
+The page's live control and its signature component. A sticky ink bar at the top of the skills section, present only when JavaScript runs. On wide screens: the label "Where do you use it?", five pill tabs (inactive blue-5 text, active amber pill with ink text) and a small amber Install button. Below 900px the tabs become a native select styled as an amber pill with an ink chevron, prefixed "Use on". Choosing a surface rewrites every skill's start command and the note beside it, and opens that surface's install stage (the prompt to copy is the same on every surface); the choice persists in local storage.
 
 ### Surface tabs on plates
+Not on the page now: the only surface tabs are the switch bar's, which hide the dot. The styles stay.
+
 Display-face labels with a small dot before them: tone dot, scaled to 0.75, when off; full-size amber dot and ink text when on.
 
 ### Skill plate
-A full-width field with the diagonal pair and a caption on one side and, on the other: headline skill name, lead promise, body paragraph, the start line (with a pill code chip and a muted note), a prompt panel, an ink and a tone button, then the session toggle with the real shortened session or output folded behind it. Below 900px the same order follows the picture.
+A full-width field with the diagonal pair and a caption on one side and, on the other: headline skill name, lead promise, body paragraph, the start line (with a pill code chip and a muted note), a prompt panel and the ink button "Copy the prompt". A session toggle with the real shortened session or output folded behind it would follow the button (none is on the page now; below). Below 900px the same order follows the picture.
 
 ### Session toggle
 Not on the page now. The component and its styles stay for sessions recorded on the current texts.
@@ -305,7 +307,7 @@ Easings are custom out-curves (ease-out cubic-bezier(0.22, 1, 0.36, 1), expo cub
 - **Do** set `--focus` on any new dark surface so the focus outline contrasts with its ground.
 - **Do** wrap every animation in `prefers-reduced-motion: no-preference` and keep content visible without JavaScript.
 - **Do** credit every picture and clip in the footer and in `site/assets/img/credits.json`, with source and licence.
-- **Do** use relative asset URLs only (`assets/...`); the page is served from a subpath on GitHub Pages.
+- **Do** use relative asset URLs only (`assets/...`); the page is served from a subpath on GitHub Pages. The canonical link and the social-card tags (`og:url`, `og:image`, `twitter:image`) are absolute, as those must be.
 - **Do** show real, shortened sessions and state that they are shortened and that wording will differ.
 
 ### Don't:
@@ -315,5 +317,5 @@ Easings are custom out-curves (ease-out cubic-bezier(0.22, 1, 0.36, 1), expo cub
 - **Don't** invent proof: no testimonials, quotes, ratings, star or download counts, logos or statistics.
 - **Don't** add shadows, borders or gradients to separate surfaces; step the tone instead.
 - **Don't** set amber text on sky or sand, or use amber for anything other than a filled shape.
-- **Don't** introduce a new hue; the old logo indigo stays in the favicon file only.
+- **Don't** introduce a new hue; the old logo indigo stays in the three icon files only (`icon.svg`, `favicon-32.png`, `apple-touch-icon.png`).
 - **Don't** set plain-language example prompts in monospace.

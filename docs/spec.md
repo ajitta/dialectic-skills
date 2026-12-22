@@ -11,7 +11,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 ## 2. Goals
 
 - One plugin, `dia`, containing the skills named in §4.
-- Each skill is a function (§3). The skills are written for claude-opus-5-5 at effort high and run on it; no other model is run, and nothing is promised or disclaimed about one.
+- Each skill is a function (§3). The skills are written for claude-opus-5-5 at effort high and tried on it; a recorded run on another model is a lead and never a side of a comparison (`docs/authoring/runs.md`), and nothing is promised or disclaimed about one.
 - The package installs on Claude Code, claude.ai (web, desktop, mobile), Codex and ChatGPT: the manifests, the marketplace, the OpenAI zip and `claude plugin validate --strict` hold. Every Claude surface installs from the marketplace; only ChatGPT takes a zip.
 - The material the first skills were rebuilt from is kept in `upstream/` as read-only provenance and never shipped.
 
@@ -19,15 +19,15 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 
 1. **A skill is a function.** Each of the thirteen opens with its purpose and is written in one order: what it is for, what it works from, what it does, what it returns. It names no other dia skill, hands nothing over and reads no other skill's state. Given the same input, it does the same thing wherever it is called. "No hidden state" binds the writer, not the model: the text assumes nothing that exists in only one place, and the model uses every piece of context it has.
 2. **Input is the source itself.** What a skill works from is stated as sources: the target's own text, the user's own words, the files and data. No skill carries sentences that validate its input, because a skill can catch only a hole it can see, and the costly hole (a summary in place of the original) cannot be seen from inside. Holes are closed on the calling side, by `dia`.
-3. **Written from the purpose.** A text is written from its skill's purpose at the level of judgment the engine has, not grown case by case. No text holds protection of files, data or accounts; limits on sending or installing; paragraphs for a particular caller; or a skill starting agents or second runs of its own. What was taken out on these grounds stays out (`docs/authoring/frame.md`, "Not to be proposed again"). Labelled parts and fixed forms are judged by `docs/authoring/frame.md`, conditions 7 and 9. A fault a run shows is changed at its cause in the design, or left and reported; it is never met with a sentence for its case.
-4. **Invocation is the description's gate.** `disable-model-invocation` and `allow_implicit_invocation: false` are not used, because a session that no longer knows what a skill needs cannot hand a hidden skill to an agent. Every description is one line of what the skill does, then the gate (§7.2).
+3. **Written from the purpose.** A text is written from its skill's purpose at the level of judgment the engine has, not grown case by case. No text holds protection of files, data or accounts; limits on sending or installing; paragraphs for a particular caller; or a skill starting agents or second runs of its own. What was taken out on these grounds stays out (`docs/authoring/frame.md`, "Not to be proposed again without new evidence"). Labelled parts and fixed forms are judged by `docs/authoring/frame.md`, conditions 7 and 9. A fault a run shows is changed at its cause in the design, or left and reported; it is never met with a sentence for its case.
+4. **Invocation is the description's gate.** `disable-model-invocation` and `allow_implicit_invocation: false` are not used, because a session that no longer knows what a skill needs cannot hand a hidden skill to an agent. Every description says what the skill does, then gives the gate (§7.2).
 5. **`dia` is the one skill that calls.** It holds the contract of each of the thirteen (what to hand it, what it returns, whether it needs someone who answers), the rules for handing work to an agent, and one procedure: the critics the user names, or three chosen by where the target could be wrong, in independent agents, then dia-adjudicate once in an agent of its own on the reports that come back. A critic that fails a second try is named as missing, to the judge and to the user, and the procedure finishes without it; with no target in hand, `dia` asks for it. Where the user can reply, the judge's respondent is the user: the judge is not told that nobody will answer, and what the user says to its reply goes to it whole. (Told that nobody will answer, the judge holds nothing back from a user who could have answered.) The thirteen do not know `dia`. It is instructions only.
 6. **Skills that hold a dialogue** (dia-skopos, dia-elenchus, dia-quaestio) take their respondent's answers as input, and the respondent may be a person or an agent. A dialogue is continued by calling the skill again with the record so far and the new answer.
-7. **The contract in two places, and the order of a reply.** The table of contracts is written once, in `dia`; the plugin README carries the same table, and a test holds them equal. Several skills give the parts of their reply in a stated order. The five that judge and then ask the user (dia-reductio, dia-warrant, dia-conjecture, dia-counterplan, dia-adjudicate) open with the judgment, then what it rests on, then the questions, and end with the course and the thing made, because that order is what holds the course back behind the questions. dia-negative gives its judgment before what it rests on; dia-emend the defects before the revision and a closing line after it; dia-skopos its five parts; dia-techne the goal and the finished work before the rest. The other skills' replies have no fixed form.
+7. **The contract in three places, and the order of a reply.** The table of contracts is written once, in `dia`; the plugin README carries the same table and the repository README carries it said to the reader ("you" for "the user"), and tests hold the three equal. Several skills give the parts of their reply in a stated order. The five that judge and then ask the user (dia-reductio, dia-warrant, dia-conjecture, dia-counterplan, dia-adjudicate) open with the judgment, then what it rests on, then the questions, and end with the course and the thing made, because that order is what holds the course back behind the questions. dia-negative gives its judgment before what it rests on; dia-emend the defects before the revision and a closing line after it; dia-skopos its five parts; dia-techne the goal and the finished work before the rest. dia-ratchet gives its interpretation, the changes, the account of the rounds and one closing line; dia-regula its findings most severe first; the records of dia-elenchus and dia-quaestio open with one line and then hold their named parts.
 8. **What runs showed is kept.** A text written from the purpose alone loses behaviour that runs put into the text it replaces, so each such behaviour is carried or its dropping named (`docs/authoring/frame.md`). What the texts carry from runs, with the reason:
    - dia-elenchus keeps its stance, its six steps and its patterns reference.
    - The five skills that judge and then ask the user say at once what the evidence in hand settles. Where they put questions to the user, they hold back a way out, a course and the text to act on until the user has replied, because what is handed over beside open questions gets used before the answers come. With no question put nothing is held, and an agent told that nobody will answer gets everything at once.
-   - The condition that releases a thing is worded by `docs/authoring/frame.md`, conditions 2 and 8; dia-warrant's form, "when nothing is open that a person could answer", is the one to write.
+   - The condition that releases a thing is worded by `docs/authoring/frame.md`, conditions 2 and 8: four of the five write "when there is nothing only the user can answer", and dia-warrant, whose questions are everything open that a person could answer, writes "when nothing is open that a person could answer".
    - What they hand over while a question is still open carries that question as a condition, written into the step of the course or the sentence of the made thing that depends on its answer. A list of open questions beside the thing is left behind when the thing is used.
    - dia-skopos looks for two needs of the goal that pull against each other in the user's work, and puts the pair, with its cost, to the user.
    - A question is glossed with what its answer settles. Glossed with what it decides, it carries courses by case under the questions.
@@ -67,7 +67,7 @@ What each skill does is in its `skills/<skill>/SKILL.md` and that skill's `refer
 
 ## 6. Language
 
-- `SKILL.md`, `agents/openai.yaml`, the manifests and every file under `references/` contain no Hangul. `tools/package.py` enforces this.
+- `SKILL.md`, `agents/openai.yaml`, the manifests (the marketplace file among them), the listing images and every file under `references/` but `references/ko/` contain no Hangul. `tools/package.py` enforces this.
 - Hangul is allowed only under `skills/<skill>/references/ko/`, for context specific to Korea (statutes, institutions), never for translations; such a file starts with the lines `Scope:`, `Source:`, `As of:` and `Use when:`, and its `SKILL.md` names it. No skill ships one now.
 - Descriptions carry no Hangul: a request in Korean reaches a skill by its name as the first word.
 - `README.ko.md` translates `README.md`; command blocks stay identical.
@@ -80,7 +80,7 @@ The shipped package (`plugins/dia/` and the OpenAI zip in `releases/`) contains 
 
 - `.claude-plugin/plugin.json`, or in the OpenAI zip `.codex-plugin/plugin.json`;
 - `README.md`, generated from `packaging/plugin-README.md`;
-- `skills/<skill>/SKILL.md`, `skills/<skill>/references/**/*.md` and `skills/<skill>/agents/openai.yaml`;
+- `skills/<skill>/SKILL.md`, `skills/<skill>/references/*.md` (and `references/ko/*.md`, §6) and `skills/<skill>/agents/openai.yaml`;
 - in the OpenAI zip only, the listing images `assets/icon.svg` and `assets/logo.svg`.
 
 It contains no `scripts/`, `bin/`, `hooks/` or monitors, no `.mcp.json` or `.lsp.json`, and no executable or non-text file. claude.ai does not install a plugin that has a top-level `bin/` directory.
@@ -88,7 +88,7 @@ It contains no `scripts/`, `bin/`, `hooks/` or monitors, no `.mcp.json` or `.lsp
 ### 7.2 Frontmatter
 
 - Allowed keys: `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`. An upload to claude.ai fails on keys only Claude Code knows.
-- `name` matches the folder name. `description` is at most 1024 characters: one line of what the skill does, then the gate, "Use only when the message starts with <name>, or when the skill is invoked by name; a request that only sounds like this is not an invocation." The gate of `dia` is the first word `dia` on its own.
+- `name` matches the folder name. `description` is at most 1024 characters: what the skill does (one sentence for each of the thirteen; `dia`'s also says what it does alone and what it does with a target), then the gate, "Use only when the message starts with <name>, or when the skill is invoked by name; a request that only sounds like this is not an invocation." The gate of `dia` is the first word `dia` on its own.
 - `metadata` holds `version` and nothing else. `license: MIT`.
 - A body is at most 200 lines; longer material goes in `references/`.
 
@@ -98,7 +98,7 @@ One per skill: `interface.display_name`, `interface.short_description` (25 to 64
 
 ### 7.4 Manifests
 
-- `plugin-manifest.json` is the source of `.claude-plugin/plugin.json`: `name: dia`, `displayName: Dialectic Skills`, `version`, `description`, `author`, `license`, `homepage`, `repository`, and no `skills` key.
+- `plugin-manifest.json` is the source of `.claude-plugin/plugin.json`: `name: dia`, `displayName: Dialectic Skills`, `version`, `description`, `author`, `license`, `homepage`, `repository`, `keywords`, and no `skills` key.
 - The OpenAI manifest exists only in `releases/dialectic-skills-openai.zip`, generated from `plugin-manifest.json` and `packaging/openai/interface.json`.
 - `.claude-plugin/marketplace.json` lists one plugin: `dia` with source `./plugins/dia`. Its `renames` map sets a retired companion plugin (`dia-panel`) to `null`, and `forceRemoveDeletedPlugins` is true, which is how a marketplace takes a removed plugin off its users' machines ([Host and maintain a marketplace](https://code.claude.com/docs/en/plugins/host-marketplace)).
 
@@ -133,6 +133,8 @@ dialectic-skills/
 ├── upstream/                        read-only provenance, never shipped
 ├── docs/                            this specification, the handoff, authoring/ (how a skill text is written, judged and run), the site's design notes; never shipped
 ├── site/                            project page (GitHub Pages)
+├── .github/workflows/               check.yml (CI), pages.yml (publishes site/), release.yml (a tag attaches the zip)
+├── AGENTS.md, CLAUDE.md             guidance for coding agents
 ├── README.md, README.ko.md
 └── LICENSE
 ```
@@ -141,14 +143,15 @@ dialectic-skills/
 
 `python tools/package.py --check`, `python -m unittest discover -s tests -v`, `claude plugin validate --strict plugins/dia` and `claude plugin validate --strict .` (the marketplace) pass before a release; CI runs all four, with the Claude Code CLI pinned in `check.yml` and raised on purpose. Together they check:
 
-- the frontmatter keys, the name and the description length (§7.2), that `metadata` holds the version only, and that every skill allows implicit invocation (§7.3);
-- that the skills are the fourteen of §4, that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file mentions is a skill;
-- that only `dia` names another skill;
-- the Hangul boundary (§6) and the forbidden paths and files (§7.1), and that nothing under `tools/` or `tests/` is shipped;
+- the frontmatter keys, the name and the description length (§7.2), that `metadata` holds the version only, and that every skill allows implicit invocation, has a display name and starts its prompt with its own name (§7.3);
+- that the skills are the fourteen of §4, that no skill name is a prefix of another (§4), and that every `dia-` name a shipped file or the marketplace file mentions is a skill;
+- that only `dia` names another skill, that none of the thirteen names `dia`, and that no `SKILL.md` names a product on the tests' list;
+- the Hangul boundary (§6), that the package holds only the paths of §7.1 and none of its forbidden files, the manifest's fields (§7.4), and that nothing under `tools/` or `tests/` is shipped;
 - that `plugins/dia/` and the OpenAI zip match the source byte for byte, and `releases/` holds nothing else (the zip is reproducible: fixed timestamps and modes, LF line endings, stored entries);
-- that, against `git merge-base HEAD origin/main` (or `HEAD^1` on `main`), changed shipped sources (`skills/`, `packaging/`, `plugin-manifest.json`) come with a new plugin `version`, because Claude Code updates an installed plugin only when its version changes, and each changed skill with a new `metadata.version`; without git or `origin/main` this check is skipped with a notice;
-- that every description carries its gate, that the table of contracts in `dia` and in the plugin README are one table, and that `README.ko.md` keeps `README.md`'s structure;
-- that the READMEs, the site and the manifests name no retired form.
+- that, against `git merge-base HEAD origin/main` (or `HEAD^1` on `main`), changed shipped sources (`skills/`, `packaging/`, `plugin-manifest.json`) come with a higher plugin `version`, because Claude Code updates an installed plugin only when its version changes, and each changed skill with a higher `metadata.version`; without git or `origin/main` this check is skipped with a notice;
+- that every description carries its gate, that the table of contracts in `dia` and in the plugin README are one table and the repository README's is the same table said to the reader, and that `README.ko.md` keeps `README.md`'s structure;
+- that the READMEs, the site and the manifests name no retired form;
+- that each SHA-256 in `upstream/README.md` holds, and that no file of the eval suite is tracked outside `tests/fixtures/evals/`.
 
 Rules for runs are in `docs/authoring/runs.md`.
 

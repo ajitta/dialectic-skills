@@ -70,6 +70,12 @@ SHORT_DESC_MIN, SHORT_DESC_MAX = 25, 64  # interface.short_description, openai/s
 FORBIDDEN_SOURCE_DIRS = ("skills", "bin", ".claude-plugin", ".codex-plugin")
 # The shipped package is instructions only (spec §7.1).
 SHIPPED_SUFFIXES = {".md", ".json", ".yaml", ".yml"}
+ASSET_SUFFIXES = {".svg"}  # the listing images of the OpenAI zip, under assets/ only
+# What the package holds beside those images (spec §7.1): a manifest, the README, and for each skill its SKILL.md,
+# its references (one level, and references/ko/ below it) and its agents/openai.yaml.
+SHIPPED_PATH_RE = re.compile(
+    r"^(\.claude-plugin/plugin\.json|\.codex-plugin/plugin\.json|README\.md"
+    r"|skills/[^/]+/(SKILL\.md|agents/openai\.yaml|references/(ko/)?[^/]+\.md))$")
 FORBIDDEN_SHIPPED_DIRS = {"scripts", "bin", "hooks", "monitors"}
 FORBIDDEN_SHIPPED_FILES = {".mcp.json", ".lsp.json"}
 HANGUL_RE = re.compile("[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]")
@@ -148,6 +154,15 @@ def openai_short_description(skill_dir: Path) -> str | None:
     return None if m is None else m.group(1)
 
 
+def openai_field(skill_dir: Path, key: str) -> str | None:
+    """A quoted one-line value of agents/openai.yaml's interface block."""
+    path = skill_dir / "agents" / "openai.yaml"
+    if not path.is_file():
+        return None
+    m = re.search(rf'^\s*{key}:\s*"([^"]*)"\s*$', path.read_text(encoding="utf-8"), re.M)
+    return None if m is None else m.group(1)
+
+
 def openai_policy(skill_dir: Path) -> bool | None:
     path = skill_dir / "agents" / "openai.yaml"
     if not path.is_file():
@@ -203,6 +218,10 @@ def validate_skill(skill_dir: Path) -> list[str]:
     short = openai_short_description(skill_dir)
     if short is None or not SHORT_DESC_MIN <= len(short) <= SHORT_DESC_MAX:
         errors.append(f"agents/openai.yaml short_description must be {SHORT_DESC_MIN}-{SHORT_DESC_MAX} chars (OpenAI UI guidance)")
+    if not openai_field(skill_dir, "display_name"):
+        errors.append("agents/openai.yaml has no interface.display_name (spec §7.3)")
+    if not (openai_field(skill_dir, "default_prompt") or "").startswith(f"Use $dia:{skill_dir.name} "):
+        errors.append(f"agents/openai.yaml default_prompt must start with 'Use $dia:{skill_dir.name} ' (spec §7.3)")
     for ko in sorted((skill_dir / "references" / "ko").glob("*.md")):
         head = ko.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")[:4]
         if tuple(line.split(":")[0] + ":" for line in head) != KO_HEADER:
@@ -238,6 +257,8 @@ def validate_manifest() -> list[str]:
     for key in ("version", "description", "author", "license", "homepage", "repository"):
         if not data.get(key):
             errors.append(f"{key} missing (spec §7.4)")
+    if not (isinstance(data.get("keywords"), list) and data["keywords"] and all(isinstance(k, str) and k for k in data["keywords"])):
+        errors.append("keywords missing or not a list of words (spec §7.4)")
     if "skills" in data:
         errors.append("'skills' key: skills/ is scanned by default")
     if HANGUL_RE.search(json.dumps(data, ensure_ascii=False)):
@@ -261,6 +282,8 @@ def validate_marketplace() -> list[str]:
     # its name mapped to null in `renames`, and removed plugins uninstalled.
     if data.get("renames") != {"dia-panel": None} or data.get("forceRemoveDeletedPlugins") is not True:
         errors.append("renames must map dia-panel to null, with forceRemoveDeletedPlugins true")
+    if HANGUL_RE.search(json.dumps(data, ensure_ascii=False)):
+        errors.append("contains Hangul (spec §6)")
     return [f".claude-plugin/marketplace.json: {e}" for e in errors]
 
 
@@ -300,6 +323,8 @@ def validate_openai_interface(interface: dict, assets: dict[str, bytes]) -> list
         _one_line(p) and len(p) <= 128 and "@" not in p for p in prompts
     ):
         e.append("defaultPrompt: at most 3 unique one-line prompts of at most 128 characters, no @mention")
+    elif any(str(p).split(" ", 1)[0] not in SKILL_NAMES for p in prompts):
+        e.append("defaultPrompt: each sample prompt starts with a skill's name (spec §3)")
     for key in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
         if key in interface and not (isinstance(interface[key], str) and interface[key].startswith("https://") and len(interface[key]) <= 1024):
             e.append(f"{key}: an https:// URL of at most 1,024 characters")
@@ -312,9 +337,12 @@ def validate_openai_interface(interface: dict, assets: dict[str, bytes]) -> list
         if data is None:
             e.append(f"{key}: {path} not found in packaging/openai/")
             continue
-        m = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"', data.decode("utf-8"))
+        m = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"', data.decode("utf-8", "replace"))
         if not m or m.group(1) != m.group(2) or float(m.group(1)) < 48 or float(m.group(1)) > 4096:
             e.append(f"{key}: SVG needs a square numeric viewBox between 48 and 4,096")
+    named = {interface.get(key, "")[2:] for key in ("logo", "composerIcon") if isinstance(interface.get(key), str)}
+    for rel in sorted(set(assets) - named):
+        e.append(f"{rel}: in packaging/openai/assets/ and named by neither logo nor composerIcon")
     return [f"packaging/openai/interface.json: {x}" for x in e]
 
 
@@ -344,8 +372,19 @@ def shipped_violations(files: dict[str, bytes]) -> list[str]:
     errors = []
     for rel, data in sorted(files.items()):
         parts = rel.split("/")
+        if parts[0] == "assets":
+            if len(parts) != 2 or Path(rel).suffix not in ASSET_SUFFIXES:
+                errors.append(f"{rel}: assets/ holds only the .svg listing images")
+            try:
+                if HANGUL_RE.search(data.decode("utf-8")):
+                    errors.append(f"{rel}: Hangul outside references/ko/ (spec §6)")
+            except UnicodeDecodeError:
+                errors.append(f"{rel}: not UTF-8 text")
+            continue
         if parts[0] == "upstream" or "upstream" in parts:
             errors.append(f"{rel}: upstream/ material is never shipped")
+        if not SHIPPED_PATH_RE.match(rel):
+            errors.append(f"{rel}: not a path of the package (spec §7.1)")
         if FORBIDDEN_SHIPPED_DIRS & set(parts[:-1]):
             errors.append(f"{rel}: scripts/, bin/, hooks/ and monitors/ are not allowed")
         if parts[-1] in FORBIDDEN_SHIPPED_FILES:
@@ -367,18 +406,46 @@ def crossref_violations(files: dict[str, bytes], names: list[str]) -> list[str]:
     errors = []
     known = set(names)
     for rel, data in sorted(files.items()):
-        if not rel.endswith((".md", ".yaml")):
+        if not rel.endswith((".md", ".yaml", ".json")):
             continue
-        for lineno, line in enumerate(data.decode("utf-8").split("\n"), 1):
+        text = data.decode("utf-8")
+        if rel.endswith(".json"):  # the values as a reader sees them: an escaped line break hides a name's start
+            try:
+                text = "\n".join(_json_strings(json.loads(text)))
+            except json.JSONDecodeError:
+                pass
+        for lineno, line in enumerate(text.split("\n"), 1):
+            where = rel if rel.endswith(".json") else f"{rel}:{lineno}"
             line = re.sub(r"https?://\S+", "", line)  # URLs are not skill references
             old = OLD_NAMES_RE.search(line)
             if old:
-                errors.append(f"{rel}:{lineno}: old skill name {old.group(0)!r}")
+                errors.append(f"{where}: old skill name {old.group(0)!r}")
                 line = OLD_NAMES_RE.sub("", line)
             for ref in SKILL_REF_RE.findall(line):
                 if ref not in known:
-                    errors.append(f"{rel}:{lineno}: unknown skill {ref!r}")
+                    errors.append(f"{where}: unknown skill {ref!r}")
     return errors
+
+
+def _json_strings(value) -> list[str]:
+    """Every string value of a parsed JSON document, in order; keys are not values."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _json_strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _json_strings(v)]
+    return []
+
+
+def marketplace_text() -> dict[str, bytes]:
+    """The marketplace file as a user reads it at install: without `renames`, whose keys are retired plugin names."""
+    try:
+        data = json.loads(MARKETPLACE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}  # validate_marketplace reports it
+    data.pop("renames", None)
+    return {".claude-plugin/marketplace.json": json.dumps(data, ensure_ascii=False).encode()}
 
 
 def selector_violations(files: dict[str, bytes]) -> list[str]:
@@ -509,6 +576,14 @@ def _skill_version(text: str | None) -> str | None:
         return None
 
 
+def _lower(now: str | None, then: str | None) -> bool:
+    """Whether version `now` is below `then`, read as dotted numbers; False where either is not one."""
+    pat = re.compile(r"\d+(\.\d+)*")
+    if not (now and then and pat.fullmatch(now) and pat.fullmatch(then)):
+        return False
+    return [int(x) for x in now.split(".")] < [int(x) for x in then.split(".")]
+
+
 def check_release(root: Path = ROOT) -> list[str]:
     """Changed shipped sources need a new plugin version, and a changed skill a new metadata.version."""
     base, why = git_base(root)
@@ -528,13 +603,18 @@ def check_release(root: Path = ROOT) -> list[str]:
     if version == base_version:
         errors.append(f"shipped files changed since {short} ({', '.join(changed[:5])}): "
                       f"plugin version is still {version}; bump it in plugin-manifest.json")
+    elif _lower(version, base_version):
+        errors.append(f"plugin version {version} is lower than {base_version} at {short}: a version only rises")
     for skill in sorted({p.split("/")[1] for p in changed if p.startswith("skills/") and p.count("/") >= 2}):
         md = root / "skills" / skill / "SKILL.md"
         if not md.is_file():
             continue  # a removed skill has no version to bump
         now = _skill_version(md.read_text(encoding="utf-8"))
-        if now == _skill_version(_git_text(root, base, f"skills/{skill}/SKILL.md")):
+        then = _skill_version(_git_text(root, base, f"skills/{skill}/SKILL.md"))
+        if now == then:
             errors.append(f"skills/{skill}/ changed since {short}: metadata.version is still {now}; bump it in its SKILL.md")
+        elif _lower(now, then):
+            errors.append(f"skills/{skill}/: metadata.version {now} is lower than {then} at {short}: a version only rises")
     return errors
 
 
@@ -577,16 +657,26 @@ def collect_errors(skills: list[Path], files: dict[str, bytes]) -> list[str]:
         + validate_names(names)
         + shipped_violations(files)
         + crossref_violations(files, names)
+        + [f"openai zip: {e}" for e in crossref_violations(
+            {k: v for k, v in openai_files(files).items() if k.startswith(".codex-plugin/")}, names)]
+        + crossref_violations(marketplace_text(), names)
         + selector_violations(files)
         + docs_violations(doc_files())
         + [f"{rel}: missing, so the docs check cannot read it" for rel in DOC_PATHS if not (ROOT / rel).is_file()]
         + validate_plugin_readme(files)
         + validate_openai_interface(*openai_parts())
-        + [f"openai zip: {e}" for e in shipped_violations({k: v for k, v in openai_files(files).items() if not k.startswith("assets/")})]
+        + [f"openai zip: {e}" for e in shipped_violations(openai_files(files))]
     )
 
 
 def main(argv: list[str]) -> int:
+    if "-h" in argv or "--help" in argv:
+        print(__doc__.strip())
+        return 0
+    unknown = [a for a in argv if a != "--check"]
+    if unknown:  # a mistyped --check must not turn the check into a build that passes
+        print("ERROR unknown argument %s; usage: python tools/package.py [--check]" % " ".join(unknown))
+        return 2
     check_only = "--check" in argv
     skills = skill_dirs()
     files = plugin_files(skills)
