@@ -70,6 +70,7 @@ SHORT_DESC_MIN, SHORT_DESC_MAX = 25, 64  # interface.short_description, openai/s
 FORBIDDEN_SOURCE_DIRS = ("skills", "bin", ".claude-plugin", ".codex-plugin")
 # The shipped package is instructions only (spec §7.1).
 SHIPPED_SUFFIXES = {".md", ".json", ".yaml", ".yml"}
+ASSET_SUFFIXES = {".svg"}  # the listing images of the OpenAI zip, under assets/ only
 FORBIDDEN_SHIPPED_DIRS = {"scripts", "bin", "hooks", "monitors"}
 FORBIDDEN_SHIPPED_FILES = {".mcp.json", ".lsp.json"}
 HANGUL_RE = re.compile("[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]")
@@ -261,6 +262,8 @@ def validate_marketplace() -> list[str]:
     # its name mapped to null in `renames`, and removed plugins uninstalled.
     if data.get("renames") != {"dia-panel": None} or data.get("forceRemoveDeletedPlugins") is not True:
         errors.append("renames must map dia-panel to null, with forceRemoveDeletedPlugins true")
+    if HANGUL_RE.search(json.dumps(data, ensure_ascii=False)):
+        errors.append("contains Hangul (spec §6)")
     return [f".claude-plugin/marketplace.json: {e}" for e in errors]
 
 
@@ -312,9 +315,12 @@ def validate_openai_interface(interface: dict, assets: dict[str, bytes]) -> list
         if data is None:
             e.append(f"{key}: {path} not found in packaging/openai/")
             continue
-        m = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"', data.decode("utf-8"))
+        m = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"', data.decode("utf-8", "replace"))
         if not m or m.group(1) != m.group(2) or float(m.group(1)) < 48 or float(m.group(1)) > 4096:
             e.append(f"{key}: SVG needs a square numeric viewBox between 48 and 4,096")
+    named = {interface.get(key, "")[2:] for key in ("logo", "composerIcon") if isinstance(interface.get(key), str)}
+    for rel in sorted(set(assets) - named):
+        e.append(f"{rel}: in packaging/openai/assets/ and named by neither logo nor composerIcon")
     return [f"packaging/openai/interface.json: {x}" for x in e]
 
 
@@ -344,6 +350,15 @@ def shipped_violations(files: dict[str, bytes]) -> list[str]:
     errors = []
     for rel, data in sorted(files.items()):
         parts = rel.split("/")
+        if parts[0] == "assets":
+            if len(parts) != 2 or Path(rel).suffix not in ASSET_SUFFIXES:
+                errors.append(f"{rel}: assets/ holds only the .svg listing images")
+            try:
+                if HANGUL_RE.search(data.decode("utf-8")):
+                    errors.append(f"{rel}: Hangul outside references/ko/ (spec §6)")
+            except UnicodeDecodeError:
+                errors.append(f"{rel}: not UTF-8 text")
+            continue
         if parts[0] == "upstream" or "upstream" in parts:
             errors.append(f"{rel}: upstream/ material is never shipped")
         if FORBIDDEN_SHIPPED_DIRS & set(parts[:-1]):
@@ -367,7 +382,7 @@ def crossref_violations(files: dict[str, bytes], names: list[str]) -> list[str]:
     errors = []
     known = set(names)
     for rel, data in sorted(files.items()):
-        if not rel.endswith((".md", ".yaml")):
+        if not rel.endswith((".md", ".yaml", ".json")):
             continue
         for lineno, line in enumerate(data.decode("utf-8").split("\n"), 1):
             line = re.sub(r"https?://\S+", "", line)  # URLs are not skill references
@@ -577,12 +592,14 @@ def collect_errors(skills: list[Path], files: dict[str, bytes]) -> list[str]:
         + validate_names(names)
         + shipped_violations(files)
         + crossref_violations(files, names)
+        + [f"openai zip: {e}" for e in crossref_violations(
+            {k: v for k, v in openai_files(files).items() if k.startswith(".codex-plugin/")}, names)]
         + selector_violations(files)
         + docs_violations(doc_files())
         + [f"{rel}: missing, so the docs check cannot read it" for rel in DOC_PATHS if not (ROOT / rel).is_file()]
         + validate_plugin_readme(files)
         + validate_openai_interface(*openai_parts())
-        + [f"openai zip: {e}" for e in shipped_violations({k: v for k, v in openai_files(files).items() if not k.startswith("assets/")})]
+        + [f"openai zip: {e}" for e in shipped_violations(openai_files(files))]
     )
 
 

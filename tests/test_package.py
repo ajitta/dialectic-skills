@@ -129,6 +129,33 @@ class TestRules(unittest.TestCase):
         ):
             self.assertTrue(pkg.shipped_violations({rel: b"x"}), rel)
 
+    def test_the_zips_assets_are_the_listing_images_only(self):
+        self.assertEqual(pkg.shipped_violations({"assets/logo.svg": b"<svg/>"}), [])
+        for rel, data in (("assets/run.sh", b"x"), ("assets/shot.png", b"\x89PNG\xff"), ("assets/a/logo.svg", b"<svg/>"),
+                          ("assets/logo.svg", "<svg>\uc124\uba85</svg>".encode()), ("logo.svg", b"<svg/>")):
+            self.assertTrue(pkg.shipped_violations({rel: data}), rel)
+        interface, assets = pkg.openai_parts()
+        extra = dict(assets, **{"assets/extra.svg": b'<svg viewBox="0 0 64 64"/>'})
+        self.assertTrue(any("extra.svg" in e for e in pkg.validate_openai_interface(interface, extra)))
+
+    def test_the_marketplace_holds_no_hangul(self):
+        self.assertEqual(pkg.validate_marketplace(), [])
+        data = json.loads(pkg.MARKETPLACE.read_text(encoding="utf-8"))
+        data["description"] += " \uc124\uba85"
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "marketplace.json"
+            f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            with unittest.mock.patch.object(pkg, "MARKETPLACE", f):
+                self.assertTrue(any("Hangul" in e for e in pkg.validate_marketplace()))
+
+    def test_a_manifest_names_only_skills_that_exist(self):
+        errs = pkg.crossref_violations({".claude-plugin/plugin.json": b'{"description": "See dia-foo and dia-a."}'}, ["dia-a"])
+        self.assertEqual(len(errs), 1, errs)
+        files = pkg.plugin_files(pkg.skill_dirs())
+        zipped = {k: v for k, v in pkg.openai_files(files).items() if k.startswith(".codex-plugin/")}
+        self.assertTrue(zipped)
+        self.assertEqual(pkg.crossref_violations(zipped, list(pkg.SKILL_NAMES)), [])
+
     def test_crossrefs(self):
         files = {"skills/dia-a/SKILL.md": b"use dia-b, then self-refine\nsee https://x/negative-dialectics"}
         errs = pkg.crossref_violations(files, ["dia-a"])
