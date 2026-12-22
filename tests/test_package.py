@@ -219,6 +219,9 @@ class TestRules(unittest.TestCase):
             f.write_text(json.dumps(data), encoding="utf-8")
             with unittest.mock.patch.object(pkg, "MANIFEST", f):
                 self.assertTrue(any("keywords" in e for e in pkg.validate_manifest()))
+                for bad in ([], [""], "reasoning", [1]):
+                    f.write_text(json.dumps(dict(data, keywords=bad)), encoding="utf-8")
+                    self.assertTrue(any("keywords" in e for e in pkg.validate_manifest()), bad)
         interface, assets = pkg.openai_parts()
         errs = pkg.validate_openai_interface(dict(interface, defaultPrompt=["please review my draft"]), assets)
         self.assertTrue(any("starts with a skill's name" in e for e in errs), errs)
@@ -376,6 +379,10 @@ class TestReleaseCheck(unittest.TestCase):
         self._env = unittest.mock.patch.dict(os.environ, self.ENV)
         self._env.start()
         self.addCleanup(self._env.stop)
+        # Inside a git hook or a linked worktree git exports these, and `git -C <tmp>` would then write this
+        # repository's own refs and index instead of the throwaway one.
+        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"):
+            os.environ.pop(name, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
@@ -437,9 +444,13 @@ class TestReleaseCheck(unittest.TestCase):
         errs = self.errors()
         self.assertEqual(len(errs), 2, errs)
         self.assertTrue(all("only rises" in e for e in errs), errs)
-        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.10"}))   # read as numbers
+        self.write("plugin-manifest.json", json.dumps({"name": "dia", "version": "1.0.10"}))
         self.skill("dia-a", "1.0.10", "body edited\n")
         self.assertEqual(self.errors(), [])
+        self.assertTrue(pkg._lower("1.0.9", "1.0.10"))    # read as numbers, not as text
+        self.assertFalse(pkg._lower("1.0.10", "1.0.9"))
+        self.assertFalse(pkg._lower("10.0.0", "9.9.9"))
+        self.assertFalse(pkg._lower("8.2.0-rc1", "8.2.0"))   # not dotted numbers: not compared
 
     def test_packaging_needs_the_plugin_version_only(self):
         self.write("packaging/plugin-README.md", "readme changed\n")
@@ -507,6 +518,9 @@ class TestReadmeTranslations(unittest.TestCase):
     def test_translations_mirror_english(self):
         en = (ROOT / "README.md").read_text(encoding="utf-8")
         en_heads, en_blocks, en_tables, en_links = self._parse(en)
+        en_anchors = {self._slug(h) for h in re.findall(r"^#{2,6} (.+)$", en, re.M)}
+        for anchor in re.findall(r"\]\(#([^)]+)\)", en):
+            self.assertIn(anchor, en_anchors, f"README.md: dead anchor #{anchor}")
         for lang in self.LANGS:
             path = ROOT / f"README.{lang}.md"
             self.assertTrue(path.is_file(), path)

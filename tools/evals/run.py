@@ -63,7 +63,8 @@ def git(*args, binary=False):
 
 
 def released_tag():
-    tags = [t for t in git("tag", "--list", "v[0-9]*", "--sort=-v:refname").split(NL) if t]
+    tags = [t for t in git("tag", "--list", "v[0-9]*", "--sort=-v:refname").split(NL)
+            if re.fullmatch(r"v[0-9]+(\.[0-9]+)*", t)]   # vX.Y.Z-<suffix> is a pre-release (release.yml)
     if not tags:
         raise cli.Stop("no vX.Y.Z tag in this clone: fetch the tags, or give a revision")
     return tags[0]

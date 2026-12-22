@@ -222,7 +222,8 @@ def evals_home(given=None):
     if not home:
         raise TaskError("set DIA_EVALS to the folder holding tasks/ and results/")
     home = os.path.abspath(home)
-    if home == REPO or home.startswith(REPO.rstrip("\\/") + os.sep):   # tasks and results are never in the repository
+    real, repo = (os.path.normcase(os.path.realpath(p)) for p in (home, REPO))   # a link or another case is no way in
+    if real == repo or real.startswith(repo.rstrip("\\/") + os.sep):   # tasks and results are never in the repository
         raise TaskError("%s is inside the repository: the suite stays outside it (tools/evals/README.md)" % home)
     return home
 

@@ -341,7 +341,7 @@ def grade_trial(folder, task_dir, items, base, tok):
 def trials_of(folder):
     out = []
     for name in os.listdir(folder) if os.path.isdir(folder) else []:
-        m = re.fullmatch(r"trial-(\d+)", name)
+        m = re.fullmatch(r"trial-([0-9]+)", name)
         if m and os.path.isfile(os.path.join(folder, name, "record.json")):
             out.append((int(m.group(1)), os.path.join(folder, name)))
     return sorted(out)

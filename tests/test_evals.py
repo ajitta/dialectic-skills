@@ -125,6 +125,14 @@ class Stream(unittest.TestCase):
         self.assertEqual(cli.events_of(raw.replace(NL, "\r\n") + "not json" + NL), events)
 
 
+class Released(unittest.TestCase):
+    def test_a_pre_release_tag_is_not_the_released_text(self):
+        with mock.patch.object(run, "git", lambda *a, **k: "v8.2.0-rc1\nv8.2.0\nv8.1.0\nvnext"):
+            self.assertEqual(run.released_tag(), "v8.2.0")
+        with mock.patch.object(run, "git", lambda *a, **k: "v8.2.0-rc1"), self.assertRaises(cli.Stop):
+            run.released_tag()
+
+
 class Claim(unittest.TestCase):
     def test_a_new_trial_is_numbered_past_the_highest_and_never_into_a_gap(self):
         with tempfile.TemporaryDirectory() as d:
@@ -171,7 +179,7 @@ class Token(unittest.TestCase):
                 "accessToken": "sk-ant-oat01-" + "a" * 20, "refreshToken": "sk-ant-ort01-" + "b" * 20,
                 "expiresAt": 1, "scopes": ["user:inference"]}}), encoding="utf-8")
             with mock.patch.object(os.path, "expanduser", lambda p: p.replace("~", d)), \
-                    mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}):
+                    mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "", "DIA_EVALS_CLI": ""}):   # the real CLI's path
                 secrets = cli.login_secrets()
             self.assertEqual(secrets, ["sk-ant-oat01-" + "a" * 20, "sk-ant-ort01-" + "b" * 20])
             out = os.path.join(d, "trial")
@@ -407,7 +415,8 @@ class Graders(unittest.TestCase):
         self.assertEqual(graders.quoted_spans('an attribute x="not a quote of anything" stays out'), [])
         long = "The budget is capped at 40,000 for the first year"
         for odd in ('A mark " alone, then "%s".', '"Hi" he wrote; a mark " then "%s".',
-                    'He wrote "the "%s" are part" of it.', 'He said "" and then "%s".'):
+                    'He wrote "the "%s" are part" of it.', 'He said "" and then "%s".',
+                    '"No."\u2014and then "%s".', '"No." and then\u2014"%s".'):   # each end of the span, alone
             self.assertEqual(graders.quoted_spans(odd % long), [long], odd)   # an unpaired or nested mark
 
     def test_figures_match_calls_the_tasks_key(self):
@@ -538,7 +547,10 @@ class _Suite(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.head = run.git("rev-parse", "HEAD")
+        try:
+            cls.head = run.git("rev-parse", "HEAD")
+        except (cli.Stop, OSError) as e:   # a zip download: the runner builds its copy from a git revision
+            raise unittest.SkipTest("no git work tree: %s" % e)
         cls.built = tempfile.mkdtemp()
         cls.build_rec = REAL_BUILD(cls.head, os.path.join(cls.built, "dia"))
         cls.tag = run.resolve("HEAD")[1]
@@ -651,6 +663,15 @@ class DryRun(_Suite):
             with self.assertRaises(tasks.TaskError):
                 tasks.evals_home(inside)
         self.assertEqual(tasks.evals_home(self.d), os.path.abspath(self.d))
+        self.assertEqual(tasks.evals_home(cli.REPO + "-evals"), cli.REPO + "-evals")   # a sibling folder is outside
+        link = os.path.join(self.d, "link")
+        try:
+            os.symlink(os.path.join(cli.REPO, "tests"), link)
+        except (OSError, NotImplementedError):
+            link = None   # Windows without the right to make links
+        if link:
+            with self.assertRaises(tasks.TaskError):
+                tasks.evals_home(link)
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--evals", cli.REPO)
         self.assertEqual(code, 2, out)
         self.assertIn("inside the repository", out)
@@ -2019,8 +2040,9 @@ class Redaction(unittest.TestCase):
 
 class NotInTheRepository(unittest.TestCase):
     """tools/evals/README.md, "Never in the repository": the suite's files are tracked only as the synthetic fixtures."""
-    NAMES = re.compile(r"(^|/)(task\.md|task\.yaml|persona\.md|key\.py|assertions\.(yaml|yml|json)|record\.json|"
-                       r"probe\.json|dialogue\.md|build\.json|grades[^/]*\.json|turn-\d+\.jsonl)$")
+    NAMES = re.compile(r"(^|/)(tasks/dia[^/]*/[^/]+|trial-[0-9]+)/"   # a task's folder, a trial's folder
+                       r"|(^|/)(persona\.md|assertions\.(yaml|yml|json)|record\.json|dialogue\.md|blocked\.log|"
+                       r"grades[^/]*\.json|turn-[0-9]+\.(jsonl|stderr\.txt))$")
 
     def test_no_file_of_the_suite_is_tracked_outside_the_fixtures(self):
         try:
@@ -2031,10 +2053,13 @@ class NotInTheRepository(unittest.TestCase):
             self.skipTest("not a git work tree")
         tracked = [p for p in out.stdout.decode("utf-8").split("\0") if p]
         self.assertTrue(tracked)
-        stray = [p for p in tracked if self.NAMES.search(p) and not p.startswith("tests/fixtures/evals/")
-                 and not p.startswith("upstream/")]
-        self.assertEqual(stray, [])
-        self.assertTrue(self.NAMES.search("x/results/dia-a/t/8.1.0/trial-1/grades-2026-12-21.json"))
+        stray = [p for p in tracked if self.NAMES.search(p) and not p.startswith("tests/fixtures/evals/")]
+        self.assertEqual(stray, [], "a file of the eval suite is tracked (tools/evals/README.md, Never in the repository)")
+        for p in ("x/results/dia-a/t/8.1.0/trial-1/grades-2026-12-21.json", "evals/tasks/dia-a/t/material/data.csv",
+                  "evals/tasks/dia-a/t/key.py", "r/trial-3/work/out.txt", "r/trial-3/turn-1.stderr.txt", "assertions.yml"):
+            self.assertTrue(self.NAMES.search(p), p)
+        for p in ("docs/task.md", "site/build.json", "tools/evals/tasks.py", "skills/dia-x/references/key.py"):
+            self.assertFalse(self.NAMES.search(p), p)
 
 
 class NotShipped(unittest.TestCase):

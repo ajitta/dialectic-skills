@@ -50,9 +50,9 @@ Code graders (`graders.py`): `no_request_echo(min_words)`, `files_changed(expect
 
 ```bash
 export DIA_EVALS=<the suite folder>                       # tasks/ and results/
-export DIA_EVALS_ROOT=C:/dia-w                              # neutral, outside the home folder and the repository (the default on Windows)
+export DIA_EVALS_ROOT=C:/dia-w                              # neutral, outside the home folder and the repository (the default on Windows; <tmp>/dia-w elsewhere)
 
-python tools/evals/run.py dia-skopos launch --text released --trials 2   # the newest vX.Y.Z tag
+python tools/evals/run.py dia-skopos launch --text released --trials 2   # the newest vX.Y.Z tag (a vX.Y.Z-<suffix> pre-release is not one)
 python tools/evals/run.py dia-skopos launch --text my-branch --trials 2   # any git revision
 python tools/evals/run.py dia-skopos launch --no-skill                   # the ablation: no plugin, the name taken off
 python tools/evals/grade.py dia-skopos launch 8.1.0-1a2b3c4
@@ -92,7 +92,7 @@ It is recorded under `boundary` in `probe.json`, and the Bash toolsets are gated
 
 `run.py` takes `--label` to name the results folder and `--max-cost` to start no trial past a sum. A text must be committed to be run. The copy is built from the revision's `skills/`, `packaging/` and `plugin-manifest.json` through `tools/package.py`'s `plugin_files()`, so an unreleased branch needs no regeneration. The build record notes when the `plugins/dia/` committed at that revision differs from its source.
 
-`run.py` exits 1 when a trial is void, and 2 when nothing could be run or the batch was stopped. What stops a batch is given where it arises below (a private path or a secret in a turn, a link in the root, a copy that no longer matches its mark, a grant that cannot be removed); a batch also stops when a trial ran on another CLI version than the probe's and trials remain, since each would be void. `grade.py` takes `--regrade` (below) and `--trial N` for one trial, and exits 1 when a trial is left ungraded. `report.py` compares with the newest tag's stored trials, or with the label `--released LABEL` names, and exits 0 when the gate passes, 1 when it fails, and 3 when it is flagged or cannot decide.
+`run.py` exits 1 when a trial is void, and 2 when nothing could be run or the batch was stopped. What stops a batch is given where it arises in this file (a private path or a secret in a turn, a link in the root, a copy that no longer matches its mark, a grant that cannot be removed); a batch also stops when a trial ran on another CLI version than the probe's and trials remain, since each would be void. `grade.py` takes `--regrade` (below) and `--trial N` for one trial, and exits 1 when a trial is left ungraded. `report.py` compares with the newest tag's stored trials, or with the label `--released LABEL` names, and exits 0 when the gate passes, 1 when it fails, and 3 when it is flagged or cannot decide.
 
 On a release, the new text's gate trials become the stored baseline: rename their folder to the tag's label. Its `build.json` must hold the tag's digest, which a run with `--text released` checks.
 
@@ -137,4 +137,4 @@ An unknown verdict is read both ways. Where the two readings decide differently,
 
 ## Offline
 
-`DIA_EVALS_CLI` set to a fake CLI (a `.py` file is run with this Python) replaces `claude` everywhere, and no token is read. `python -m unittest tests.test_evals -v` runs the whole runner against `tests/fixtures/evals/fake_claude.py`.
+`DIA_EVALS_CLI` set to a fake CLI (a `.py` file is run with this Python) replaces `claude` everywhere, and no token is read. `python -m unittest tests.test_evals -v` runs the whole runner against `tests/fixtures/evals/fake_claude.py`. To run the commands by hand against it, copy `tests/fixtures/evals/tasks/` to a folder outside the repository and name that folder as `$DIA_EVALS` (or with `--evals`, which each command takes): the fixtures' own folder is refused, being inside the repository.
