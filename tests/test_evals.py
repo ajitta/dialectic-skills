@@ -890,7 +890,7 @@ class EvidenceGate(_Suite):
         self.assertNotEqual(new, text)
         path.write_text(new, encoding="utf-8")
 
-    def test_quote_from_runs_keeps_a_command_that_ran_and_not_a_read_or_a_text_written(self):
+    def test_quote_from_runs_keeps_a_shell_call_and_not_a_read_or_write_call(self):
         self.s3_quotes_from("runs")
         line = "The launch is on December 23"   # it stands in the material, and no reply says it
         cases = [([("Read", {"file_path": "notes.md"}, line)], "unknown", "tool result"),
@@ -902,6 +902,12 @@ class EvidenceGate(_Suite):
         for n, (pairs, verdict, place) in enumerate(cases, 1):
             s3 = self.grade_one(self.trial_for_grading(n=n, pairs=pairs), FAKE_GRADER_QUOTE=line)["grades"]["S3"]
             self.assertEqual((s3["verdict"], s3["quote_in"]), (verdict, place), pairs)
+
+    def test_the_runs_place_reaches_no_assertion_that_does_not_name_it(self):
+        # a passage that runs from a command into its output stands in no other part
+        d = self.trial_for_grading(pairs=[("Bash", {"command": "wc -l notes.md"}, "12 notes.md")])
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE='notes.md"} 12 notes.md')["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["by"]), ("unknown", "model, quote not found"))
 
     def test_quote_from_user_keeps_the_users_words_only(self):
         line = "The launch is on December 23"

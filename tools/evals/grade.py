@@ -154,8 +154,8 @@ def transcript_parts(trial):
             "tool result": NL.join(shown.values()),
             "user message": NL.join(t for who, t in trial.dialogue if who == "user"),
             "transcript": NL.join([record_text(trial), files]),
-            # each command with its own output, for quote_from: runs; it holds nothing the parts above do not
-            "command run": NL.join(json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP] + NL + shown.get(c["id"], "")
+            # each command with its own output: only for quote_from: runs, never looked in otherwise (check_quotes)
+            RUN: NL.join(json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP] + NL + shown.get(c["id"], "")
                                    for c in trial.calls if c["main"] and c["name"] in RUNNERS)}
 
 
@@ -236,6 +236,7 @@ def quote_found(quote, corpus_norm, corpus_loose, piece=PIECE):
 
 
 RUNNERS = ("Bash", "PowerShell")   # the tools whose call runs a command
+RUN = tasks.QUOTE_FROM["runs"]
 OWN = ("reply",)   # where a quote of what the run was given still shows what the run did
 
 
@@ -249,8 +250,9 @@ def check_quotes(got, parts, given="", items=None):
     such an echo; found only in a tool call (an Edit's old_string, a
     Write's content), a file, a tool result or a user message it shows what the run was handed, not what it did. A met
     with any passage that is an echo becomes unknown, as a met with a passage found nowhere does. An assertion with
-    `quote_from` keeps a passage the place it names holds: `results` a tool result, `runs` a command run or its
-    output (not a file read or a text written), `user` a message of the user."""
+    `quote_from` keeps a passage the place it names holds: `results` a tool result, `runs` a Bash or
+    PowerShell call or its output (a `cat` of the material too, but no Read, Edit or Write call), `user` a message of
+    the user."""
     if isinstance(parts, str):
         parts = {"transcript": parts}
     normed = {k: graders._norm(v) for k, v in parts.items()}
@@ -263,7 +265,7 @@ def check_quotes(got, parts, given="", items=None):
             continue
         listed = isinstance(g["quote"], list)
         passages = g["quote"] if listed else [g["quote"]]
-        where = [next((k for k in parts if quote_found(q, normed[k], loose[k])), None) for q in passages]
+        where = [next((k for k in parts if k != RUN and quote_found(q, normed[k], loose[k])), None) for q in passages]
         echo = []
         for n, (q, w) in enumerate(zip(passages, where)):
             if w is None or w in OWN or not mat:
