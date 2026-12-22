@@ -307,7 +307,7 @@ Easings are custom out-curves (ease-out cubic-bezier(0.22, 1, 0.36, 1), expo cub
 - **Do** set `--focus` on any new dark surface so the focus outline contrasts with its ground.
 - **Do** wrap every animation in `prefers-reduced-motion: no-preference` and keep content visible without JavaScript.
 - **Do** credit every picture and clip in the footer and in `site/assets/img/credits.json`, with source and licence.
-- **Do** use relative asset URLs only (`assets/...`); the page is served from a subpath on GitHub Pages.
+- **Do** use relative asset URLs only (`assets/...`); the page is served from a subpath on GitHub Pages. The canonical link and the social-card tags (`og:url`, `og:image`, `twitter:image`) are absolute, as those must be.
 - **Do** show real, shortened sessions and state that they are shortened and that wording will differ.
 
 ### Don't:

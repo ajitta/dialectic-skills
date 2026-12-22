@@ -34,7 +34,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 
 ## Positioning
 
-- Instructions only: Markdown, YAML and JSON, no scripts, hooks or servers. The plugin installs on
+- Instructions only: Markdown, YAML and JSON (and two listing images in the ChatGPT zip), no scripts, hooks or servers. The plugin installs on
   Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT.
 - Each skill is a function: one purpose, worked from what it is handed, one thing returned.
 - Each skill leaves the decision with the user; `dia-elenchus` often ends in aporia, which the page
@@ -59,7 +59,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 
 - The plugin version is in `plugin-manifest.json`. License MIT. The page is published only from `main`.
 - The project page lives at `https://ajitta.github.io/dialectic-skills/` and is plain static
-  HTML/CSS/JS in `site/`; all asset URLs must be relative. **(stack observed in the repository)**
+  HTML/CSS/JS in `site/`; asset URLs are relative, and only the canonical, social-card and sitemap URLs are absolute. **(stack observed in the repository)**
 - Undecided: whether the page should ever carry translated versions (the README has a Korean
   translation; the page is English only and links to it). **(open)**
 
