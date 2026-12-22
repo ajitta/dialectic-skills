@@ -13,7 +13,7 @@ Where the truth is, in order of precedence:
 3. `docs/spec.md` holds the design in force (§3) and the package rules (§4 names, §6 language, §7 package format, §8 layout). Where it disagrees with 1 or 2, the skill or the code holds and the spec is corrected.
 4. `docs/handoff.md` holds the current state and what is open.
 
-Every document here says what holds now. The reason for a change goes in its commit and pull request; the records of trials (transcripts, grades, reports) stay outside the repository, in the batch folder or the eval suite, and a document here gives a count only with the path of its report. Those folders and the records of the owner's use are on his computer (`C:/Users/ajitta/work/dia-probes/`): a session that cannot read them says so, and neither plans nor judges a change to a skill text on what it could not read. Older texts and records are in git and are not instructions.
+Every document here says what holds now. The reason for a change goes in its commit and pull request; the records of trials (transcripts, grades, reports) stay outside the repository, in the batch folder or the eval suite, and the handoff gives a count with the path of its report. Those folders (`C:/Users/ajitta/work/dia-probes/`) and the records of the owner's use are on his computer: a session that cannot read them says so, and neither plans nor judges a change to a skill text on what it could not read. Older texts and records are in git and are not instructions.
 
 ## What to read first
 
@@ -47,9 +47,9 @@ The tools use the standard library only; the tests use PyYAML when it is install
 - The shipped package (`plugins/dia/` and the OpenAI zip in `releases/`) is instructions only: Markdown, YAML, JSON and the listing images. No scripts, hooks, binaries, MCP or LSP config.
 - No Hangul in `skills/`, `packaging/`, the manifests or `plugins/`. `tools/package.py` allows it only under `skills/<skill>/references/ko/`, which no skill uses now. The exceptions are `README.ko.md` and, in `docs/`, the owner's own words.
 - When `README.md` changes, change `README.ko.md` in the same commit; `tests/test_package.py` checks that it keeps the same structure.
-- The table of contracts lives in `skills/dia/SKILL.md`, and `packaging/plugin-README.md` carries the same lines; a test holds them equal.
+- The table of contracts lives in `skills/dia/SKILL.md`; `packaging/plugin-README.md` carries the same lines and `README.md` carries them said to the reader ("you" for "the user"). Tests hold the three equal.
 - `plugins/dia/` and `releases/` are generated from `skills/`, `plugin-manifest.json` and `packaging/`. Edit the source, then regenerate; never edit generated output by hand.
-- A change to any shipped file (a skill file or `packaging/`) needs a new plugin `version` in `plugin-manifest.json`, and a changed skill also needs a new `metadata.version`.
+- A change to any shipped file (a skill file or `packaging/`) needs a higher plugin `version` in `plugin-manifest.json`, and a changed skill also needs a higher `metadata.version`.
 - `tools/package.py --check` holds the rule above against `git merge-base HEAD origin/main`; the build only warns, so a branch bumps once and can be rebuilt after it. Trials load a copy that `tools/evals/run.py` builds from a committed revision, so commit a text before it is tried.
 - Text files use LF line endings (`.gitattributes`). On Windows, write files with LF explicitly.
 
