@@ -84,7 +84,9 @@ install on the visitor's surface and a first skill started. **(success definitio
    **(inferred)**
 2. Show real output, not adjectives: a shortened real session beats a description of one.
    **(inferred)**
-3. Exactness over reach: commands, names and surfaces must match the README word for word.
+3. Exactness over reach: a command, a name or a surface that the README gives is given in the README's
+   words. What the page adds to it (the Codex update and list commands, the skills-folder route, the Git
+   URL, workspace installs) is checked at that surface's own documentation before it goes on the page.
 4. Works anywhere, needs nothing: no setup beyond the install route for the surface in use.
 
 ## Accessibility & Inclusion
