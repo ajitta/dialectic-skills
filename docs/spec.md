@@ -19,7 +19,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 
 1. **A skill is a function.** Each of the thirteen opens with its purpose and is written in one order: what it is for, what it works from, what it does, what it returns. It names no other dia skill, hands nothing over and reads no other skill's state. Given the same input, it does the same thing wherever it is called. "No hidden state" binds the writer, not the model: the text assumes nothing that exists in only one place, and the model uses every piece of context it has.
 2. **Input is the source itself.** What a skill works from is stated as sources: the target's own text, the user's own words, the files and data. No skill carries sentences that validate its input, because a skill can catch only a hole it can see, and the costly hole (a summary in place of the original) cannot be seen from inside. Holes are closed on the calling side, by `dia`.
-3. **Written from the purpose.** A text is written from its skill's purpose at the level of judgment the engine has, not grown case by case. No text holds protection of files, data or accounts; limits on sending or installing; paragraphs for a particular caller; or a skill starting agents or second runs of its own. What was taken out on these grounds stays out (`docs/authoring/frame.md`, "Not to be proposed again"). Labelled parts and fixed forms are judged by `docs/authoring/frame.md`, conditions 7 and 9. A fault a run shows is changed at its cause in the design, or left and reported; it is never met with a sentence for its case.
+3. **Written from the purpose.** A text is written from its skill's purpose at the level of judgment the engine has, not grown case by case. No text holds protection of files, data or accounts; limits on sending or installing; paragraphs for a particular caller; or a skill starting agents or second runs of its own. What was taken out on these grounds stays out (`docs/authoring/frame.md`, "Not to be proposed again without new evidence"). Labelled parts and fixed forms are judged by `docs/authoring/frame.md`, conditions 7 and 9. A fault a run shows is changed at its cause in the design, or left and reported; it is never met with a sentence for its case.
 4. **Invocation is the description's gate.** `disable-model-invocation` and `allow_implicit_invocation: false` are not used, because a session that no longer knows what a skill needs cannot hand a hidden skill to an agent. Every description is one line of what the skill does, then the gate (§7.2).
 5. **`dia` is the one skill that calls.** It holds the contract of each of the thirteen (what to hand it, what it returns, whether it needs someone who answers), the rules for handing work to an agent, and one procedure: the critics the user names, or three chosen by where the target could be wrong, in independent agents, then dia-adjudicate once in an agent of its own on the reports that come back. A critic that fails a second try is named as missing, to the judge and to the user, and the procedure finishes without it; with no target in hand, `dia` asks for it. Where the user can reply, the judge's respondent is the user: the judge is not told that nobody will answer, and what the user says to its reply goes to it whole. (Told that nobody will answer, the judge holds nothing back from a user who could have answered.) The thirteen do not know `dia`. It is instructions only.
 6. **Skills that hold a dialogue** (dia-skopos, dia-elenchus, dia-quaestio) take their respondent's answers as input, and the respondent may be a person or an agent. A dialogue is continued by calling the skill again with the record so far and the new answer.
@@ -98,7 +98,7 @@ One per skill: `interface.display_name`, `interface.short_description` (25 to 64
 
 ### 7.4 Manifests
 
-- `plugin-manifest.json` is the source of `.claude-plugin/plugin.json`: `name: dia`, `displayName: Dialectic Skills`, `version`, `description`, `author`, `license`, `homepage`, `repository`, and no `skills` key.
+- `plugin-manifest.json` is the source of `.claude-plugin/plugin.json`: `name: dia`, `displayName: Dialectic Skills`, `version`, `description`, `author`, `license`, `homepage`, `repository`, `keywords`, and no `skills` key.
 - The OpenAI manifest exists only in `releases/dialectic-skills-openai.zip`, generated from `plugin-manifest.json` and `packaging/openai/interface.json`.
 - `.claude-plugin/marketplace.json` lists one plugin: `dia` with source `./plugins/dia`. Its `renames` map sets a retired companion plugin (`dia-panel`) to `null`, and `forceRemoveDeletedPlugins` is true, which is how a marketplace takes a removed plugin off its users' machines ([Host and maintain a marketplace](https://code.claude.com/docs/en/plugins/host-marketplace)).
 
@@ -133,6 +133,8 @@ dialectic-skills/
 ├── upstream/                        read-only provenance, never shipped
 ├── docs/                            this specification, the handoff, authoring/ (how a skill text is written, judged and run), the site's design notes; never shipped
 ├── site/                            project page (GitHub Pages)
+├── .github/workflows/               check.yml (CI), pages.yml (publishes site/), release.yml (a tag attaches the zip)
+├── AGENTS.md, CLAUDE.md             guidance for coding agents
 ├── README.md, README.ko.md
 └── LICENSE
 ```
