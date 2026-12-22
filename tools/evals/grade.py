@@ -2,9 +2,10 @@
 
 usage: python tools/evals/grade.py <skill> <task> <label> [--regrade] [--trial N]
 
-Writes trial-<n>/grades.json: {assertion id: {"verdict": met|missed|unknown, "quote": a string or a list of passages,
-as the grader gave it, "by": code|model, "reason": the model grader's one sentence, "quote_in": where each passage was
-found, "demoted": why the quote check turned its verdict into unknown}}. A trial already graded is skipped, or with
+Writes trial-<n>/grades.json: {"grades": {assertion id: {"verdict": met|missed|unknown, "quote": a string or a list of
+passages, as the grader gave it, "by": code|model, "reason": the model grader's one sentence, "quote_in": where each
+passage was found, "demoted": why the quote check turned its verdict into unknown}}, and the grader's model, effort,
+cost, calls and the day of the grading}. A trial already graded is skipped, or with
 --regrade graded again after its grades.json is renamed grades-<date>.json (never overwriting one). A void
 trial is not graded. The grader is claude-opus-5-5 at effort high with no plugin and no tools, through cli.ask (so
 DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's

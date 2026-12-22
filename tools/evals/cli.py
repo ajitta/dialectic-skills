@@ -88,7 +88,8 @@ def registry_token():
 
 def token():
     """The token, passed to a trial only as CLAUDE_CODE_OAUTH_TOKEN: DIA_EVALS_TOKEN, else the setup token in
-    HKCU\\Environment. The login file is never read, so no run can refresh or rotate the owner's login."""
+    HKCU\\Environment. The login file is never passed on, so no run can refresh or rotate the owner's login;
+    login_secrets reads its two token values only to look for them in what a trial wrote."""
     if fake_cli():
         return "fake-token"
     tok = os.environ.get("DIA_EVALS_TOKEN") or registry_token()

@@ -16,6 +16,7 @@ ROLE_RE = re.compile(r"^(regression|capability|fault-[0-9a-z-]+)$")
 DATE_RE = re.compile(r"\{today(?:([+-])(\d+))?(?::([^{}]*))?\}")
 TEXT_SUFFIXES = {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".py", ".html", ".js", ".ts", ".tsv", ".xml", ".ini",
                  ".toml", ".cfg", ".sql", ".sh", ".css", ".rst", ".tex", ".log", ""}
+ASSERTION_FILES = ("assertions.yaml", "assertions.yml", "assertions.json")
 DEFAULTS = dict(tools="chat", cap=8, last_word=False, end=[], stop="Let's stop here.", max_turns=100, timeout=1800,
                 add_dir=False)
 
@@ -276,7 +277,7 @@ def persona(path, today):
 
 def assertions(path):
     """assertions.yaml (or .json) as a checked list of dicts."""
-    for name in ("assertions.yaml", "assertions.yml", "assertions.json"):
+    for name in ASSERTION_FILES:
         p = os.path.join(path, name)
         if os.path.isfile(p):
             items = load_yaml(read(p), p) or []
