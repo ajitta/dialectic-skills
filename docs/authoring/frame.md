@@ -33,7 +33,7 @@ They come from runs (`docs/spec.md` §3 item 8).
 
 Each was refuted from the records or decided on purpose. A run on the engine that shows otherwise is new evidence; reading alone is not.
 
-- Bringing back what spec §3 item 3 took out of the texts: dia-skopos's stop before changing what the request does not point to, dia-techne's backup copy of a file, dia-emend's case of no draft, dia-negative's `--target`, dia-adjudicate's second run in a separate agent, dia-regula's review by a sub-agent, dia-warrant's questioning mode, a menu of skills, and the panel's workflows.
+- Bringing back what spec §3 item 3 took out of the texts: dia-skopos's stop before changing what the request does not point to, dia-techne's backup copy of a file, dia-emend's case of no draft, dia-negative's `--target`, dia-adjudicate's second run in a separate agent, dia-regula's review by a subagent, dia-warrant's questioning mode, a menu of skills, and the panel's workflows.
 - Swapping one word for another where they name different concepts: the words in a text change what a model does (one word, "decides" for "settles", changed what a reply held back). `vocabulary.md` keeps such concepts apart.
 - dia-skopos stating success criteria for the work it proposes: review lines that settled the work became limits on it in five runs of five.
 - dia-techne dropping "how soon" (it is when the gain arrives, part of the goal's measure), choosing the way by what can be checked (it deepens a recorded fault), or stating beforehand what the output must hold (no difference in three runs).
@@ -47,7 +47,7 @@ Each was refuted from the records or decided on purpose. A run on the engine tha
 
 Noted from reading, with no fault seen; each waits for a run that shows a fault or a change of the skill it touches.
 
-- dia-techne tells a prompt for another model to carry "the goal, the method of steps 2 to 4 and the check of step 5". Handing over the method scripts the steps, which the essay and dia-regula's own Lead advise against: such a prompt carries the goal, the boundaries, what done is and the check.
+- dia-techne tells a prompt for another model to carry "the goal, the method of steps 2 to 4 and the check of step 5". Handing over the method scripts the steps, which an essay on handing work to a model (Addy Osmani, posted on X, 2026-12-02) and dia-regula's own Lead advise against: such a prompt carries the goal, the boundaries, what done is and the check.
 - dia-techne returns "how and when the user will see whether the goal was reached" but no threshold: what observation, by what measure, would show the work failed and should be dropped.
 - dia-techne makes one thing. Where the criteria are known only on seeing, variants that really differ, with the user's reaction setting the criteria, would change what the skill returns.
 - What "Before it is returned" does by itself has not been measured.
@@ -55,7 +55,7 @@ Noted from reading, with no fault seen; each waits for a run that shows a fault 
 ## How a rewrite is checked
 
 1. Write the draft outside the repository, in the batch folder.
-2. One independent review beside the released text, by a sub-agent given the records and none of the author's reasons, asked the two questions of `runs.md`, "Rules". Take its mends in its words, and have the same reviewer read them again.
+2. One independent review beside the released text, by a subagent given the records and none of the author's reasons, asked the two questions of `runs.md`, "Rules". Take its mends in its words, and have the same reviewer read them again.
 3. One blind reading: a fresh reader given only the text reports each sentence it cannot act on with certainty. The result is a list of forks, not a score. Mend a sentence that reads two ways; leave a request for a default that no text can hold.
 4. The regression gate of `judging.md` on every rewritten skill.
 5. A sentence changed after the gate is reviewed again, and the commit says it was not run.
