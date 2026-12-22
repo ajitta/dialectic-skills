@@ -57,7 +57,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 
 - No trial and no change to a skill text without the owner's approval of a written plan. `docs/authoring/judging.md` says how a skill is judged and what each kind of change must show before it is released.
 - The engine of every trial, grader, reviewer and simulated user is claude-opus-5-5.
-- Merging a new plugin version to `main` delivers it: every marketplace install updates to it. Say so when asking for the merge. The tag is a separate step and only attaches the zip.
+- Merging a new plugin version to `main` delivers it: every marketplace install takes it at its next refresh, and a zip upload does not (spec §7.6). Say so when asking for the merge. The tag is a separate step and only attaches the zip.
 
 ## Review findings
 
