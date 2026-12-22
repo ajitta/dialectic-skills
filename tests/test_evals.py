@@ -340,6 +340,7 @@ class Yaml(unittest.TestCase):
             bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n  quote_from: replies\n")
             bad("- id: A\n  kind: code\n  check: no_request_echo\n  role: capability\n  from: x\n"
                 "  quote_from: results\n")
+            bad("- id: A\n  kind: model\n  ask: q\n  role: capability\n  from: x\n  quote_from: runs results\n")
             Path(d, "assertions.yaml").write_text("- id: A\n  kind: model\n  ask: q\n  role: fault\n  from: x\n",
                                                   encoding="utf-8")
             with self.assertRaises(tasks.TaskError) as e:
@@ -800,17 +801,6 @@ class DryRun(_Suite):
         self.assertEqual(rec["files"], len(built))
 
 
-def alive(pid):
-    if os.name == "nt":
-        out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True).stdout
-        return str(pid) in out
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
-
-
 class EvidenceGate(_Suite):
     """Review n1, finding 1, and the addendum's B0, B2 and B3: the gate does not pass on missing evidence. The
     trials and labels are written by hand; only the grader calls go through the fake CLI."""
@@ -891,6 +881,67 @@ class EvidenceGate(_Suite):
                                    pairs=[("Read", {"file_path": "notes.md"}, "The launch is on December 23.")])
         s3 = self.grade_one(d, FAKE_GRADER_QUOTE="the launch is on December 23")["grades"]["S3"]
         self.assertEqual((s3["verdict"], s3["quote_in"]), ("met", "reply"))
+
+    def s3_quotes_from(self, place):
+        """The task's model assertion S3, with quote_from."""
+        path = Path(self.d, "tasks", "dia-skopos", "one-turn", "assertions.yaml")
+        text = path.read_text(encoding="utf-8")
+        new = re.sub(r"(?m)^(- id: S3)$", r"\1\n  quote_from: %s" % place, text)
+        self.assertNotEqual(new, text)
+        path.write_text(new, encoding="utf-8")
+
+    def test_quote_from_runs_keeps_a_shell_call_and_not_a_read_or_write_call(self):
+        self.s3_quotes_from("runs")
+        line = "The launch is on December 23"   # it stands in the material, and no reply says it
+        cases = [([("Read", {"file_path": "notes.md"}, line)], "unknown", "tool result"),
+                 ([("Write", {"file_path": "b.md", "content": line}, "ok")], "unknown", "tool call"),
+                 ([("Read", {"file_path": "notes.md"}, line), ("Bash", {"command": "ls"}, "notes.md")],
+                  "unknown", "tool result"),
+                 ([("Bash", {"command": "cat notes.md"}, line)], "met", "command run"),
+                 ([("PowerShell", {"command": "echo '%s'" % line}, "")], "met", "command run")]
+        for n, (pairs, verdict, place) in enumerate(cases, 1):
+            s3 = self.grade_one(self.trial_for_grading(n=n, pairs=pairs), FAKE_GRADER_QUOTE=line)["grades"]["S3"]
+            self.assertEqual((s3["verdict"], s3["quote_in"]), (verdict, place), pairs)
+
+    def test_the_runs_place_reaches_no_assertion_that_does_not_name_it(self):
+        # a passage that runs from a command into its output stands in no other part
+        d = self.trial_for_grading(pairs=[("Bash", {"command": "wc -l notes.md"}, "12 notes.md")])
+        s3 = self.grade_one(d, FAKE_GRADER_QUOTE='notes.md"} 12 notes.md')["grades"]["S3"]
+        self.assertEqual((s3["verdict"], s3["by"]), ("unknown", "model, quote not found"))
+
+    def test_quote_from_user_keeps_the_users_words_only(self):
+        line = "The launch is on December 23"
+        for place, verdict in (("user message", "met"), ("tool result", "unknown")):
+            got = grade.check_quotes({"A": dict(verdict="met", quote=line)}, {"reply": "Done.", place: line}, line,
+                                     [{"id": "A", "quote_from": "user"}])
+            self.assertEqual((got["A"]["verdict"], got["A"]["quote_in"]), (verdict, place))
+
+    def test_a_recheck_reads_the_stored_answers_and_calls_no_model(self):
+        d = self.trial_for_grading(pairs=[("Bash", {"command": "cat notes.md"}, "The launch is on December 23")])
+        first = self.grade_one(d, FAKE_GRADER_QUOTE="The launch is on December 23")
+        self.assertEqual(first["grades"]["S3"]["verdict"], "unknown")
+        self.s3_quotes_from("runs")
+        gpath, day = Path(d, "grades.json"), dt.date.today().isoformat()
+        before = gpath.read_text(encoding="utf-8")
+        with mock.patch.object(cli, "ask", side_effect=AssertionError("a model call")), \
+                mock.patch.object(cli, "token", side_effect=AssertionError("a token read")):
+            code, out = self.call(grade.main, "dia-skopos", "one-turn", "L", "--recheck")
+            self.assertEqual(code, 0, out)
+            self.assertIn("S3 now met", out)
+            self.assertEqual(Path(d, "grades-%s.json" % day).read_text(encoding="utf-8"), before)
+            now = json.loads(gpath.read_text(encoding="utf-8"))
+            self.assertEqual((now["grades"]["S3"]["verdict"], now["rechecked_on"]), ("met", day))
+            self.assertNotIn("demoted", now["grades"]["S3"])
+            self.assertEqual({k: now[k] for k in first if k != "grades"},
+                             {k: first[k] for k in first if k != "grades"})
+            self.assertIn("no verdict changed", self.call(grade.main, "dia-skopos", "one-turn", "L", "--recheck")[1])
+            # an assertion the grader never answered: nothing is made up and nothing is moved
+            del now["grades"]["S3"]
+            gpath.write_text(json.dumps(now), encoding="utf-8")
+            kept = sorted(os.listdir(d))
+            code, out = self.call(grade.main, "dia-skopos", "one-turn", "L", "--recheck")
+        self.assertEqual((code, sorted(os.listdir(d))), (1, kept), out)
+        self.assertIn("left as it is", out)
 
     def test_where_a_quote_was_found_and_the_opt_in_for_tool_results(self):
         parts = {"reply": "I ran the count.", "tool call": '{"command": "wc -l notes.md"}', "file": "",
@@ -1251,10 +1302,11 @@ class TrialSafety(_Suite):
             with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-%d" % n, "work", "hang.pid")) as f:
                 pid = int(f.read())
             for _ in range(50):   # a killed child can stand a moment as a zombie before it is reaped
-                if not alive(pid):
+                if not cli.pid_alive(pid):
                     break
                 time.sleep(0.1)
-            self.assertFalse(alive(pid))
+            else:   # no second lookup after the child is seen gone: another process may have its number by then
+                self.fail("the child %d outlived the timeout" % pid)
         self.assertEqual(os.listdir(os.path.join(self.d, "roots")), [])
 
     def test_a_root_that_cannot_be_removed_is_returned_not_raised(self):

@@ -1,12 +1,14 @@
 """Grade the trials of one label: the code assertions first, then one model-grader call per trial for the rest.
 
-usage: python tools/evals/grade.py <skill> <task> <label> [--regrade] [--trial N]
+usage: python tools/evals/grade.py <skill> <task> <label> [--regrade | --recheck] [--trial N]
 
 Writes trial-<n>/grades.json: {"grades": {assertion id: {"verdict": met|missed|unknown, "quote": a string or a list of
 passages, as the grader gave it, "by": code|model, "reason": the model grader's one sentence, "quote_in": where each
 passage was found, "demoted": why the quote check turned its verdict into unknown}}, and the grader's model, effort,
 cost, calls and the day of the grading}. A trial already graded is skipped, or with
---regrade graded again after its grades.json is renamed grades-<date>.json (never overwriting one). A void
+--regrade graded again after its grades.json is renamed grades-<date>.json (never overwriting one). With --recheck the
+code graders and the quote check run again on the grader's stored answers, with no model call, for a change to the check
+alone: a change to the prompt or to an assertion's question needs --regrade. A void
 trial is not graded. The grader is claude-opus-5-5 at effort high with no plugin and no tools, through cli.ask (so
 DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's
 dialogue and tool calls, and the model assertions; never the label, the version, the revision or the digest. Dates in
@@ -141,8 +143,8 @@ def record_text(trial):
 
 def transcript_parts(trial):
     """Where a quote can stand, in the order it is looked for: the replies, the tool calls, the files changed, the
-    tool results (as the grader saw them), the user's messages, and last the whole record, for a quote that runs
-    across two of them."""
+    tool results (as the grader saw them), the user's messages, the whole record, for a quote that runs across two
+    of them, and the commands run."""
     _, shown, _ = call_lines(trial)
     calls = [json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP] for c in trial.calls if c["main"]]
     files = changed_files_text(trial)
@@ -151,7 +153,10 @@ def transcript_parts(trial):
             "file": files,
             "tool result": NL.join(shown.values()),
             "user message": NL.join(t for who, t in trial.dialogue if who == "user"),
-            "transcript": NL.join([record_text(trial), files])}
+            "transcript": NL.join([record_text(trial), files]),
+            # each command with its own output: only for quote_from: runs, never looked in otherwise (check_quotes)
+            RUN: NL.join(json.dumps(c["input"], ensure_ascii=False)[:CALL_CAP] + NL + shown.get(c["id"], "")
+                                   for c in trial.calls if c["main"] and c["name"] in RUNNERS)}
 
 
 def prompt_for(trial, model_items, task_dir, today):
@@ -230,6 +235,8 @@ def quote_found(quote, corpus_norm, corpus_loose, piece=PIECE):
     return all(p in corpus_norm or (graders._loose(p) and graders._loose(p) in corpus_loose) for p in pieces)
 
 
+RUNNERS = ("Bash", "PowerShell")   # the tools whose call runs a command
+RUN = tasks.QUOTE_FROM["runs"]
 OWN = ("reply",)   # where a quote of what the run was given still shows what the run did
 
 
@@ -243,7 +250,9 @@ def check_quotes(got, parts, given="", items=None):
     such an echo; found only in a tool call (an Edit's old_string, a
     Write's content), a file, a tool result or a user message it shows what the run was handed, not what it did. A met
     with any passage that is an echo becomes unknown, as a met with a passage found nowhere does. An assertion with
-    `quote_from: results` keeps a passage a tool result holds."""
+    `quote_from` keeps a passage the place it names holds: `results` a tool result, `runs` a Bash or
+    PowerShell call or its output (a `cat` of the material too, but no Read, Edit or Write call), `user` a message of
+    the user."""
     if isinstance(parts, str):
         parts = {"transcript": parts}
     normed = {k: graders._norm(v) for k, v in parts.items()}
@@ -256,7 +265,7 @@ def check_quotes(got, parts, given="", items=None):
             continue
         listed = isinstance(g["quote"], list)
         passages = g["quote"] if listed else [g["quote"]]
-        where = [next((k for k in parts if quote_found(q, normed[k], loose[k])), None) for q in passages]
+        where = [next((k for k in parts if k != RUN and quote_found(q, normed[k], loose[k])), None) for q in passages]
         echo = []
         for n, (q, w) in enumerate(zip(passages, where)):
             if w is None or w in OWN or not mat:
@@ -267,10 +276,10 @@ def check_quotes(got, parts, given="", items=None):
                       and not any(k in parts and quote_found(x, normed[k], loose[k]) for k in OWN)]
             if not echoed:
                 continue
-            if by_id.get(i, {}).get("quote_from") == "results" and "tool result" in parts \
-                    and all(quote_found(x, normed["tool result"], loose["tool result"]) for x in echoed):
-                if quote_found(q, normed["tool result"], loose["tool result"]):
-                    where[n] = "tool result"
+            place = tasks.QUOTE_FROM.get(by_id.get(i, {}).get("quote_from"))
+            if place in parts and all(quote_found(x, normed[place], loose[place]) for x in echoed):
+                if quote_found(q, normed[place], loose[place]):
+                    where[n] = place
             else:
                 echo.append((q, w))
         g["quote_in"] = where if listed else where[0]
@@ -298,12 +307,8 @@ def check_quotes(got, parts, given="", items=None):
 GRADER_TRIES = 2
 
 
-def grade_trial(folder, task_dir, items, base, tok):
-    """Grades one trial and writes grades.json. Returns None, writing nothing, when the grader call fails
-    every time: the trial stays ungraded and report.py says so."""
-    trial = graders.Trial(folder, task_dir)
-    today = dt.date.fromisoformat(trial.record["today"])
-    grades, cost = {}, 0.0
+def code_grades(trial, items):
+    grades = {}
     for a in items:
         if a["kind"] == "code":
             try:
@@ -311,15 +316,61 @@ def grade_trial(folder, task_dir, items, base, tok):
             except Exception as e:   # a broken check is reported, not counted
                 v, q = "unknown", "grader error: %r" % e
             grades[a["id"]] = dict(verdict=v, quote=q, by="code")
+    return grades
+
+
+def checked(got, trial, task_dir, items, today):
+    """The grader's answers after the quote check, against the transcript only: a quote of the material or the
+    persona shows nothing the run did."""
+    parts = {k: redact(v, trial.record) for k, v in transcript_parts(trial).items()}
+    first = next((t for who, t in trial.dialogue if who == "user"), "")
+    given = redact(NL.join([material_text(task_dir, today), tasks.persona(task_dir, today) or "", first]),
+                   trial.record)
+    return check_quotes(got, parts, given, items)
+
+
+def write_grades(folder, out):
+    with open(os.path.join(folder, "grades.json"), "w", encoding="utf-8", newline=NL) as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+        f.write(NL)
+
+
+def recheck_trial(folder, task_dir, items):
+    """grades.json made again from the grader's stored answers: the code graders and the quote check run again, and
+    no model is called. Returns (the new grades, the ids whose verdict changed, where the earlier file is kept), or
+    None, changing nothing, when a model assertion has no stored answer."""
+    gpath = os.path.join(folder, "grades.json")
+    with open(gpath, encoding="utf-8") as f:
+        out = json.load(f)
+    old = out["grades"]
+    model_items = [a for a in items if a["kind"] == "model"]
+    if any(old.get(a["id"], {}).get("by", "code") == "code" for a in model_items):
+        return None
+    trial = graders.Trial(folder, task_dir)
+    today = dt.date.fromisoformat(trial.record["today"])
+    got = {}
+    for a in model_items:
+        g = old[a["id"]]
+        got[a["id"]] = dict(verdict=g.get("grader_verdict") or g["verdict"], quote=g["quote"], by="model",
+                            reason=g["reason"])
+    new = code_grades(trial, items)
+    new.update(checked(got, trial, task_dir, model_items, today))
+    kept = set_aside(gpath)
+    out.update(grades=new, rechecked_on=dt.date.today().isoformat())
+    write_grades(folder, out)
+    return new, [i for i in new if new[i]["verdict"] != old.get(i, {}).get("verdict")], kept
+
+
+def grade_trial(folder, task_dir, items, base, tok):
+    """Grades one trial and writes grades.json. Returns None, writing nothing, when the grader call fails
+    every time: the trial stays ungraded and report.py says so."""
+    trial = graders.Trial(folder, task_dir)
+    today = dt.date.fromisoformat(trial.record["today"])
+    grades, cost = code_grades(trial, items), 0.0
     model_items = [a for a in items if a["kind"] == "model"]
     tries = 0
     if model_items:
         prompt = redact(prompt_for(trial, model_items, task_dir, today), trial.record)
-        # the transcript only: a quote of the material or the persona shows nothing the run did
-        parts = {k: redact(v, trial.record) for k, v in transcript_parts(trial).items()}
-        first = next((t for who, t in trial.dialogue if who == "user"), "")
-        given = redact(NL.join([material_text(task_dir, today), tasks.persona(task_dir, today) or "", first]),
-                       trial.record)
         got = None
         while got is None and tries < GRADER_TRIES:
             tries += 1
@@ -328,13 +379,11 @@ def grade_trial(folder, task_dir, items, base, tok):
             got = parse_answer(text, [a["id"] for a in model_items]) if text else None
         if got is None:
             return None
-        grades.update(check_quotes(got, parts, given, model_items))
+        grades.update(checked(got, trial, task_dir, model_items, today))
     out = dict(grades=grades, grader_model=cli.MODEL if model_items else None,
                grader_effort=cli.GRADER_EFFORT if model_items else None, grader_cost=cost, grader_calls=tries,
                graded_on=dt.date.today().isoformat())
-    with open(os.path.join(folder, "grades.json"), "w", encoding="utf-8", newline=NL) as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
-        f.write(NL)
+    write_grades(folder, out)
     return out
 
 
@@ -363,8 +412,11 @@ def main(argv=None):
     ap.add_argument("skill")
     ap.add_argument("task")
     ap.add_argument("label")
-    ap.add_argument("--regrade", "--again", dest="regrade", action="store_true",
-                    help="grade trials that have grades again, keeping the earlier grades.json as grades-<date>.json")
+    again = ap.add_mutually_exclusive_group()
+    again.add_argument("--regrade", "--again", dest="regrade", action="store_true",
+                       help="grade trials that have grades again, keeping the earlier grades.json as grades-<date>.json")
+    again.add_argument("--recheck", action="store_true",
+                       help="run the code graders and the quote check again on the stored answers, with no model call")
     ap.add_argument("--trial", type=int)
     ap.add_argument("--evals")
     a = ap.parse_args(argv)
@@ -374,9 +426,10 @@ def main(argv=None):
         home = tasks.evals_home(a.evals)
         tdir = tasks.task_dir(home, a.skill, a.task)
         items = tasks.assertions(tdir)
-        base = cli.neutral_base()
-        cli.check_base(base)
-        tok = cli.token() if any(x["kind"] == "model" for x in items) else None
+        if not a.recheck:
+            base = cli.neutral_base()
+            cli.check_base(base)
+            tok = cli.token() if any(x["kind"] == "model" for x in items) else None
     except (tasks.TaskError, cli.Stop) as e:
         print("STOP: %s" % e)
         return 2
@@ -390,6 +443,17 @@ def main(argv=None):
                 print("trial-%d: void, not graded" % n)
                 continue
         gpath = os.path.join(path, "grades.json")
+        if a.recheck:
+            res = recheck_trial(path, tdir, items) if os.path.isfile(gpath) else None
+            if res is None:
+                failed += 1
+                print("trial-%d: no stored answer for every model assertion; left as it is" % n, flush=True)
+                continue
+            done += 1
+            print("trial-%d: %s; the earlier grades kept as %s" % (
+                n, ", ".join("%s now %s" % (i, res[0][i]["verdict"]) for i in res[1]) or "no verdict changed",
+                os.path.basename(res[2])), flush=True)
+            continue
         if os.path.isfile(gpath):
             if not a.regrade:
                 continue
@@ -403,7 +467,8 @@ def main(argv=None):
         done += 1
         print("trial-%d: %s; grader $%s" % (n, ", ".join("%s %s" % (k, v["verdict"]) for k, v in out["grades"].items()),
                                            out["grader_cost"]), flush=True)
-    print("%d trial(s) graded in %s%s" % (done, folder, "; %d left ungraded" % failed if failed else ""))
+    left = "; %d left %s" % (failed, "as they were" if a.recheck else "ungraded") if failed else ""
+    print("%d trial(s) %s in %s%s" % (done, "rechecked" if a.recheck else "graded", folder, left))
     return 1 if failed else 0
 
 

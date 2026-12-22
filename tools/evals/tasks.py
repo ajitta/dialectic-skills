@@ -281,6 +281,10 @@ def persona(path, today):
     return resolve_dates(read(p), today).strip() if os.path.isfile(p) else None
 
 
+# quote_from: where an assertion's evidence stands, and the part of the transcript that holds it (grade.py)
+QUOTE_FROM = {"results": "tool result", "runs": "command run", "user": "user message"}
+
+
 def assertions(path):
     """assertions.yaml (or .json) as a checked list of dicts."""
     for name in ASSERTION_FILES:
@@ -313,8 +317,8 @@ def assertions(path):
         if a.get("role") and not ROLE_RE.match(str(a["role"])):
             problems.append(where + ": role must be regression, capability or fault-<n> (a fault-<n> assertion is "
                                     "written so that a miss is an instance of the fault)")
-        if "quote_from" in a and (a.get("kind") != "model" or a["quote_from"] != "results"):
-            problems.append(where + ": quote_from may only be results, on a model assertion")
+        if "quote_from" in a and (a.get("kind") != "model" or a["quote_from"] not in QUOTE_FROM):
+            problems.append(where + ": quote_from may only be %s, on a model assertion" % " or ".join(QUOTE_FROM))
         a["id"] = str(a.get("id"))
     if problems:
         raise TaskError("; ".join(problems))
