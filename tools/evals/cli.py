@@ -1086,7 +1086,7 @@ def ask(prompt, effort, base, tok, timeout=900):
 
 def events_of(text):
     out = []
-    for line in text.splitlines():
+    for line in text.split(NL):   # not splitlines(): U+2028, U+2029 and U+0085 stand raw inside a JSON string
         try:
             e = json.loads(line)
         except ValueError:

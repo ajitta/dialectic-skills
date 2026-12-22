@@ -95,7 +95,9 @@ def _loose(s):
     return re.sub(r"[\W_]+", "", s)
 
 
-QUOTE_PATS = [re.compile("\u201c([^\u201c\u201d]{8,600})\u201d"), re.compile(r'(?<![\w=])"([^"\n]{8,600})"'),
+# A straight quote is paired with the next one on its line whatever stands between them, and the length is tested
+# afterwards: tested inside the pattern, the closing mark of a short quote ("No.") opens a span of the prose after it.
+QUOTE_PATS = [re.compile("\u201c([^\u201c\u201d]{8,600})\u201d"), re.compile(r'(?<![\w=])"([^"\n]*)"'),
               re.compile("\u2018([^\u2018\u2019]{8,600})\u2019")]
 CUT = re.compile(r"\.{3,}|\u2026+|\[\s*\u2026?\s*\]")
 
@@ -110,7 +112,7 @@ def quoted_spans(text, min_chars=15):
             found.append(" ".join(block))
             block = []
     for p in QUOTE_PATS:
-        found += [m.group(1) for m in p.finditer(text)]
+        found += [m.group(1) for m in p.finditer(text) if 8 <= len(m.group(1)) <= 600]
     out = []
     for q in found:
         q = q.strip()

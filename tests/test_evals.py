@@ -117,6 +117,26 @@ class Isolation(unittest.TestCase):
         self.assertNotIn("--plugin-dir", cli.engine_cmd("x", None, "chat"))
 
 
+class Stream(unittest.TestCase):
+    def test_an_event_holding_a_unicode_line_separator_is_read_whole(self):
+        events = [{"type": "user", "text": "a\u2028b"}, {"type": "result", "result": "c\u2029d\x85e"}]
+        raw = NL.join(json.dumps(e, ensure_ascii=False) for e in events) + NL   # as the CLI writes them: raw
+        self.assertEqual(cli.events_of(raw), events)
+        self.assertEqual(cli.events_of(raw.replace(NL, "\r\n") + "not json" + NL), events)
+
+
+class Claim(unittest.TestCase):
+    def test_a_new_trial_is_numbered_past_the_highest_and_never_into_a_gap(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "label")
+            self.assertEqual([run.claim(folder)[0] for _ in range(3)], [1, 2, 3])
+            shutil.rmtree(os.path.join(folder, "trial-2"))   # a trial left out of the results by hand
+            Path(folder, "build.json").write_text("{}", encoding="utf-8")
+            os.makedirs(os.path.join(folder, "trial-x"))
+            n, path = run.claim(folder)
+            self.assertEqual((n, os.path.isdir(path)), (4, True))
+
+
 class Token(unittest.TestCase):
     def test_the_token_comes_from_the_environment_or_the_registry_and_never_the_login_file(self):
         real_open = open
@@ -274,6 +294,21 @@ class Yaml(unittest.TestCase):
         with self.assertRaises(tasks.TaskError):
             tasks.load_yaml("a: 1\na: 2\n")
 
+    def test_a_setting_of_the_wrong_type_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            for body in ("last_word: False\n", "add_dir: no\n", 'cap: "4"\n', "cap: true\n", "stop: 3\n",
+                         "end: 3\n", "end: [1]\n", "timeout: soon\n"):
+                Path(d, "task.yaml").write_text(body, encoding="utf-8")
+                with self.assertRaises(tasks.TaskError, msg=body):
+                    tasks.settings(d)
+            Path(d, "task.yaml").write_text('cap: 4\nlast_word: true\nend: Bye.\nstop: "Stop."\ntools: calc\n',
+                                            encoding="utf-8")
+            s = tasks.settings(d)
+            self.assertEqual((s["cap"], s["last_word"], s["end"], s["stop"], s["tools"]),
+                             (4, True, ["Bye."], "Stop.", "calc"))
+        for t in ("dia-skopos/one-turn", "dia-quaestio/dialogue"):
+            self.assertTrue(tasks.settings(str(FIXTURES / "tasks" / t)))
+
     def test_assertions_are_checked(self):
         with tempfile.TemporaryDirectory() as d:
             def bad(body):
@@ -359,6 +394,14 @@ class Graders(unittest.TestCase):
                          "met")
         self.assertEqual(graders.run_check(make_trial(self.d, ['> Plan the launch of the community site']),
                                            "quotes_in_tool_results()")[0], "met")   # the user's own words
+
+    def test_a_short_quote_does_not_open_a_span_of_the_prose_after_it(self):
+        reply = 'The file says "No." and then later it adds "The budget is capped at 40,000 for the first year".'
+        self.assertEqual(graders.quoted_spans(reply), ["The budget is capped at 40,000 for the first year"])
+        seen = "No. The budget is capped at 40,000 for the first year of the programme."
+        self.assertEqual(graders.run_check(make_trial(self.d, [reply], results=[seen]), "quotes_in_tool_results()"),
+                         ("met", ""))
+        self.assertEqual(graders.quoted_spans('an attribute x="not a quote of anything" stays out'), [])
 
     def test_figures_match_calls_the_tasks_key(self):
         t = make_trial(self.d, ["The total is 1,240."])
@@ -1216,6 +1259,12 @@ class TrialSafety(_Suite):
             code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
         self.assertEqual(code, 1, out)
         self.assertIn("the CLI is the one the deny probe passed on (fake-1)", out)
+        with mock.patch.dict(os.environ, {"FAKE_CLI_VERSION": "fake-2"}):   # a batch stops at the first such trial
+            before = len(grade.trials_of(self.folder("dia-skopos", "one-turn")))
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("no further trial started", out)
+        self.assertEqual(len(grade.trials_of(self.folder("dia-skopos", "one-turn"))), before + 1)
 
     def test_one_part_of_the_probe_keeps_the_others_last_result(self):
         Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},

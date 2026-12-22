@@ -253,6 +253,14 @@ def settings(path):
         unknown = set(given) - set(DEFAULTS)
         if unknown:
             raise TaskError("%s: unknown keys %s" % (yml, sorted(unknown)))
+        for key, value in given.items():   # `last_word: False` or `cap: "4"` would load as a string and pass as true
+            want = type(DEFAULTS[key])
+            ok = (isinstance(value, str) or isinstance(value, list) and all(isinstance(x, str) for x in value)
+                  if key == "end" else type(value) is want)
+            if not ok:
+                raise TaskError("%s: %s must be %s, not %r" % (
+                    yml, key, "a string or a list of strings" if key == "end" else
+                    {bool: "true or false", int: "a whole number", str: "a string"}[want], value))
         out.update(given)
     if isinstance(out["end"], str):
         out["end"] = [out["end"]]

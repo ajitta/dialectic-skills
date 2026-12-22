@@ -35,7 +35,6 @@ import importlib.util
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -203,15 +202,18 @@ def user_prompt(persona, dialogue):
 
 
 def claim(folder):
-    """The next trial folder, made atomically so two runners never take one number."""
-    n = 1
+    """The next trial folder, made atomically so two runners never take one number. It is numbered one past the
+    highest there, never into a gap: the report reads the newest trials by their numbers."""
     while True:
+        taken = [int(x[6:]) for x in (os.listdir(folder) if os.path.isdir(folder) else [])
+                 if x.startswith("trial-") and x[6:].isdigit()]
+        n = max(taken, default=0) + 1
         path = os.path.join(folder, "trial-%d" % n)
         try:
             os.makedirs(path)
             return n, path
         except FileExistsError:
-            n += 1
+            continue
 
 
 def write(path, text):
@@ -941,7 +943,7 @@ def main(argv=None):
                 build_rec["version"], build_rec["sha"][:7], build_rec["digest"][:12]), today,
             a.trials, ", a dialogue" if persona else ""))
         spent, any_void = 0.0, False
-        for _ in range(a.trials):
+        for i in range(a.trials):
             if a.max_cost is not None and spent >= a.max_cost:
                 say("STOP: $%.2f spent, no further trial started" % spent)
                 break
@@ -957,6 +959,9 @@ def main(argv=None):
                 n, "VOID (%s)" % ("; ".join(bad) or rec.get("runner_error")) if rec.get("void") else "counts",
                 rec.get("ended"), rec.get("turns"), rec.get("cost"), rec.get("user_cost"),
                 "" if not rec.get("runner_error") else "; runner error " + rec["runner_error"]))
+            if i + 1 < a.trials and any(w.startswith("the CLI is the one the ") for w in bad):
+                raise cli.Stop("this CLI is not the one the probe held on, so every further trial would be void: "
+                               "no further trial started. Run the probe again on this CLI")
         return 1 if any_void else 0
     except cli.Stop as e:
         say("STOP: %s" % e)
