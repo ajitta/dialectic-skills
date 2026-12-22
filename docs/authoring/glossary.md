@@ -41,7 +41,7 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | metadata, description | the name (at most 64 characters: lowercase letters, digits, hyphens) and the description (at most 1,024, no XML tags), always loaded; the description says what the skill does and when to use it, in the third person | every description is what the skill does, then the gate (spec §7.2) |
 | consistent terminology | one term for each concept throughout | `vocabulary.md` and this file |
 | a default, not a menu | one way to do a thing, with one way out, not a list of options | |
-| progressive disclosure | metadata first, the body when the skill starts, other files when read | body under 200 lines, `references/` one level deep |
+| progressive disclosure | metadata first, the body when the skill starts, other files when read | body of at most 200 lines, `references/` one level deep (`references/ko/`, which no skill has now, would be the one folder below it) |
 | concise is key | add only what the model does not already have: "Claude is already very smart"; ask of each paragraph whether it justifies its tokens | a skill states what the engine would not do by default, and no more |
 | degrees of freedom | how prescriptive a text is, matched to how fragile the task is: prose, a pattern with parameters, an exact script | prose throughout: no step of these skills is fragile in that sense |
 | feedback loop | do, check against something, fix, repeat | a skill's outside check; dia-ratchet's rounds |
