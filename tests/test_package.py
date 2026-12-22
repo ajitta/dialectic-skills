@@ -156,6 +156,15 @@ class TestRules(unittest.TestCase):
         self.assertTrue(zipped)
         self.assertEqual(pkg.crossref_violations(zipped, list(pkg.SKILL_NAMES)), [])
 
+    def test_an_unknown_argument_builds_nothing(self):
+        with unittest.mock.patch.object(pkg, "write_outputs") as write, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pkg.main(["--chekc"]), 2)
+            self.assertEqual(pkg.main(["--check", "extra"]), 2)
+            self.assertEqual(pkg.main(["--help"]), 0)
+            write.assert_not_called()
+        self.assertIn("unknown argument --chekc", out.getvalue())
+        self.assertIn("Usage:", out.getvalue())
+
     def test_crossrefs(self):
         files = {"skills/dia-a/SKILL.md": b"use dia-b, then self-refine\nsee https://x/negative-dialectics"}
         errs = pkg.crossref_violations(files, ["dia-a"])

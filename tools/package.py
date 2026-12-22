@@ -604,6 +604,13 @@ def collect_errors(skills: list[Path], files: dict[str, bytes]) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    if "-h" in argv or "--help" in argv:
+        print(__doc__.strip())
+        return 0
+    unknown = [a for a in argv if a != "--check"]
+    if unknown:  # a mistyped --check must not turn the check into a build that passes
+        print("ERROR unknown argument %s; usage: python tools/package.py [--check]" % " ".join(unknown))
+        return 2
     check_only = "--check" in argv
     skills = skill_dirs()
     files = plugin_files(skills)
