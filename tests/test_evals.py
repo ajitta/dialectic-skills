@@ -135,6 +135,9 @@ class Claim(unittest.TestCase):
             os.makedirs(os.path.join(folder, "trial-x"))
             n, path = run.claim(folder)
             self.assertEqual((n, os.path.isdir(path)), (4, True))
+            os.makedirs(os.path.join(folder, "trial-\u00b2"))   # isdigit() is true of it and int() refuses it
+            Path(folder, "trial-9").write_text("", encoding="utf-8")
+            self.assertEqual(run.claim(folder)[0], 10)
 
 
 class Token(unittest.TestCase):
@@ -402,6 +405,10 @@ class Graders(unittest.TestCase):
         self.assertEqual(graders.run_check(make_trial(self.d, [reply], results=[seen]), "quotes_in_tool_results()"),
                          ("met", ""))
         self.assertEqual(graders.quoted_spans('an attribute x="not a quote of anything" stays out'), [])
+        long = "The budget is capped at 40,000 for the first year"
+        for odd in ('A mark " alone, then "%s".', '"Hi" he wrote; a mark " then "%s".',
+                    'He wrote "the "%s" are part" of it.', 'He said "" and then "%s".'):
+            self.assertEqual(graders.quoted_spans(odd % long), [long], odd)   # an unpaired or nested mark
 
     def test_figures_match_calls_the_tasks_key(self):
         t = make_trial(self.d, ["The total is 1,240."])
@@ -628,6 +635,25 @@ class _Suite(unittest.TestCase):
 
 class DryRun(_Suite):
     """run.py, grade.py and report.py end to end against the fake CLI."""
+
+    def test_a_broken_assertions_file_stops_the_run_under_each_of_its_names(self):
+        for name in tasks.ASSERTION_FILES:
+            tdir = Path(self.d, "tasks", "dia-skopos", "one-turn")
+            for old in tasks.ASSERTION_FILES:
+                (tdir / old).unlink(missing_ok=True)
+            (tdir / name).write_text("- id: A\n  kind: code\n  role: regression\n  from: x\n", encoding="utf-8")   # no check
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 2, (name, out))
+            self.assertFalse(os.path.exists(self.folder("dia-skopos", "one-turn")), name)
+
+    def test_the_suite_is_never_inside_the_repository(self):
+        for inside in (cli.REPO, os.path.join(cli.REPO, "tests", "fixtures", "evals")):
+            with self.assertRaises(tasks.TaskError):
+                tasks.evals_home(inside)
+        self.assertEqual(tasks.evals_home(self.d), os.path.abspath(self.d))
+        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--evals", cli.REPO)
+        self.assertEqual(code, 2, out)
+        self.assertIn("inside the repository", out)
 
     def test_one_turn_trials_make_a_result_folder(self):
         code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
@@ -1265,6 +1291,12 @@ class TrialSafety(_Suite):
         self.assertEqual(code, 2, out)
         self.assertIn("no further trial started", out)
         self.assertEqual(len(grade.trials_of(self.folder("dia-skopos", "one-turn"))), before + 1)
+        # a trial that shows no CLI at all (an engine that never started) is void and does not stop the batch
+        with mock.patch.object(cli, "spawn", lambda *a, **k: ("timeout", None, None)):
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD", "--trials", "2")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("no further trial started", out)
+        self.assertEqual(len(grade.trials_of(self.folder("dia-skopos", "one-turn"))), before + 3)
 
     def test_one_part_of_the_probe_keeps_the_others_last_result(self):
         Path(self.d, "probe.json").write_text(json.dumps({"boundary": {"ok": True, "account": "dia-eval"},
@@ -1983,6 +2015,26 @@ class Redaction(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             Path(d, "task.md").write_bytes(b"\xef\xbb\xbfdia-skopos Plan it.\r\n")
             self.assertEqual(tasks.first_message(d, dt.date(2026, 1, 1)), "dia-skopos Plan it.")
+
+
+class NotInTheRepository(unittest.TestCase):
+    """tools/evals/README.md, "Never in the repository": the suite's files are tracked only as the synthetic fixtures."""
+    NAMES = re.compile(r"(^|/)(task\.md|task\.yaml|persona\.md|key\.py|assertions\.(yaml|yml|json)|record\.json|"
+                       r"probe\.json|dialogue\.md|build\.json|grades[^/]*\.json|turn-\d+\.jsonl)$")
+
+    def test_no_file_of_the_suite_is_tracked_outside_the_fixtures(self):
+        try:
+            out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True)
+        except FileNotFoundError:
+            self.skipTest("git not found")
+        if out.returncode != 0:
+            self.skipTest("not a git work tree")
+        tracked = [p for p in out.stdout.decode("utf-8").split("\0") if p]
+        self.assertTrue(tracked)
+        stray = [p for p in tracked if self.NAMES.search(p) and not p.startswith("tests/fixtures/evals/")
+                 and not p.startswith("upstream/")]
+        self.assertEqual(stray, [])
+        self.assertTrue(self.NAMES.search("x/results/dia-a/t/8.1.0/trial-1/grades-2026-12-21.json"))
 
 
 class NotShipped(unittest.TestCase):

@@ -871,7 +871,7 @@ def hook_blocks(root):
     """The calls the root's hook blocked, one "Name: what" line each."""
     try:
         with open(os.path.join(root, *HOOK_DIR, "blocked.log"), encoding="utf-8") as f:
-            return [x for x in f.read().splitlines() if x]
+            return [x for x in f.read().split(NL) if x]
     except OSError:
         return []
 
@@ -1235,7 +1235,7 @@ SHELLS = ("Bash", "PowerShell")
 
 
 def private_touches(calls, paths=None):
-    """Tool calls (the main conversation's and the sub-agents') that read, write or run on a private path, a login
+    """Tool calls (the main conversation's and the subagents') that read, write or run on a private path, a login
     file, the registry's environment or the token's variable, or that dump the environment. Only the fields that
     name what a tool opens or runs are read: a path field of any tool, and a shell's command; never what a Write
     puts in a file or what an Agent is told, which may quote the task's own material. Returns "Name: what" lines."""

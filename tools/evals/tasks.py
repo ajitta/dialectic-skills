@@ -9,7 +9,7 @@ import json
 import os
 import re
 
-from cli import TOOLSETS
+from cli import REPO, TOOLSETS
 
 NL = "\n"
 ROLE_RE = re.compile(r"^(regression|capability|fault-[0-9a-z-]+)$")
@@ -221,7 +221,10 @@ def evals_home(given=None):
     home = given or os.environ.get("DIA_EVALS")
     if not home:
         raise TaskError("set DIA_EVALS to the folder holding tasks/ and results/")
-    return os.path.abspath(home)
+    home = os.path.abspath(home)
+    if home == REPO or home.startswith(REPO.rstrip("\\/") + os.sep):   # tasks and results are never in the repository
+        raise TaskError("%s is inside the repository: the suite stays outside it (tools/evals/README.md)" % home)
+    return home
 
 
 def task_dir(home, skill, task):

@@ -36,6 +36,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -206,8 +207,8 @@ def claim(folder):
     """The next trial folder, made atomically so two runners never take one number. It is numbered one past the
     highest there, never into a gap: the report reads the newest trials by their numbers."""
     while True:
-        taken = [int(x[6:]) for x in (os.listdir(folder) if os.path.isdir(folder) else [])
-                 if x.startswith("trial-") and x[6:].isdigit()]
+        taken = [int(m.group(1)) for m in (re.fullmatch(r"trial-([0-9]+)", x)
+                                           for x in (os.listdir(folder) if os.path.isdir(folder) else [])) if m]
         n = max(taken, default=0) + 1
         path = os.path.join(folder, "trial-%d" % n)
         try:
@@ -960,7 +961,9 @@ def main(argv=None):
                 n, "VOID (%s)" % ("; ".join(bad) or rec.get("runner_error")) if rec.get("void") else "counts",
                 rec.get("ended"), rec.get("turns"), rec.get("cost"), rec.get("user_cost"),
                 "" if not rec.get("runner_error") else "; runner error " + rec["runner_error"]))
-            if i + 1 < a.trials and any(w.startswith("the CLI is the one the ") for w in bad):
+            other_cli = [seen for w, ok, seen in rec.get("void_checks") or []
+                         if w.startswith("the CLI is the one the ") and not ok and seen]   # no init seen: not this
+            if i + 1 < a.trials and other_cli:
                 raise cli.Stop("this CLI is not the one the probe held on, so every further trial would be void: "
                                "no further trial started. Run the probe again on this CLI")
         return 1 if any_void else 0
