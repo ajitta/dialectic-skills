@@ -1,6 +1,6 @@
 # upstream/
 
-Material the dialectic-skills are rebuilt from (see `docs/spec.md` §11). Never shipped; read-only by convention. Not related to the shipped `skills/<skill>/references/` folders.
+Material the dialectic-skills are rebuilt from (see `docs/spec.md` §2 and §8). Never shipped; read-only by convention. Not related to the shipped `skills/<skill>/references/` folders.
 
 - Taken: 2026-10-20
 - superclaude commit: `47f791b593cf70ed136eac58932a57b7d83279ca` (branch `stable`, 2026-10-20 00:11:37 +0900)
@@ -22,7 +22,7 @@ Material the dialectic-skills are rebuilt from (see `docs/spec.md` §11). Never 
 
 Notes:
 
-- Authorship: every item here is the owner's own work (ajitta). The `installed/` copies were written by the owner on their claude.ai account; the superclaude items come from the owner's MIT repository `ajitta/superclaude` (owner statement, 2026-10-20). This note is the only edit to `upstream/` and changes no hashed item.
+- Authorship: every item here is the owner's own work (ajitta). The `installed/` copies were written by the owner on their claude.ai account; the superclaude items come from the owner's MIT repository `ajitta/superclaude` (owner statement, 2026-10-20). The notes in this file are the only edits to `upstream/` and change no hashed item; a test recomputes every hash.
 - The installed copies were byte-identical to the copies the claude.ai session mounted under `/mnt/skills/plugins/` on 2026-10-20 (checked with `diff -rq`, except confirm-intent, which exists only in the synced folder).
 - The superclaude `socratic-*` versions here are newer than the copies installed in the account (3.3.0 / 1.3.0); the spec rebuilds from these.
-- `recursive-refine/references/skill-loop.md` documents the skill-folder mode that `dia-iterate` drops (spec §5.7). It is kept here for reference only.
+- `recursive-refine/references/skill-loop.md` documents the skill-folder mode that the skill rebuilt from it dropped. It is kept here for reference only.

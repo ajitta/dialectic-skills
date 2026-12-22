@@ -7,6 +7,7 @@ the version check runs on a throwaway git repository and is skipped without git)
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -431,6 +432,28 @@ class TestHandoff(unittest.TestCase):
             "docs/handoff.md is %d bytes (limit %d). Replace a fact that changed and delete the line of an item "
             "that closed; a finished batch's account belongs in its REPORT.md outside the repository, not here."
             % (size, self.LIMIT))
+
+
+class TestUpstream(unittest.TestCase):
+    """upstream/ is read-only provenance: every file but its README is a hashed item, and each hash holds."""
+
+    def test_every_item_keeps_its_sha256(self):
+        root = ROOT / "upstream"
+        rows = re.findall(r"^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$", (root / "README.md").read_text(encoding="utf-8"), re.M)
+        self.assertTrue(rows)
+        covered = {root / "README.md"}
+        for item, want in rows:
+            path = root / item
+            files = [path] if path.is_file() else sorted(
+                (f for f in path.rglob("*") if f.is_file()), key=lambda f: f.relative_to(path).as_posix())
+            self.assertTrue(files, item)
+            h = hashlib.sha256()
+            for f in files:  # path, NUL, bytes, NUL; a file item goes by its own name
+                rel = f.name if path.is_file() else f.relative_to(path).as_posix()
+                h.update(rel.encode() + b"\0" + f.read_bytes() + b"\0")
+            self.assertEqual(h.hexdigest(), want, f"upstream/{item} was edited")
+            covered |= set(files)
+        self.assertEqual(sorted(f for f in root.rglob("*") if f.is_file() and f not in covered), [])
 
 
 class TestDirectoryPackages(unittest.TestCase):
