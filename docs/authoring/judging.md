@@ -26,12 +26,12 @@ Each skill is to have an eval suite of three tasks (`docs/handoff.md` says which
 - **An open matter the material settles is not open.** Before an assertion on what is stated flat, check every matter listed as open against the task's material, key and persona: if a figure or a claim there holds only when the matter falls one way, it is settled.
 - **Graders.** Code graders run first. One model grader per trial takes the rest: claude-opus-5-5 at effort high, given the task's material and the assertions and never the text's version, answering met, missed or unknown for each, with a quote. A second grader, the session or the owner reads only the trials the gate flags. Graders of one model share their blind spots, so a model grader's verdict counts only where its quote checks against the transcript.
 - **Calibration.** When the grader prompt changes, about ten stored trials are graded by the owner, or blind by a reader he names for it; that reader may be a model of another family, which does not share the grader's blind spots. An assertion graded otherwise than the grader is rewritten, not run again.
-- **Stored baseline.** The released text's trials on the suite are kept with their grades. They are made again only when the engine or the CLI changes. On a release, the new text's gate trials become the stored baseline.
+- **Stored baseline.** The released text's trials on the suite are kept with their grades. They are made again only when the engine or the CLI changes; their grades are made again when a grader changes (`grade.py --regrade`), so that the two sides of a comparison are graded by one grader. On a release, the new text's gate trials become the stored baseline.
 - **No-skill baseline.** Once per skill, when its suite is built, the same tasks run without the skill (the first message without the skill's name). It records the assertions the skill earns: those met with the skill and missed without it. Only an earned assertion can be lost by cutting a sentence.
 
 ## The regression gate
 
-Every release runs the gate on each changed skill, and on `dia` when a contract changes.
+Every release runs the gate on each changed skill whose suite is built, and on `dia` when a contract changes; a changed skill with no suite yet is released by the rule for its kind of change, below.
 
 1. Two trials per task of a one-turn skill, one per task of a dialogue skill, of the new text.
 2. A task is **flagged** when a regression assertion that every stored trial of the released text meets is missed by the new text in at least one trial.
