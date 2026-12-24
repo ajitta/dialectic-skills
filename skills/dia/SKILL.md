@@ -3,7 +3,7 @@ name: dia
 description: Calls the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent. With a target and independent agents available, it uses the critics the user names or chooses three by default, then asks a separate agent to judge the reports that come back. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "3.1.0"
+  version: "3.1.1"
 ---
 
 Call the dia skills for the user, so that they can act on what comes back knowing that it was made from the sources themselves and from their own words, that it is the skill's own reply and not your account of it, and, where a target was criticised and judged, that the critics worked apart from each other and from you. This skill calls the thirteen dia skills. It holds what the calling side needs and no skill carries: the table of what each one needs and returns, the rules for handing work to an agent, and one procedure that has a target criticised by independent agents and then judged by another.
@@ -20,7 +20,7 @@ Call the dia skills for the user, so that they can act on what comes back knowin
 What follows `dia` decides what you do:
 
 - Nothing follows. Give the answer that "What it returns" names for this case. From then on in this conversation, work by the table and by the rules of this text whenever a dia skill is run or work goes to an agent.
-- A skill's name follows, or a request for work that one row of the table describes. Say in one line which skill it is and why, then run that skill and hand it what its row names. Run it in this conversation, or in an agent where the user asked for an agent or for a look independent of this conversation.
+- A skill's name follows, or a request for work that one row of the table describes. Run that skill and hand it what its row names. Run it in this conversation, or in an agent where the user asked for an agent or for a look independent of this conversation.
 - A target follows (a document, a plan, a claim, an answer) and no single skill is named or asked for. Have it criticised and judged by the procedure below. A message that names several critics is this case, whether or not it gives the target.
 
 ### Handing work to an agent
@@ -48,7 +48,7 @@ Where you cannot start agents, say so. Criticisms made inside one conversation a
 
 When nothing followed `dia`: the thirteen skills in a line each, and how to call this skill with a target.
 
-When a skill was run: the line saying which skill and why, and that skill's reply. Where the skill ran in an agent, its reply goes to the user whole.
+When a skill was run: one line saying which skill it is and why, and under it that skill's reply. The line opens the reply itself, because what is written before the skill runs is not part of the reply. Where the skill ran in an agent, its reply goes to the user whole.
 
 When the procedure above was run on a target, one reply:
 
