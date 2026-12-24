@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import html
 import importlib.util
 import io
 import json
@@ -573,6 +574,20 @@ class TestHandoff(unittest.TestCase):
             "docs/handoff.md is %d bytes (limit %d). Replace a fact that changed and delete the line of an item "
             "that closed; a finished batch's account belongs in its REPORT.md outside the repository, not here."
             % (size, self.LIMIT))
+
+
+class TestSite(unittest.TestCase):
+    """site/index.html: what a reader copies starts the skill whose plate it stands on."""
+
+    def test_each_plate_copies_the_prompt_it_shows(self):
+        page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        plates = re.findall(r'<article class="plate[^>]*data-skill="([^"]+)">(.*?)</article>', page, re.S)
+        self.assertEqual(sorted(name for name, _ in plates), sorted({p.name for p in pkg.skill_dirs()} - {"dia"}))
+        for name, body in plates:
+            shown = html.unescape(re.search(r"<pre><code>(.*?)</code></pre>", body, re.S).group(1))
+            copied = html.unescape(re.search(r"""data-copy=(["'])(.*?)\1""", body, re.S).group(2))
+            self.assertEqual(shown, copied, name)
+            self.assertEqual(copied.split()[0], name)
 
 
 class TestUpstream(unittest.TestCase):

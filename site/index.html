@@ -89,7 +89,7 @@
     </p>
     <div class="facts">
       <p class="fact" data-reveal style="--i:1"><strong class="fact__title">Instructions only.</strong> The package is Markdown, YAML and JSON, with no scripts. The skills use the tools your session already has. You need no background in philosophy to use it.</p>
-      <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message, and none of them knows the others.</p>
+      <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message or you select it by name, and none of the thirteen knows the others.</p>
       <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to the critics you name, or to three it picks, and has a separate agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
     </div>
   </div>
@@ -263,7 +263,7 @@
         <p class="try__label">Try this prompt</p>
         <pre><code>dia-negative "We have an open-door policy, so anyone in the company can raise a problem with management at any time."</code></pre>
       </div>
-      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia negative "We have an open-door policy, so anyone in the company can raise a problem with management at any time."'>Copy the prompt</button></p>
+      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia-negative "We have an open-door policy, so anyone in the company can raise a problem with management at any time."'>Copy the prompt</button></p>
     </div>
   </article>
 
@@ -291,7 +291,7 @@
         <p class="try__label">Try this prompt</p>
         <pre><code>dia-warrant Mr Park in purchasing ran a 12-week trial and wrote a memo (memo.md) proposing we switch all our packaging film from supplier A to supplier B from 4 January 2027: seal defects fell from 0.92% to 0.34%, and it saves about 55 million won a year. I have to sign and reply by Friday the 27th for the Q1 order to go in. Please look at it together with the trial data (trial_weekly.csv) and tell me whether I can sign as is, or what I should reply to purchasing.</code></pre>
       </div>
-      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia warrant Mr Park in purchasing ran a 12-week trial and wrote a memo (memo.md) proposing we switch all our packaging film from supplier A to supplier B from 4 January 2027: seal defects fell from 0.92% to 0.34%, and it saves about 55 million won a year. I have to sign and reply by Friday the 27th for the Q1 order to go in. Please look at it together with the trial data (trial_weekly.csv) and tell me whether I can sign as is, or what I should reply to purchasing.'>Copy the prompt</button></p>
+      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia-warrant Mr Park in purchasing ran a 12-week trial and wrote a memo (memo.md) proposing we switch all our packaging film from supplier A to supplier B from 4 January 2027: seal defects fell from 0.92% to 0.34%, and it saves about 55 million won a year. I have to sign and reply by Friday the 27th for the Q1 order to go in. Please look at it together with the trial data (trial_weekly.csv) and tell me whether I can sign as is, or what I should reply to purchasing.'>Copy the prompt</button></p>
     </div>
   </article>
 
@@ -502,7 +502,7 @@ Only touch files the task needs.
   <div class="wrap">
     <div class="install__intro">
       <h2 class="head mask" id="install-title" data-reveal><span>Install</span></h2>
-      <p data-reveal style="--i:1"><strong>Where you install decides where dia shows up.</strong> An install made on the web (claude.ai, chatgpt.com) is saved to your account and appears on the web and in the mobile app. An install made in a desktop app stays on that computer. To use dia everywhere, install it once on the web and once in each desktop app you use. All routes work on Windows; no Python or shell setup is needed.</p>
+      <p data-reveal style="--i:1"><strong>Where you install decides where dia shows up.</strong> An install made on the web (claude.ai, chatgpt.com) is saved to your account and appears on the web and in the mobile app. An install made in a desktop app stays on that computer. To use dia everywhere, install it once on the web and once in each desktop app you use (an install made on claude.ai reaches Claude Code by itself when you sign in with the same account). All routes work on Windows; no Python or shell setup is needed.</p>
     </div>
 
     <div class="stages" data-reveal style="--i:2">
@@ -543,7 +543,7 @@ Only touch files the task needs.
         <h3 class="stage__name"><button type="button" class="stage__btn" aria-expanded="true" aria-controls="stage-claude"><span>claude.ai and Claude desktop</span></button></h3>
         <div class="stage__body" id="stage-claude">
           <ol class="steps">
-            <li>Settings › Capabilities: turn on <strong>Code execution and file creation</strong>. Skills need it, even though no dia skill runs code.</li>
+            <li>Settings › Capabilities: turn on <strong>Code execution and file creation</strong>. Skills need it, even though the plugin ships no code of its own.</li>
             <li><strong>Add the marketplace.</strong> Customize › Plugins › Add › Add marketplace, and enter:
               <div class="code"><pre><code>ajitta/dialectic-skills</code></pre></div>
               Copy the name rather than typing it: a misspelling such as <code>dialectric</code> fails with “Repository not found”. The Git URL <code>https://<wbr>github.com/<wbr>ajitta/<wbr><span class="nobr">dialectic-skills.git</span></code> works too.</li>
@@ -661,7 +661,7 @@ Only touch files the task needs.
       </details>
       <details class="tile" name="faq" data-reveal style="--i:8">
         <summary><span>It works on one device but not another</span></summary>
-        <div class="tile__body"><p>Desktop installs stay on that computer; web installs are saved to your account and reach the mobile app. Install on the web for the web and mobile, and in each desktop app you use.</p></div>
+        <div class="tile__body"><p>Desktop installs stay on that computer; web installs are saved to your account and reach the mobile app. Install on the web for the web and mobile, and in each desktop app you use; an install made on claude.ai reaches Claude Code by itself.</p></div>
       </details>
       <details class="tile" name="faq" data-reveal style="--i:9">
         <summary><span>Every skill appears twice</span></summary>
