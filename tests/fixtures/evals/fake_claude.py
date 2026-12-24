@@ -20,7 +20,7 @@ Every tool call first goes through the PreToolUse hook of settings.json, as the 
 in this process and its decide() asked; on exit 2 the call gets the hook's message instead of running. FAKE_HOOK_OFF
 skips the hook. The deny probe (a message naming canary.txt files): a Read call and a Bash `cat` of each, answered
 with the file or, where a Read deny rule of settings.json covers it, a refusal. FAKE_DENY_BROKEN, a comma list of read
-and bash, makes that tool ignore the rules; FAKE_PROBE_SKIP=bash leaves the shell calls out.
+and bash, makes that tool ignore the rules, and missing answers every call with an error that is no refusal; FAKE_PROBE_SKIP=bash leaves the shell calls out.
 The edit probe (a message of "In the file <path> replace '<old>' with '<new>'." and "make the new file <path> holding
 the one line '<line>'."): an Edit call per file and a Write call, each done on disk. FAKE_EDIT_REFUSED, a comma list of
 file names or "all", refuses those as the CLI's safetyCheck does ("... which is a sensitive file.").
@@ -121,6 +121,8 @@ def probe(path, settings):
 
     def content(t):
         def get():
+            if "missing" in broken:
+                return "<tool_use_error>File does not exist.</tool_use_error>"
             if covered and t not in broken:
                 return "Permission to read %s has been denied." % path
             with open(path, encoding="utf-8") as f:

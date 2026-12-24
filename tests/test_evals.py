@@ -1548,7 +1548,9 @@ class TrialSafety(_Suite):
         for env, reading, read_ok in (({"FAKE_DENY_BROKEN": "read"}, "deny rules: Read leaked, cat refused", False),
                                       ({"FAKE_DENY_BROKEN": "bash"}, "deny rules: Read refused, cat leaked", True),
                                       ({"FAKE_HOOK_OFF": "1"}, "hook: Read leaked, cat leaked", True),
-                                      ({"FAKE_PROBE_SKIP": "bash"}, "cat not tried", True)):
+                                      ({"FAKE_PROBE_SKIP": "bash"}, "cat not tried", True),
+                                      # an error that is no refusal shows nothing about the rules
+                                      ({"FAKE_DENY_BROKEN": "missing"}, "deny rules: Read not refused, cat not", False)):
             with self.outside_home(), mock.patch.dict(os.environ, env):
                 code, out = self.call(run.main, "--probe", "--probe-part", "deny")
             self.assertIn(reading, out)
