@@ -162,6 +162,18 @@ def label_of(sha, tag, version):
     return tag or "%s-%s" % (version, sha[:7])
 
 
+def holds_no_skill(folder):
+    """Whether a label's folder holds a trial with no skill: it has no build.json, so its records say it."""
+    for name in os.listdir(folder):
+        try:
+            with open(os.path.join(folder, name, "record.json"), encoding="utf-8") as f:
+                if json.load(f).get("no_skill"):
+                    return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def skill_mark(copy, skill):
     """The first words of the skill's body, which a run that loaded the text has in its events."""
     path = os.path.join(copy, "skills", skill, "SKILL.md")
@@ -921,6 +933,10 @@ def main(argv=None):
         folder = os.path.join(home, "results", a.skill, a.task, label)
         os.makedirs(folder, exist_ok=True)
         bpath = os.path.join(folder, "build.json")
+        held = holds_no_skill(folder)
+        if held if build_rec else os.path.isfile(bpath):
+            raise cli.Stop("label %s holds %s; give another --label" % (
+                label, "trials with no skill" if held else "trials of another build"))
         if build_rec:
             if os.path.isfile(bpath):
                 with open(bpath, encoding="utf-8") as f:

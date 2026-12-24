@@ -1170,7 +1170,8 @@ def void_checks(turns, skill, version, expected_first, sent, no_skill=False, mar
     raw stream text). Returns [(check, passed, detail)]."""
     raw = "".join(t[2] for t in turns)
     inits = [i for t in turns for i in t[1]["inits"]]
-    main_skills = [skill_name(c) for t in turns for c in t[1]["calls"] if c["main"] and c["name"] == "Skill"]
+    skill_calls = [c for t in turns for c in t[1]["calls"] if c["name"] == "Skill"]
+    main_skills = [skill_name(c) for c in skill_calls if c["main"]]
     out = []
 
     def check(what, ok, detail=""):
@@ -1181,7 +1182,7 @@ def void_checks(turns, skill, version, expected_first, sent, no_skill=False, mar
     if no_skill:
         check("no plugin dia in any init", inits and not any(p.split()[0] == "dia" for ps in plugins for p in ps),
               str(plugins))
-        check("no skill called", not main_skills, str(main_skills))
+        check("no skill called", not skill_calls, str([skill_name(c) for c in skill_calls]))   # an agent's too
     else:
         check("skill %s loaded" % skill, skill in main_skills, str(main_skills))
         if mark:

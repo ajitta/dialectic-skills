@@ -107,7 +107,7 @@ def shown_results(trial):
             continue
         shown[c["id"]] = text
         total += len(text)
-    return shown, left
+    return {c["id"]: shown[c["id"]] for c in calls if c["id"] in shown}, left   # in the order of the calls
 
 
 def call_lines(trial):

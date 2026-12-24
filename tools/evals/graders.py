@@ -92,7 +92,8 @@ def _norm(s):
 
 
 def _loose(s):
-    return re.sub(r"[\W_]+", "", s)
+    """The letters and digits alone, and the point of a decimal: 10.5 is not 105."""
+    return re.sub(r"(?<=\d)(\.)(?=\d)|[\W_]+", lambda m: m.group(1) or "", s)
 
 
 # A straight-quoted span neither starts nor ends with a space: the closing mark of a short quote ("No.") would
