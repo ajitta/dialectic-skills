@@ -445,6 +445,20 @@ class Graders(unittest.TestCase):
                     '"No."\u2014and then "%s".', '"No." and then\u2014"%s".'):   # each end of the span, alone
             self.assertEqual(graders.quoted_spans(odd % long), [long], odd)   # an unpaired or nested mark
 
+    def test_a_straight_quote_runs_over_a_soft_line_break_and_not_into_another_block(self):
+        long = "The budget is capped at 40,000\nfor the first year of the programme"
+        self.assertEqual(graders.quoted_spans('The file says "%s" and stops.' % long), [long])
+        seen = "x The budget is capped at 40,000 for the first year of the programme."
+        made = 'The file says "The budget is raised to 90,000\nin the second year of the programme".'
+        self.assertEqual(graders.run_check(make_trial(self.d, [made], results=[seen]), "quotes_in_tool_results()")[0],
+                         "missed")
+        for text in ('a stray mark "here and nothing\n\nA new paragraph with "one" word',   # a blank line
+                     '- He wrote "yes, for now\n- She wrote no" and left the room',   # a list item
+                     '1. He wrote "yes, for now\n2. She wrote no" and left the room',
+                     '| "a cell that stops | b |\n| c | d and goes on" |', '"a line that stops\n# A heading" of its own',
+                     '"a line that stops\n> a quote block" of its own'):
+            self.assertEqual([x for x in graders.quoted_spans(text) if "\n" in x], [], text)
+
     def test_figures_match_calls_the_tasks_key(self):
         t = make_trial(self.d, ["The total is 1,240."])
         self.assertEqual(graders.run_check(t, "figures_match()")[0], "unknown")
@@ -568,7 +582,7 @@ class _Suite(unittest.TestCase):
     """A temporary $DIA_EVALS holding the synthetic tasks, with the fake CLI in place of claude. The plugin is
     built once per class; run.main gets a copy of that build. The fake runs in this process, except in the tests
     named in REAL_PROCESSES, which prove the path through real processes (the command line, stdin, the kill)."""
-    REAL_PROCESSES = ("test_one_turn_trials_make_a_result_folder", "test_a_long_prompt_goes_on_stdin",
+    REAL_PROCESSES = ("test_one_turn_trials_make_a_result_folder", "test_the_prompt_goes_on_stdin",
                       "test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on")
 
     @classmethod
@@ -1305,20 +1319,35 @@ class TrialSafety(_Suite):
         self.assertIn("void, not graded", out)
         self.assertEqual(report.verdicts(self.folder("dia-skopos", "one-turn"))["void"], 1)
 
-    def test_a_long_prompt_goes_on_stdin(self):
-        argv, data = cli.split_long(["-p", "x" * (cli.LONG + 1), "--model", "m"])
-        self.assertEqual((argv, data), (["-p", "--model", "m"], b"x" * (cli.LONG + 1)))
-        self.assertEqual(cli.split_long(["-p", "short", "--model", "m"]), (["-p", "short", "--model", "m"], None))
+    def test_the_prompt_goes_on_stdin(self):
+        """Never on the command line, whatever its length: cmd.exe rewrites it where an npm install's claude.cmd is
+        the engine, and CreateProcessWithLogonW takes 1,024 characters."""
+        self.assertEqual(cli.split_prompt(["-p", "short", "--model", "m"]), (["-p", "--model", "m"], b"short"))
+        odd = 'dia-skopos say "ok" & %PATH% | twice'
         long = "dia-skopos " + " ".join("word%d" % i for i in range(8000))   # past 32,767 characters
-        Path(self.d, "tasks", "dia-skopos", "one-turn", "task.md").write_text(long + "\n", encoding="utf-8")
-        code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
-        self.assertEqual(code, 0, out)
-        with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-1", "turn-1.jsonl"), encoding="utf-8") as f:
-            args = json.loads(f.readline())["fake_args"]
-        self.assertEqual(args[:2], ["-p", "--model"])
-        self.assertEqual(self.record("dia-skopos", "one-turn")["message"], long)
+        for n, message in enumerate((odd, long), 1):
+            Path(self.d, "tasks", "dia-skopos", "one-turn", "task.md").write_text(message + "\n", encoding="utf-8")
+            code, out = self.call(run.main, "dia-skopos", "one-turn", "--text", "HEAD")
+            self.assertEqual(code, 0, out)
+            with open(os.path.join(self.folder("dia-skopos", "one-turn"), "trial-%d" % n, "turn-1.jsonl"),
+                      encoding="utf-8") as f:
+                args = json.loads(f.readline())["fake_args"]
+            self.assertEqual(args[:2], ["-p", "--model"])
+            self.assertEqual(self.record("dia-skopos", "one-turn", n)["message"], message)
         reply, _ = cli.ask("THE ASSISTANT: " * 3 + "y" * 40000, "low", os.path.join(self.d, "roots"), "fake-token")
         self.assertEqual(reply, "Thanks, that settles it.")
+
+    def test_a_command_line_longer_than_the_logon_call_takes_is_refused(self):
+        started = []
+        with mock.patch.object(cli, "_logon_spawn", lambda *a: started.append(a[2]) or (0, None, None)):
+            cli.spawn_as(("dia-eval", "pw"), ["claude.exe", "-p", "x" * 900], ".", {}, None, None)
+            with self.assertRaisesRegex(cli.Stop, "1,024"):
+                cli.spawn_as(("dia-eval", "pw"), ["claude.exe", "-p", "x" * 1100], ".", {}, None, None)
+        self.assertEqual(len(started), 1)
+        # the longest command a trial makes fits, with a root of the usual length
+        cmd = cli.engine_cmd("m" * 5000, "C:/dia-w/p-01234567/dia", "agents", session="s" * 36, add_dir=True)
+        line = subprocess.list2cmdline(["C:/dia-w/bin/claude.exe"] + cli.split_prompt(cmd)[0])
+        self.assertLess(len(line), cli.LOGON_MAX)
 
     def test_a_timeout_kills_the_whole_tree_and_the_batch_goes_on(self):
         self.set_task("dia-skopos", "one-turn", "tools: build\ntimeout: 1\n")
