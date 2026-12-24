@@ -15,7 +15,7 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | XML tags | descriptive tags that separate instructions, inputs and examples | not used in skill texts; briefs to agents may use them |
 | system prompt, role | system-level instructions that set role and behaviour | not used: a skill loads into the conversation, not the system prompt |
 | chain of thought | asking the model to reason before answering, where thinking is off | not used: runs use adaptive thinking at an effort level |
-| adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | all on claude-opus-5-6: the engine at effort medium, the graders and the reviewers at high, the simulated user at low (`runs.md`) |
+| adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | all on claude-opus-5-6: the engine, the graders and the reviewers at effort high, the simulated user at low (`runs.md`) |
 | self-check | the model verifies its answer against stated criteria before finishing | a skill's "Before it is returned" |
 | prompt chaining | a task split into sequential calls, each working on the last one's output | a dialogue continued with its record (spec §3 item 6) |
 
