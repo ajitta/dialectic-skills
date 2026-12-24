@@ -84,7 +84,7 @@ KO_HEADER = ("Scope:", "Source:", "As of:", "Use when:")
 SKILL_REF_RE = re.compile(r"\bdia-[a-z]+(?:-[a-z]+)*\b")
 # A skill is named by its name only: no skill file names a `dia <n> …` selector.
 # A number followed by a word is a counting example (`dia 3 reasons …`) and passes.
-MENU_NUMBER_RE = re.compile(r"\bdia \d+(?![ ]+[^\W\d_])|dia <n(?:umber)?>", re.I)
+MENU_NUMBER_RE = re.compile(r"\bdia \d+(?!\d|[ ]+[^\W\d_])|dia <n(?:umber)?>", re.I)
 # Names of the skills dia was rebuilt from; no shipped file names them. A dia- name that is not
 # a skill is caught as an unknown skill, so retired dia- names need no list.
 OLD_NAMES_RE = re.compile(r"\b(socratic-brainstorm|socratic-elenchus|confirm-intent|negative-dialectics|self-refine|recursive-refine)\b")
@@ -207,7 +207,7 @@ def validate_skill(skill_dir: Path) -> list[str]:
     n = len(body.splitlines())
     if n > MAX_BODY_LINES:
         errors.append(f"body {n} lines > {MAX_BODY_LINES}")
-    for link in re.findall(r"\]\(([^)#]+)\)", body):
+    for link in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", body):
         if not link.startswith("http") and not (skill_dir / link).exists():
             errors.append(f"broken relative link {link}")
     policy = openai_policy(skill_dir)
