@@ -1,6 +1,6 @@
 # Anthropic's terms
 
-The words Anthropic's own documentation uses for prompting, context, skills, agents and evaluation, each with its meaning there and how this repository uses it. Where one of these words names the concept a document or a skill means, it is the word used. The engine (claude-opus-5-5) has met these words in the harness it runs in, so a term carries its concept without explanation. The dialectic terms of art and the skills' own terms are in `vocabulary.md`.
+The words Anthropic's own documentation uses for prompting, context, skills, agents and evaluation, each with its meaning there and how this repository uses it. Where one of these words names the concept a document or a skill means, it is the word used. The engine (claude-opus-5-6) has met these words in the harness it runs in, so a term carries its concept without explanation. The dialectic terms of art and the skills' own terms are in `vocabulary.md`.
 
 Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here" says where the repository uses the term, or the word it uses instead and why.
 
@@ -15,7 +15,7 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | XML tags | descriptive tags that separate instructions, inputs and examples | not used in skill texts; briefs to agents may use them |
 | system prompt, role | system-level instructions that set role and behaviour | not used: a skill loads into the conversation, not the system prompt |
 | chain of thought | asking the model to reason before answering, where thinking is off | not used: runs use adaptive thinking at an effort level |
-| adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | the engine, the graders and the reviewers: claude-opus-5-5 at effort high; the simulated user at effort low (`runs.md`) |
+| adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | all on claude-opus-5-6: the engine, the graders and the reviewers at effort high, the simulated user at low (`runs.md`) |
 | self-check | the model verifies its answer against stated criteria before finishing | a skill's "Before it is returned" |
 | prompt chaining | a task split into sequential calls, each working on the last one's output | a dialogue continued with its record (spec §3 item 6) |
 
@@ -92,7 +92,7 @@ These are the repository's terms for testing a skill (`judging.md`, `runs.md`).
 
 - **Descriptions** end in the gate "use only when the message starts with the name", where the guide asks for when to use the skill: a dialogue skill started by a request that only sounds like it takes the conversation over.
 - **Names** are `dia-` and a term of art, not a gerund: the first word of a message starts a skill, so a name must not be a word of ordinary requests.
-- **One engine**, claude-opus-5-5, where the guide asks for every model the skill is meant for; the package also ships for OpenAI surfaces, with no promise about them.
+- **One engine**, claude-opus-5-6, where the guide asks for every model the skill is meant for; the package also ships for OpenAI surfaces, with no promise about them.
 
 ## Sources
 

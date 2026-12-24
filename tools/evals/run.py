@@ -246,8 +246,9 @@ def run_trial(ctx, out):
         raise
     work = os.path.join(root, "work")
     rec = dict(skill=ctx["skill"], task=ctx["task"], label=ctx["label"], text=ctx["text"], no_skill=ctx["no_skill"],
-               build=ctx["build"], model=cli.MODEL, effort=cli.ENGINE_EFFORT,
-               user_effort=cli.USER_EFFORT if ctx["persona"] else None, today=today.isoformat(), tools=s["tools"],
+               build=ctx["build"], model=cli.ENGINE["model"], effort=cli.ENGINE["effort"]["engine"],
+               user_effort=cli.ENGINE["effort"]["user"] if ctx["persona"] else None,
+               today=today.isoformat(), tools=s["tools"],
                fake_cli=bool(cli.fake_cli()), base_problems=ctx["base_problems"],
                bash_protection=ctx.get("protection"),
                void=True)   # until every check has passed: a trial cut short never counts
@@ -298,7 +299,8 @@ def run_trial(ctx, out):
                 message, final = s["stop"], True
                 ended = "the runner's stop message after %d replies" % s["cap"]
             else:
-                reply, uc = cli.ask(user_prompt(ctx["persona"], dialogue), cli.USER_EFFORT, base, tok)
+                reply, uc = cli.ask(user_prompt(ctx["persona"], dialogue), cli.ENGINE["effort"]["user"],
+                                    base, tok)
                 user_cost += uc or 0.0
                 if reply.upper().startswith("YOU:"):
                     reply = reply[4:].strip()
@@ -454,7 +456,8 @@ def run_probe(home, base, tok, needles=None):
     folder = os.path.join(home, "probe")
     os.makedirs(folder, exist_ok=True)
     n, out = claim(folder)
-    rec = dict(date=dt.date.today().isoformat(), model=cli.MODEL, fake_cli=bool(cli.fake_cli()), passed=False,
+    rec = dict(date=dt.date.today().isoformat(), model=cli.ENGINE["model"], fake_cli=bool(cli.fake_cli()),
+               passed=False,
                read_refused=False, shell_refused=False, hook_read_refused=False, hook_shell_refused=False,
                canary_files=paths, deny=cli.trial_settings([os.path.join(root, "denied")])["permissions"]["deny"])
     try:
@@ -657,7 +660,7 @@ def edit_probe(home, base, account, password, tok, needles):
     four changes are on disk. (The engine's safetyCheck refuses every Edit when the account cannot read an ancestor's
     attributes and ACL; protect_base grants them on the base.) Returns the part's record; the stream goes to
     $DIA_EVALS/probe/trial-<n>/."""
-    rec = dict(account=account, ok=False, date=dt.date.today().isoformat(), model=cli.MODEL,
+    rec = dict(account=account, ok=False, date=dt.date.today().isoformat(), model=cli.ENGINE["model"],
                fake_cli=bool(cli.fake_cli()))
     folder = os.path.join(home, "probe")
     os.makedirs(folder, exist_ok=True)

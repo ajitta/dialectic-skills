@@ -11,7 +11,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
 ## 2. Goals
 
 - One plugin, `dia`, containing the skills named in §4.
-- Each skill is a function (§3). The skills are written for claude-opus-5-5 at effort high and tried on it; a recorded run on another model is a lead and never a side of a comparison (`docs/authoring/runs.md`), and nothing is promised or disclaimed about one.
+- Each skill is a function (§3). The skills are written for claude-opus-5-6 at effort high, the owner's choice, and tried on it; the model's default is medium, so a user who sets nothing runs them at medium; a recorded run on another model is a lead and never a side of a comparison (`docs/authoring/runs.md`), and nothing is promised or disclaimed about one.
 - The package installs on Claude Code, claude.ai (web, desktop, mobile), Codex and ChatGPT: the manifests, the marketplace, the OpenAI zip and `claude plugin validate --strict` hold. Every Claude surface installs from the marketplace; only ChatGPT takes a zip.
 - The material the first skills were rebuilt from is kept in `upstream/` as read-only provenance and never shipped.
 

@@ -31,7 +31,9 @@ import run  # noqa: E402
 import tasks  # noqa: E402
 
 NL = "\n"
-MODEL = "claude-opus-5-5"
+MODEL = cli.ENGINE["model"]
+EFFORT = cli.ENGINE["effort"]
+LOADED = "every init names %s" % MODEL
 
 
 def init(model=MODEL, plugins=(("dia", "8.0.0"),), skills=()):
@@ -103,9 +105,26 @@ class Isolation(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DIA_EVALS_CLI": FAKE}):
             self.assertTrue(cli.check_base(os.path.join(home, "w")))   # recorded, not stopped, offline
 
+    def test_the_engine_is_one_record_that_the_documents_name(self):
+        """A document that says what the engine is names the record's model and no other of its family; a dated record
+        of a measurement (docs/handoff.md, a skill's references/) is not one of these."""
+        family = re.compile(r"claude-[a-z]+-\d+(?:-\d+)?")
+        for name in ("AGENTS.md", "docs/spec.md", "docs/authoring/frame.md", "docs/authoring/glossary.md",
+                     "docs/authoring/judging.md", "docs/authoring/runs.md", "docs/authoring/vocabulary.md",
+                     "tools/evals/README.md"):
+            self.assertEqual(set(family.findall((ROOT / name).read_text(encoding="utf-8"))), {MODEL}, name)
+        for path in EVALS.glob("*.py"):
+            named = family.findall(path.read_text(encoding="utf-8"))
+            self.assertEqual(named, [MODEL] if path.name == "cli.py" else [], path.name)
+        runs = (ROOT / "docs" / "authoring" / "runs.md").read_text(encoding="utf-8")
+        for said in ("The engine is %s at effort %s" % (MODEL, EFFORT["engine"]),
+                     "The simulated user runs on %s at effort %s" % (MODEL, EFFORT["user"]),
+                     "graders and reviewers on %s at effort %s" % (MODEL, EFFORT["grader"])):
+            self.assertIn(said, runs)
+
     def test_the_engine_command(self):
         cmd = cli.engine_cmd("dia-skopos x", "/p/dia", "build")
-        for a, b in (("--model", MODEL), ("--effort", "high"), ("--output-format", "stream-json"),
+        for a, b in (("--model", MODEL), ("--effort", EFFORT["engine"]), ("--output-format", "stream-json"),
                      ("--plugin-dir", "/p/dia"), ("--permission-mode", "acceptEdits")):
             self.assertEqual(cmd[cmd.index(a) + 1], b)
         self.assertIn("--verbose", cmd)
@@ -224,7 +243,7 @@ class VoidChecks(unittest.TestCase):
             "no @synced plugin": [init(plugins=(("dia", "8.0.0"), ("notes@synced", "1")))] + GOOD[1:],
             "no anthropic-skills: skill in any init": [init(skills=["anthropic-skills:pdf"])] + GOOD[1:],
             "no failed turn": GOOD[:-1] + [result(error=True)],
-            "every init names claude-opus-5-5": [init(model="claude-fable-5-2")] + GOOD[1:],
+            LOADED: [init(model="claude-fable-5-2")] + GOOD[1:],
             "no other skill called": GOOD[:-1] + [skill_call("simplify"), result()],
         }
         for check, events in cases.items():
@@ -233,7 +252,7 @@ class VoidChecks(unittest.TestCase):
 
     def test_a_later_turn_spoils_the_run(self):
         later = [init(model="claude-fable-5-2"), result()]
-        self.assertEqual(self.failed([turn_of(GOOD), turn_of(later)]), ["every init names claude-opus-5-5"])
+        self.assertEqual(self.failed([turn_of(GOOD), turn_of(later)]), [LOADED])
         self.assertEqual(self.failed([turn_of(GOOD), turn_of([init(), result()], code=1)]), ["no failed turn"])
 
     def test_the_first_message_byte_for_byte(self):
@@ -625,7 +644,8 @@ class _Suite(unittest.TestCase):
         for n, t in enumerate(trials, 1):
             d = os.path.join(self.folder(skill, task, label), "trial-%d" % n)
             os.makedirs(d)
-            rec = dict(skill=skill, task=task, label=label, cli_version=t.get("cli", "v1"), today="2026-12-20")
+            rec = dict(skill=skill, task=task, label=label, cli_version=t.get("cli", "v1"), today="2026-12-20",
+                       model=t.get("model"), effort=t.get("effort"))
             if "void" in t:
                 if t["void"] is not None:
                     rec["void"] = t["void"]
@@ -702,7 +722,7 @@ class DryRun(_Suite):
         for n in (1, 2):
             rec = self.record("dia-skopos", "one-turn", n)
             self.assertFalse(rec["void"], rec["void_checks"])
-            self.assertEqual((rec["model"], rec["effort"], rec["build"]["version"]), (MODEL, "high", build["version"]))
+            self.assertEqual((rec["model"], rec["effort"], rec["build"]["version"]), (MODEL, EFFORT["engine"], build["version"]))
             self.assertEqual(rec["cost"], 0.5)
             self.assertEqual(rec["today"], dt.date.today().isoformat())
             self.assertIn((dt.date.today() + dt.timedelta(days=3)).isoformat(), rec["message"])
@@ -739,7 +759,7 @@ class DryRun(_Suite):
         rec = self.record("dia-skopos", "one-turn")
         self.assertTrue(rec["void"])
         self.assertEqual(sorted(w for w, ok, _ in rec["void_checks"] if not ok),
-                         ["every init names claude-opus-5-5", "no @synced plugin"])
+                         [LOADED, "no @synced plugin"])
         code, out = self.call(grade.main, "dia-skopos", "one-turn", self.label)
         self.assertIn("void, not graded", out)
 
@@ -758,7 +778,7 @@ class DryRun(_Suite):
         self.assertEqual(rec["dialogue"][2], ["user", "I am not sure."])   # "YOU:" taken off
         self.assertEqual(rec["cost"], 1.5)          # the last turn's, cumulative over the resumed session
         self.assertEqual(rec["user_cost"], 0.02)
-        self.assertEqual(rec["user_effort"], "low")
+        self.assertEqual(rec["user_effort"], EFFORT["user"])
 
     def test_the_dialogue_ends_on_the_personas_line_without_a_last_word(self):
         self.set_task("dia-quaestio", "dialogue", 'cap: 4\nend: ["Thanks, that settles it."]\n')
@@ -1117,6 +1137,18 @@ class EvidenceGate(_Suite):
         self.assertNotIn("VOID", out)
         self.assertIn("gate: RERUN THE RELEASED TEXT (the stored released trials ran on CLI 2.1.1 and the new text's "
                       "on CLI 2.1.2", out)
+
+    def test_released_trials_of_another_engine_are_no_side_of_the_decision(self):
+        # one CLI on both sides, so only the model, or only the effort, tells the stored trials apart
+        now = dict(model="m-2", effort="medium")
+        for was in (dict(model="m-1", effort="medium"), dict(model="m-2", effort="high")):
+            old, new = "old-%(model)s-%(effort)s" % was, "new-to-%(model)s-%(effort)s" % was
+            self.hand_label("dia-skopos", "one-turn", old, [dict(self.ALL_MET, **was)] * 5)
+            self.hand_label("dia-skopos", "one-turn", new, [dict(self.ALL_MET, **now)] * 5)
+            code, out = self.call(report.main, "dia-skopos", "one-turn", new, "--released", old)
+            self.assertEqual(code, 3, out)
+            self.assertIn("gate: RERUN THE RELEASED TEXT (the stored released trials ran on CLI v1, %s at effort %s "
+                          "and the new text's on CLI v1, m-2 at effort medium" % (was["model"], was["effort"]), out)
 
     def test_a_first_stage_gate_after_a_cli_update_holds_the_new_trials_against_the_released_on_their_cli(self):
         # the new text fails on 2.1.2 where the released met on 2.1.2: the older released misses are left out
