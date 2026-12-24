@@ -63,7 +63,7 @@ The terms of evaluation (task, trial, transcript, assertion, grader, reference s
 | brief | what `dia` hands an agent | the record of dia-quaestio | brief |
 | purpose | what a skill is for in every run: its opening paragraph | goal | |
 | the hold | holding back the course and the text to act on until the user has replied to the questions | | |
-| engine | claude-opus-5-5, the model every skill is written for and run on | | model |
+| engine | claude-opus-5-6, the model every skill is written for and run on | | model |
 | released text | the skill text that users have now; its stored trials are the baseline of a release | old text | |
 | batch | the trials and readings one plan makes, kept in one folder | | |
 | reviewer | a subagent that reads a skill text, not a trial | grader | |
@@ -76,7 +76,7 @@ The terms of evaluation (task, trial, transcript, assertion, grader, reference s
 
 ## 3. Terms of art
 
-A term of art is used where it names what the sentence means, with what the skill does differently said beside it. Where the engine's own sense of a word differs from the skill's and the difference cannot be said in a clause, the skill keeps its own wording. Each word here was checked by asking a fresh instance of the engine to define it with nothing else in its context. Not used as terms of art, because the engine's sense differs from the skill's: SAST's test (the engine knows it as rating importance and certainty), dialectical inquiry (the engine expects a synthesis every time), the principle of charity (it reads a position so that it comes out consistent, which dia-reductio must not do), appeal to authority (the engine takes it as a fallacy, where dia-warrant counts testimony within its basis), and steelman (to the engine it means improving the idea, which dia-quaestio forbids). Not known to the engine: Rieseberg's altitude, depth and range.
+A term of art is used where it names what the sentence means, with what the skill does differently said beside it. Where the engine's own sense of a word differs from the skill's and the difference cannot be said in a clause, the skill keeps its own wording. Each word here was checked by asking a fresh instance of the engine to define it with nothing else in its context. Not used as terms of art, because the engine's sense differs from the skill's: SAST's test (the engine knows it as rating importance and certainty), dialectical inquiry (the engine expects a synthesis every time), the principle of charity (it reads a position so that it comes out consistent, which dia-reductio must not do), appeal to authority (the engine takes it as a fallacy unless the authority is sound, where dia-warrant counts testimony within its basis), and steelman (to the engine it means improving the idea, which dia-quaestio forbids). Not known to the engine: Rieseberg's altitude, depth and range.
 
 | Term | Where | What the skill does differently | Source |
 |---|---|---|---|

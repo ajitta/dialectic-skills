@@ -21,7 +21,7 @@ import uuid
 
 # the model and the effort of each role: the one place that sets them (docs/authoring/runs.md says them to a reader,
 # and tests/test_evals.py holds the two equal)
-ENGINE = {"model": "claude-opus-5-5", "effort": {"engine": "high", "user": "low", "grader": "high"}}
+ENGINE = {"model": "claude-opus-5-6", "effort": {"engine": "medium", "user": "low", "grader": "high"}}
 NL = "\n"
 NO_SYNC = {"syncClaudeAiSkills": False, "syncClaudeAiPlugins": False}
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
