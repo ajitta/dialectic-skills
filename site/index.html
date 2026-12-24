@@ -104,7 +104,7 @@
     <ul class="wants" aria-label="Pick a skill by what you want to do">
       <li data-reveal style="--i:0"><a href="#dia-skopos"><span class="dot"></span><span class="wants__goal">See what you asked for and the goal it is for, then choose between them</span><code>dia-skopos</code></a></li>
       <li data-reveal style="--i:1"><a href="#dia-elenchus"><span class="dot"></span><span class="wants__goal">Find out what you really mean by a word or an idea</span><code>dia-elenchus</code></a></li>
-      <li data-reveal style="--i:2"><a href="#dia-quaestio"><span class="dot"></span><span class="wants__goal">Turn a rough idea into options and a plan</span><code>dia-quaestio</code></a></li>
+      <li data-reveal style="--i:2"><a href="#dia-quaestio"><span class="dot"></span><span class="wants__goal">Turn a rough idea into options and one next step</span><code>dia-quaestio</code></a></li>
       <li data-reveal style="--i:3"><a href="#dia-reductio"><span class="dot"></span><span class="wants__goal">Check whether a claim holds together</span><code>dia-reductio</code></a></li>
       <li data-reveal style="--i:4"><a href="#dia-negative"><span class="dot"></span><span class="wants__goal">See whether a slogan, policy or promise lives up to its own words</span><code>dia-negative</code></a></li>
       <li data-reveal style="--i:5"><a href="#dia-warrant"><span class="dot"></span><span class="wants__goal">See how well the reasons behind a conclusion actually support it</span><code>dia-warrant</code></a></li>
@@ -397,7 +397,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-ratchet</span></h3>
       <p class="lead" data-reveal style="--i:2">Check and fix in rounds.</p>
-      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a search, a tool run or a source you supplied, never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so later rounds can’t undo it. It stops by itself on zero defects, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3). At the end you know which claims were checked, and what no check could settle is listed with what would settle it.</p>
+      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a search, a tool run or a source you supplied, never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so a later round can change it only on new outside evidence. It stops by itself when no confirmed defect is left, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3). At the end you know which claims were checked, and what no check could settle is listed with what would settle it.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-ratchet</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-ratchet</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -453,7 +453,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-regula</span></h3>
       <p class="lead" data-reveal style="--i:2">Write text a model will follow.</p>
-      <p data-reveal style="--i:3">A style check for instructions you give an AI: a skill file, a prompt for an agent, a project’s agent file, a rules file. It holds the text to four rules. Each paragraph says what result it wants, with its conditions and fallback in the same sentence. A word that sets a limit is as narrow as you meant it. There are fewer instructions, each with its reason. Each thing has one name. Asked only for a review, it lists what breaks a rule, most serious first, and changes nothing until you pick.</p>
+      <p data-reveal style="--i:3">A style check for instructions you give an AI: a skill file, a prompt for an agent, a project’s agent file, a rules file. It holds the text to four rules. Each paragraph holds one rule: what result it wants, with its conditions and fallback in the same place. A word that sets a limit is as narrow as you meant it. There are fewer instructions, each with its reason. Each thing has one name. Asked only for a review, it lists what breaks a rule, most serious first, and changes nothing until you pick.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-regula</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-regula</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -618,7 +618,7 @@ Only touch files the task needs.
         <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">For <code>dia-techne</code>: keep to the thing asked for instead of working for the goal behind it</span><span class="rows__value"><code>--aim=request</code></span></li>
         <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">Round cap for <code>dia-ratchet</code>, three where none is given</span><span class="rows__value"><code>--max N</code></span></li>
         <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">For <code>dia-quaestio</code>: test the idea harder, or set the length of the dialogue</span><span class="rows__value"><code>stress</code> <code>quick</code> <code>deep</code></span></li>
-        <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">Criteria for <code>dia-emend</code> and <code>dia-ratchet</code>: anything after the name</span><span class="rows__value"><code>dia-emend for tone</code></span></li>
+        <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">Criteria for <code>dia-emend</code> and <code>dia-ratchet</code>: say them in the message</span><span class="rows__value"><code>dia-emend for tone</code></span></li>
       </ul>
     </div>
 

@@ -4,7 +4,7 @@
 
 웹사이트: [ajitta.github.io/dialectic-skills](https://ajitta.github.io/dialectic-skills/)
 
-추론과 검토를 위한 스킬 열세 개와, 그 스킬들을 부르는 스킬 `dia` 하나를 담은 플러그인입니다. 스킬 하나하나는 함수입니다. 목적이 하나이고, 건네받은 것으로 일하며, 한 가지를 돌려줍니다. 서로를 알지 못합니다. 패키지는 지시문뿐입니다. Markdown, YAML, JSON이고, ChatGPT용 zip에는 목록에 쓰는 그림 두 장이 더 있습니다. 스킬은 이름으로 부를 때만 시작합니다. 메시지의 첫 단어로 쓰거나, 쓰는 앱이 스킬을 고르는 방식으로 고릅니다.
+추론과 검토를 위한 스킬 열세 개와, 그 스킬들을 부르는 스킬 `dia` 하나를 담은 플러그인입니다. 스킬 하나하나는 함수입니다. 목적이 하나이고, 건네받은 것으로 일하며, 한 가지를 돌려줍니다. 열세 스킬은 서로를 알지 못합니다. 패키지는 지시문뿐입니다. Markdown, YAML, JSON이고, ChatGPT용 zip에는 목록에 쓰는 그림 두 장이 더 있습니다. 스킬은 이름으로 부를 때만 시작합니다. 메시지의 첫 단어로 쓰거나, 쓰는 앱이 스킬을 고르는 방식으로 고릅니다.
 
 | 스킬 | 목적 | 건넬 것 | 돌려주는 것 | 응답자 필요 |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ codex plugin add dia@dialectic-skills
 - `--max N` (`dia-ratchet`): 라운드 상한. 주지 않으면 3입니다.
 - `stress`, `quick`, `deep` (`dia-quaestio`): 생각을 더 세게 시험하거나, 대화의 길이를 정합니다.
 
-`dia-skopos`, `dia-elenchus`, `dia-quaestio`는 대화를 합니다. 묻고 답을 기다립니다. 나머지는 한 번의 답으로 일합니다(`dia-ratchet`은 글을 정해 주지 않으면 직전 답을 다루고, 주제만 주면 먼저 어느 글인지 묻습니다). `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan`, `dia-adjudicate`는 여러분만 답할 수 있는 것을 질문으로 열거하면서 각 답이 무엇을 가르는지 적고, 그런 질문이 있으면 취할 방향과 그대로 쓸 글을 여러분이 답한 뒤에 줍니다. 나머지 다섯(`dia-techne`, `dia-emend`, `dia-ratchet`, `dia-regula`, `dia-negative`)은 질문 목록 없이 끝냅니다. 여러분만 채울 수 있는 것은 표시한 빈칸으로 남기거나, 결과가 무엇에 달려 있는지로 적습니다.
+`dia-skopos`, `dia-elenchus`, `dia-quaestio`는 대화를 합니다. 묻고 답을 기다립니다. 나머지는 한 번의 답으로 일합니다(`dia-ratchet`은 글을 정해 주지 않으면 직전 답을 다루고, 주제만 주면 먼저 어느 글인지 묻습니다). `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan`, `dia-adjudicate`는 여러분만 답할 수 있는 것을 질문으로 열거하면서 각 답이 무엇을 가르는지 적고, 그런 질문이 있으면 취할 방향과 그대로 쓸 글을 여러분이 답한 뒤에("모른다"도 답입니다), 또는 답할 사람이 없다고 들었을 때 줍니다. 나머지 다섯(`dia-techne`, `dia-emend`, `dia-ratchet`, `dia-regula`, `dia-negative`)은 질문 목록 없이 끝냅니다. 여러분만 채울 수 있는 것은 표시한 빈칸으로 남기거나, 결과가 무엇에 달려 있는지로 적습니다.
 
 ## `dia`: 대상을 비판하고 판정하기
 

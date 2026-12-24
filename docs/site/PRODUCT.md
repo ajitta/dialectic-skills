@@ -87,7 +87,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 3. Exactness over reach: a command, a name or a surface that the README gives is given in the README's
    words. What the page adds to it (the Codex update and list commands, the skills-folder route, the Git
    URL, workspace installs) is checked at that surface's own documentation before it goes on the page.
-4. Works anywhere, needs nothing: no setup beyond the install route for the surface in use.
+4. Works anywhere, needs nothing: no setup beyond the install route for the surface in use, and on claude.ai its setting "Code execution and file creation".
 
 ## Accessibility & Inclusion
 

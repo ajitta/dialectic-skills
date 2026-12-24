@@ -4,7 +4,7 @@
 
 Website: [ajitta.github.io/dialectic-skills](https://ajitta.github.io/dialectic-skills/)
 
-Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill that calls them. Each skill is a function: it has one purpose, works from what it is handed, and returns one thing. None of them knows the others. The package is instructions only: Markdown, YAML and JSON, and two listing images in the ChatGPT zip. A skill starts only when you call it by name: as the first word of your message, or selected the way your app selects a skill.
+Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill that calls them. Each skill is a function: it has one purpose, works from what it is handed, and returns one thing. None of the thirteen knows the others. The package is instructions only: Markdown, YAML and JSON, and two listing images in the ChatGPT zip. A skill starts only when you call it by name: as the first word of your message, or selected the way your app selects a skill.
 
 | Skill | What it is for | Hand it | It returns | Needs a respondent |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ What follows the name is what the skill works from: the claim, the plan, the dra
 - `--max N` (`dia-ratchet`): the round cap, three where none is given.
 - `stress`, `quick`, `deep` (`dia-quaestio`): test the idea harder, or set the length of the dialogue.
 
-`dia-skopos`, `dia-elenchus` and `dia-quaestio` hold a dialogue: they ask and wait for your answer. The others work in one reply (`dia-ratchet` works on the last answer when you name no text, and first asks which text when your message gives only a topic). `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan` and `dia-adjudicate` list what only you can answer as questions, each with what its answer decides, and where they have such questions they give the course and the text to act on only after you answer. The other five (`dia-techne`, `dia-emend`, `dia-ratchet`, `dia-regula`, `dia-negative`) finish without a list of questions: what only you can supply is left as a marked placeholder, or named as what the result depends on.
+`dia-skopos`, `dia-elenchus` and `dia-quaestio` hold a dialogue: they ask and wait for your answer. The others work in one reply (`dia-ratchet` works on the last answer when you name no text, and first asks which text when your message gives only a topic). `dia-reductio`, `dia-warrant`, `dia-conjecture`, `dia-counterplan` and `dia-adjudicate` list what only you can answer as questions, each with what its answer decides, and where they have such questions they give the course and the text to act on only after you reply ("I don't know" is a reply), or where they were told that nobody will answer. The other five (`dia-techne`, `dia-emend`, `dia-ratchet`, `dia-regula`, `dia-negative`) finish without a list of questions: what only you can supply is left as a marked placeholder, or named as what the result depends on.
 
 ## `dia`: a target criticised and judged
 
