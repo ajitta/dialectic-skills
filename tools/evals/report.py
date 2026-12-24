@@ -14,10 +14,10 @@ is INCOMPLETE until the trials are read. Capability assertions are reported as r
 so that a miss is an instance of the fault, gets the count of judging.md: one-sided Fisher's exact test on the last
 five of each side, an unknown counted as an instance and as none, shown only where both are under 0.05.
 The gate never passes on missing evidence: a label with no trial that counts fails; an ungraded trial on either
-side or an assertion without verdicts leaves it incomplete. CLI versions are compared only within the decision: the
-new text's trials it uses (the last five, or all under five) must share one CLI, or the decision is VOID; the released
-trials are held against them on that CLI only, the others named and left out, and where no stored released trial ran
-on it the gate asks for a released rerun on it.
+side or an assertion without verdicts leaves it incomplete. What a trial ran on (the CLI version, the model and the
+effort) is compared only within the decision: the new text's trials it uses (the last five, or all under five) must
+share one, or the decision is VOID; the released trials are held against them on that one only, the others named and
+left out, and where no stored released trial ran on it the gate asks for a released rerun on it.
 Exit 0 when the gate passes, 1 when it fails, 3 when it is flagged or undecided.
 """
 import argparse
@@ -36,9 +36,15 @@ FIVE = 5
 MET, MISSED, UNKNOWN = "met", "missed", "unknown"
 
 
+def ran_on(rec):
+    """What a trial ran on, as one string: the CLI version, and the model and effort its record names."""
+    return ", ".join([str(rec.get("cli_version"))] +
+                     ["%s at effort %s" % (rec["model"], rec.get("effort"))] * bool(rec.get("model")))
+
+
 def verdicts(folder):
     """What a label's folder holds: {assertion id: [verdicts in trial order]} of the graded trials that count,
-    the number of trials, void and ungraded ones, and the CLI version of each graded trial in order."""
+    the number of trials, void and ungraded ones, and what each graded trial ran on (`cli`), in order."""
     out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
     for _, path in trials_of(folder):
         out["trials"] += 1
@@ -51,7 +57,7 @@ def verdicts(folder):
         if not os.path.isfile(gpath):
             out["ungraded"] += 1
             continue
-        out["cli"].append(str(rec.get("cli_version")))
+        out["cli"].append(ran_on(rec))
         with open(gpath, encoding="utf-8") as f:
             grades = {k: g["verdict"] for k, g in json.load(f)["grades"].items()}
         out["graded"].append((out["cli"][-1], grades))
@@ -61,7 +67,7 @@ def verdicts(folder):
 
 
 def on_cli(side, version):
-    """A side cut down to its graded trials on one CLI version, in order."""
+    """A side cut down to the graded trials that ran on `version` (as ran_on gives it), in order."""
     out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
     for v, grades in side["graded"]:
         if v != version:
@@ -164,7 +170,7 @@ def report(items, released, new):
 
 
 def new_window(n):
-    """The CLI versions of the new text's trials a decision uses: the last five once it has five, else all."""
+    """What the new text's trials a decision uses ran on: the last five once it has five, else all."""
     return sorted(set(n["cli"][-FIVE:] if len(n["cli"]) >= FIVE else n["cli"]))
 
 
@@ -206,7 +212,7 @@ def main(argv=None):
     window = new_window(n)
     if len(window) > 1:
         print("gate: VOID (the new text's trials the decision uses ran on CLI versions %s: run more trials of the new "
-              "text on one CLI until its last five, or all of them, are on it)" % ", ".join(window))
+              "text on one until its last five, or all of them, are on it)" % ", ".join(window))
         return 3
     version = window[0]
     left = sorted(set(r["cli"] + n["cli"]) - {version})

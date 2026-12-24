@@ -9,8 +9,8 @@ cost, calls and the day of the grading}. A trial already graded is skipped, or w
 --regrade graded again after its grades.json is renamed grades-<date>.json (never overwriting one). With --recheck the
 code graders and the quote check run again on the grader's stored answers, with no model call, for a change to the check
 alone: a change to the prompt or to an assertion's question needs --regrade. A void
-trial is not graded. The grader is claude-opus-5-5 at effort high with no plugin and no tools, through cli.ask (so
-DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's
+trial is not graded. The grader is the model of cli.ENGINE at its grader effort, with no plugin and no tools, through
+cli.ask (so DIA_EVALS_CLI stands in for it offline). Its prompt holds the task's first message, material and persona, the run's
 dialogue and tool calls, and the model assertions; never the label, the version, the revision or the digest. Dates in
 the task are resolved with the day the trial ran. A model verdict whose quote is not found in what the grader was
 given becomes unknown. A call that gives no JSON answer is made once more; if that fails too, the trial is left
@@ -374,15 +374,15 @@ def grade_trial(folder, task_dir, items, base, tok):
         got = None
         while got is None and tries < GRADER_TRIES:
             tries += 1
-            text, c = cli.ask(prompt, cli.GRADER_EFFORT, base, tok)
+            text, c = cli.ask(prompt, cli.ENGINE["effort"]["grader"], base, tok)
             cost += c or 0
             got = parse_answer(text, [a["id"] for a in model_items]) if text else None
         if got is None:
             return None
         grades.update(checked(got, trial, task_dir, model_items, today))
-    out = dict(grades=grades, grader_model=cli.MODEL if model_items else None,
-               grader_effort=cli.GRADER_EFFORT if model_items else None, grader_cost=cost, grader_calls=tries,
-               graded_on=dt.date.today().isoformat())
+    out = dict(grades=grades, grader_model=cli.ENGINE["model"] if model_items else None,
+               grader_effort=cli.ENGINE["effort"]["grader"] if model_items else None,
+               grader_cost=cost, grader_calls=tries, graded_on=dt.date.today().isoformat())
     write_grades(folder, out)
     return out
 

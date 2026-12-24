@@ -19,10 +19,9 @@ import sys
 import time
 import uuid
 
-MODEL = "claude-opus-5-5"
-ENGINE_EFFORT = "high"
-USER_EFFORT = "low"
-GRADER_EFFORT = "high"
+# the model and the effort of each role: the one place that sets them (docs/authoring/runs.md says them to a reader,
+# and tests/test_evals.py holds the two equal)
+ENGINE = {"model": "claude-opus-5-5", "effort": {"engine": "high", "user": "low", "grader": "high"}}
 NL = "\n"
 NO_SYNC = {"syncClaudeAiSkills": False, "syncClaudeAiPlugins": False}
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -1031,8 +1030,8 @@ def split_long(cmd):
 
 def engine_cmd(message, plugin, tools, session=None, max_turns=100, add_dir=False):
     names, allowed, perm = tools if isinstance(tools, tuple) else TOOLSETS[tools]
-    cmd = ["-p", message, "--model", MODEL, "--effort", ENGINE_EFFORT, "--max-turns", str(max_turns),
-           "--output-format", "stream-json", "--verbose", "--tools", names, "--allowedTools", allowed]
+    cmd = ["-p", message, "--model", ENGINE["model"], "--effort", ENGINE["effort"]["engine"],
+           "--max-turns", str(max_turns), "--output-format", "stream-json", "--verbose", "--tools", names, "--allowedTools", allowed]
     if plugin:
         cmd += ["--plugin-dir", plugin]
         if add_dir:
@@ -1067,8 +1066,8 @@ def ask(prompt, effort, base, tok, timeout=900):
     Returns (text, cost); ("", 0) when the call fails."""
     root = fresh_root(base)
     try:
-        argv, data = split_long(["-p", prompt, "--model", MODEL, "--effort", effort, "--tools", "", "--max-turns",
-                                 "2", "--output-format", "json"])
+        argv, data = split_long(["-p", prompt, "--model", ENGINE["model"], "--effort", effort, "--tools", "",
+                                 "--max-turns", "2", "--output-format", "json"])
         code, out, _ = spawn(exe() + argv, os.path.join(root, "work"), run_env(root, tok), subprocess.PIPE,
                              subprocess.PIPE, data, timeout)
         if code == "timeout" or not out:
@@ -1197,7 +1196,7 @@ def void_checks(turns, skill, version, expected_first, sent, no_skill=False, mar
               if code != 0 or not p["result"] or p["result"].get("is_error")]
     check("no failed turn", turns and not failed and "Failed to authenticate" not in raw, "turns %s" % failed)
     models = sorted({str(i.get("model")) for i in inits})
-    check("every init names %s" % MODEL, models == [MODEL], str(models))
+    check("every init names %s" % ENGINE["model"], models == [ENGINE["model"]], str(models))
     check("the first message is the task's, byte for byte", sent is not None and expected_first in sent,
           "not found in the session transcript" if sent is None else "")
     touched = private_touches(c for t in turns for c in t[1]["calls"])
