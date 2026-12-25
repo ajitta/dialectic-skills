@@ -53,7 +53,7 @@ Noted from reading, with no fault seen; each waits for a run that shows a fault 
 1. Write the draft outside the repository, in the batch folder.
 2. One independent review beside the released text, by a subagent given the records and none of the author's reasons, asked the two questions of `runs.md`, "Rules". Each finding comes with a message on which the text would go wrong. Run it before a sentence is added for it: of the 43 findings on the drafts of 9.0.0, each run twice, four came at all. Mend what comes, and have the same reviewer read the mend again.
 3. One blind reading: a fresh reader given only the text reports each sentence it cannot act on with certainty. The result is a list of forks, not a score. Mend a sentence that reads two ways; leave a request for a default that no text can hold.
-4. The regression gate of `judging.md` on every rewritten skill, and the runs beside the plain request (`docs/spec.md` §3 item 11).
+4. The regression gate of `judging.md` on every rewritten skill, and the runs beside the plain request that `judging.md` asks of a rewrite.
 5. A sentence changed after these is reviewed again, and the commit says it was not run.
 
 The briefs for the review and the blind reading: `C:/Users/ajitta/work/dia-probes/restate-all-2026-12-09/`.
