@@ -21,6 +21,7 @@ left out, and where no stored released trial ran on it the gate asks for a relea
 Exit 0 when the gate passes, 1 when it fails, 3 when it is flagged or undecided.
 """
 import argparse
+import datetime as dt
 import json
 import math
 import os
@@ -42,14 +43,26 @@ def ran_on(rec):
                      ["%s at effort %s" % (rec["model"], rec.get("effort"))] * bool(rec.get("model")))
 
 
-def verdicts(folder):
+def by_assertion(graded):
+    """{assertion id: [verdicts in trial order]} of [(what it ran on, {id: verdict})]. A trial graded before an
+    assertion was added is unknown on it and keeps its place: left out, it would make five trials four."""
+    ids = dict.fromkeys(k for _, grades in graded for k in grades)
+    return {k: [grades.get(k, UNKNOWN) for _, grades in graded] for k in ids}
+
+
+def verdicts(folder, message_on=None):
     """What a label's folder holds: {assertion id: [verdicts in trial order]} of the graded trials that count,
-    the number of trials, void and ungraded ones, and what each graded trial ran on (`cli`), in order."""
-    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
+    the number of trials, void and ungraded ones, and what each graded trial ran on (`cli`), in order. With
+    `message_on` (a day -> the task's first message), a trial that was sent another one is counted under `other` and
+    nowhere else."""
+    out = dict(verdicts={}, trials=0, void=0, ungraded=0, other=0, cli=[], graded=[])
     for _, path in trials_of(folder):
-        out["trials"] += 1
         with open(os.path.join(path, "record.json"), encoding="utf-8") as f:
             rec = json.load(f)
+        if message_on and rec.get("message") and rec["message"] != message_on(rec):
+            out["other"] += 1
+            continue
+        out["trials"] += 1
         if rec.get("void", True):   # a record without the key was cut short
             out["void"] += 1
             continue
@@ -61,23 +74,15 @@ def verdicts(folder):
         with open(gpath, encoding="utf-8") as f:
             grades = {k: g["verdict"] for k, g in json.load(f)["grades"].items()}
         out["graded"].append((out["cli"][-1], grades))
-        for k, v in grades.items():
-            out["verdicts"].setdefault(k, []).append(v)
+    out["verdicts"] = by_assertion(out["graded"])
     return out
 
 
 def on_cli(side, version):
     """A side cut down to the graded trials that ran on `version` (as ran_on gives it), in order."""
-    out = dict(verdicts={}, trials=0, void=0, ungraded=0, cli=[], graded=[])
-    for v, grades in side["graded"]:
-        if v != version:
-            continue
-        out["trials"] += 1
-        out["cli"].append(v)
-        out["graded"].append((v, grades))
-        for k, x in grades.items():
-            out["verdicts"].setdefault(k, []).append(x)
-    return out
+    graded = [x for x in side["graded"] if x[0] == version]
+    return dict(verdicts=by_assertion(graded), trials=len(graded), void=0, ungraded=0, cli=[v for v, _ in graded],
+                graded=graded)
 
 
 def _decide(released, new):
@@ -190,7 +195,8 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         home = tasks.evals_home(a.evals)
-        items = tasks.assertions(tasks.task_dir(home, a.skill, a.task))
+        tdir = tasks.task_dir(home, a.skill, a.task)
+        items = tasks.assertions(tdir)
         if not a.released:
             import run
             a.released = run.released_tag()
@@ -198,9 +204,16 @@ def main(argv=None):
         print("STOP: %s" % e)
         return 2
     base = os.path.join(home, "results", a.skill, a.task)
-    r = verdicts(os.path.join(base, a.released))
-    n = verdicts(os.path.join(base, a.label)) if a.label.strip() else dict(trials=0)
+
+    def message_on(rec):   # task.md as it stands now, its dates resolved on the trial's day
+        message = tasks.first_message(tdir, dt.date.fromisoformat(rec["today"]))
+        return tasks.without_skill_name(message, a.skill) if rec.get("no_skill") else message
+    r = verdicts(os.path.join(base, a.released), message_on)
+    n = verdicts(os.path.join(base, a.label), message_on) if a.label.strip() else dict(trials=0)
     print("%s / %s: %s against %s" % (a.skill, a.task, a.label, a.released))
+    if r["other"] or n.get("other"):
+        print("left out of the decision: %d released and %d new trial(s) whose first message is not task.md's now"
+              % (r["other"], n.get("other", 0)))
     if not n["trials"] - n.get("void", 0):
         print("gate: FAIL (no trial that counts under the label %r)" % a.label)
         return 1

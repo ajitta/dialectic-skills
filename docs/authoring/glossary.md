@@ -81,7 +81,7 @@ These are the repository's terms for testing a skill (`judging.md`, `runs.md`).
 | success criteria | specific, measurable, achievable and relevant targets for the output | a task's assertions; no skill states success criteria for its own work |
 | eval suite | a set of tasks with one broad goal | three tasks per skill, outside the repository; `docs/handoff.md` says which are built |
 | capability eval, regression eval | hard tasks with a low pass rate, to improve on; tasks that used to pass and should keep passing | roles of assertions; only regression assertions gate a release |
-| pass@k, pass^k | at least one of k trials passes; all k pass | a task is flagged where a regression assertion fails pass^k (one miss by the new text); the gate itself fails only on four of five against four of five (`judging.md`) |
+| pass@k, pass^k | at least one of k trials passes; all k pass | a task is flagged where a regression assertion that every stored trial of the released text meets fails pass^k (one miss by the new text); the gate itself fails only on four of five against four of five (`judging.md`) |
 | saturation | an eval every solvable task of which passes, so it shows no more improvement | |
 | baseline | performance without the change under test; in the skill guide, the model without the skill | the stored trials of the released text, and once per skill the no-skill baseline |
 | ablation | (not in the sources; general usage) the same test with one part taken out, to see what that part does | a cut tested by the gate on the text without the sentence |

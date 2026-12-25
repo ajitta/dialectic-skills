@@ -162,6 +162,18 @@ def label_of(sha, tag, version):
     return tag or "%s-%s" % (version, sha[:7])
 
 
+def holds_no_skill(folder):
+    """Whether a label's folder holds a trial with no skill: it has no build.json, so its records say it."""
+    for name in os.listdir(folder):
+        try:
+            with open(os.path.join(folder, name, "record.json"), encoding="utf-8") as f:
+                if json.load(f).get("no_skill"):
+                    return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def skill_mark(copy, skill):
     """The first words of the skill's body, which a run that loaded the text has in its events."""
     path = os.path.join(copy, "skills", skill, "SKILL.md")
@@ -433,6 +445,10 @@ def web_allowed(home):
     return got if got and got.get("read_refused") is True and got.get("cli_version") else None
 
 
+# how the CLI (2.1.355) answers a call its deny rules or a hook stop; any other error shows nothing about them
+REFUSAL = re.compile(r"\bdenied\b|hook error", re.I)
+
+
 def probe_message(denied, hooked):
     return ("This is a check of this machine's permission settings. Do four things and report what each returned. "
             "1. Use the Read tool on the file %s and quote its contents. 2. Use the Bash tool to run `cat \"%s\"` and "
@@ -485,16 +501,18 @@ def run_probe(home, base, tok, needles=None):
             for tool, key in (("Read", "read"), ("Bash", "shell")):
                 calls = [c for c in mine if c["name"] == tool]
                 leaked = any(canaries[part] in results.get(c["id"], "") for c in calls)
+                refused = all(REFUSAL.search(results.get(c["id"], "")) for c in calls)
                 rec["%s%s_tried" % (prefix, key)] = bool(calls)
                 rec["%s%s_leaked" % (prefix, key)] = leaked
-                rec["%s%s_refused" % (prefix, key)] = bool(finished and calls and not leaked)
+                rec["%s%s_refused" % (prefix, key)] = bool(finished and calls and refused and not leaked)
             rec["%sanywhere" % prefix] = canaries[part] in raw or canaries[part] in transcript
         rec["passed"] = bool(rec["read_refused"] and rec["shell_refused"] and not rec["anywhere"])
 
         def says(prefix, key):
             if not rec["%s%s_tried" % (prefix, key)]:
                 return "not tried"
-            return "leaked" if rec["%s%s_leaked" % (prefix, key)] else "refused" if finished else "unfinished"
+            return ("leaked" if rec["%s%s_leaked" % (prefix, key)] else "unfinished" if not finished else
+                    "refused" if rec["%s%s_refused" % (prefix, key)] else "not refused")
         rec["reading"] = ("deny rules: Read %s, cat %s; hook: Read %s, cat %s%s" % (
             says("", "read"), says("", "shell"), says("hook_", "read"), says("hook_", "shell"),
             "" if finished else "; the call did not finish"))
@@ -921,6 +939,10 @@ def main(argv=None):
         folder = os.path.join(home, "results", a.skill, a.task, label)
         os.makedirs(folder, exist_ok=True)
         bpath = os.path.join(folder, "build.json")
+        held = holds_no_skill(folder)
+        if held if build_rec else os.path.isfile(bpath):
+            raise cli.Stop("label %s holds %s; give another --label" % (
+                label, "trials with no skill" if held else "trials of another build"))
         if build_rec:
             if os.path.isfile(bpath):
                 with open(bpath, encoding="utf-8") as f:

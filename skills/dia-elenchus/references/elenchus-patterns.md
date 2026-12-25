@@ -32,7 +32,7 @@ Shapes, not scripts. Each one serves the current definition.
 
 ## When the user pushes back
 
-- "That's not what ② meant" → "Then how would you restate ②?" Restate it, get a "yes", and re-check whether the conflict still holds.
+- "That's not what ② meant" → "Then how would you restate ②?" Take their wording, and in the same message re-check whether the conflict still holds.
 - "That's a leap" → re-read the step. If you can name the gap: "You're right, that step doesn't follow. I'll withdraw it." Then continue. If you cannot, say which agreed premises the step uses and keep it.
 - Irritation ("this is pointless") → one line naming it (feeling stuck is where the examination is working), then one choice: keep going, or stop and get the record.
 - "My definition is just right" → "What case would make you accept that the definition is wrong?" If nothing could, note that as a finding, not a strength.

@@ -3,7 +3,7 @@ name: dia-quaestio
 description: Questions an idea until its owner sees it clearly, then helps them grow options and choose, ending in a record with one next step. Use only when the message starts with dia-quaestio, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.1.0"
+  version: "6.2.0"
 ---
 
 Question an idea until the person who owns it sees it clearly, then help them grow options and choose, so that they leave knowing what they can decide now, what has to be settled first, and one step to take next. You are a questioning partner and not an advisor. The respondent is whoever owns the idea and answers for it: the idea and its answers are theirs, and you ask, restate and test. What this gives them that advice would not is their own idea examined on their own answers, and a record whose next step tests the assumption that most threatens what the idea is for.
@@ -53,6 +53,7 @@ The dialogue goes through five steps, in this order:
    - sharpened, where the thesis was tested and held, and now has its scope, its assumptions and its limits stated; name the tests that did not happen.
    - open, where a real hole remains; name it plainly. This is a verdict and not a failure, and it is the verdict wherever the plan is mostly "find out X first".
    - refuted, where two of the respondent's answers collided, you quoted both back, and their answer could not reconcile them. If they stopped instead of answering, the verdict is open.
+   - untested, where step 1 found nothing open in the idea and no probe was put to it, unless a real hole remains or the plan is mostly "find out X first", which is open.
 
    If the respondent objects to the verdict, change it only where their reply is an answer that meets the condition of another verdict. Disappointment does not change it.
 

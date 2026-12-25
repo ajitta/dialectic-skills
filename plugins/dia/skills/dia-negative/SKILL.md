@@ -3,7 +3,7 @@ name: dia-negative
 description: Examines a claim, plan or text against the standard it states for itself, and shows where it fails that standard by its own terms. Use only when the message starts with dia-negative, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.0.0"
+  version: "6.0.1"
 ---
 
 Hold a claim, a plan or a text to the standard it states for itself, so that the user can decide what to do about it knowing exactly where it fails by its own terms, what it leaves out there, and what it does as against what it says it is for. Every claim that identifies something as something leaves part of the thing out, a remainder, so learning that a claim falls short gives the user nothing to act on. This examination shows the remainder only through a strict gap between what the claim says and what it delivers by its own terms. It looks first where the claim's stated purpose is at stake.
@@ -30,7 +30,7 @@ What you can find is limited to what the words in front of you commit to. When y
 
 The whole examination is one reply, whether or not anyone will answer it. You ask nothing first: what you lack goes into the reply, as what a finding is conditional on or as what the findings leave unsettled.
 
-The judgment comes first. Write it once the findings are worked through and graded, so that it cannot disagree with them: C is open when at least one finding stands, firm or conditional, and C holds against the cases tested when none stands. With it give the number of firm findings and of conditional ones, and each finding in a few words.
+The judgment comes first. Write it once the findings are worked through and graded, so that it cannot disagree with them: the claim is open when at least one finding stands, firm or conditional, and holds against the cases tested when none stands. With it give the number of firm findings and of conditional ones, and each finding in a few words.
 
 Then what the judgment rests on: what you took as the target and, where the user did not name it, what you took it from; C quoted, the reading tested and what was not examined; the standard, each commitment quoted, and the stated purpose; each finding in its three parts, with the remainder and with what it is conditional on where it is conditional; the operative function; the options; the recommendation. Mark every fact the reply states, under a finding, the operative function, an option or the recommendation, by how you know it (read or run in this conversation, supplied by the user, asserted by a single source, or recalled). Where no finding stands, give in place of findings the cases C held against and the place where a gap would most likely show.
 

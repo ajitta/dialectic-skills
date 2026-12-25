@@ -92,12 +92,16 @@ def _norm(s):
 
 
 def _loose(s):
-    return re.sub(r"[\W_]+", "", s)
+    """The letters and digits alone, and the point of a decimal: 10.5 is not 105."""
+    return re.sub(r"(?<=\d)(\.)(?=\d)|[\W_]+", lambda m: m.group(1) or "", s)
 
 
 # A straight-quoted span neither starts nor ends with a space: the closing mark of a short quote ("No.") would
-# otherwise open a span of the prose that runs to the next quote's opening mark. A straight quote stays on one line.
-QUOTE_PATS = [re.compile("\u201c([^\u201c\u201d]{8,600})\u201d"), re.compile(r'(?<![\w=])"(?!\s)([^"\n]{8,600})(?<!\s)"'),
+# otherwise open a span of the prose that runs to the next quote's opening mark. It may run over a soft line break, and
+# not into another paragraph, list item, quote block, heading or table row, where an unpaired mark would carry it.
+SOFT = r'\n(?!\s*(?:\n|$|[-*+]\s|\d+[.)]\s|[>#|]))'
+QUOTE_PATS = [re.compile("\u201c([^\u201c\u201d]{8,600})\u201d"),
+              re.compile(r'(?<![\w=])"(?!\s)((?:[^"\n]|%s){8,600})(?<!\s)"' % SOFT),
               re.compile("\u2018([^\u2018\u2019]{8,600})\u2019")]
 CUT = re.compile(r"\.{3,}|\u2026+|\[\s*\u2026?\s*\]")
 

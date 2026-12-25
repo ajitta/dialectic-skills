@@ -89,7 +89,7 @@
     </p>
     <div class="facts">
       <p class="fact" data-reveal style="--i:1"><strong class="fact__title">Instructions only.</strong> The package is Markdown, YAML and JSON, with no scripts. The skills use the tools your session already has. You need no background in philosophy to use it.</p>
-      <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message, and none of them knows the others.</p>
+      <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message or you select it by name, and none of the thirteen knows the others.</p>
       <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to the critics you name, or to three it picks, and has a separate agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
     </div>
   </div>
@@ -104,7 +104,7 @@
     <ul class="wants" aria-label="Pick a skill by what you want to do">
       <li data-reveal style="--i:0"><a href="#dia-skopos"><span class="dot"></span><span class="wants__goal">See what you asked for and the goal it is for, then choose between them</span><code>dia-skopos</code></a></li>
       <li data-reveal style="--i:1"><a href="#dia-elenchus"><span class="dot"></span><span class="wants__goal">Find out what you really mean by a word or an idea</span><code>dia-elenchus</code></a></li>
-      <li data-reveal style="--i:2"><a href="#dia-quaestio"><span class="dot"></span><span class="wants__goal">Turn a rough idea into options and a plan</span><code>dia-quaestio</code></a></li>
+      <li data-reveal style="--i:2"><a href="#dia-quaestio"><span class="dot"></span><span class="wants__goal">Turn a rough idea into options and one next step</span><code>dia-quaestio</code></a></li>
       <li data-reveal style="--i:3"><a href="#dia-reductio"><span class="dot"></span><span class="wants__goal">Check whether a claim holds together</span><code>dia-reductio</code></a></li>
       <li data-reveal style="--i:4"><a href="#dia-negative"><span class="dot"></span><span class="wants__goal">See whether a slogan, policy or promise lives up to its own words</span><code>dia-negative</code></a></li>
       <li data-reveal style="--i:5"><a href="#dia-warrant"><span class="dot"></span><span class="wants__goal">See how well the reasons behind a conclusion actually support it</span><code>dia-warrant</code></a></li>
@@ -173,7 +173,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-elenchus</span></h3>
       <p class="lead" data-reveal style="--i:2">Find out what you really mean.</p>
-      <p data-reveal style="--i:3">The method Socrates uses in Plato’s dialogues. You say what you think something is; the assistant asks about one concrete case at a time until your own answers pull against your definition. Often you end up stuck, in <i>aporia</i>, and that is a verdict, not a failure: you now know exactly which part you don’t know. It gives no advice during the dialogue, and it ends with a record of your definitions, the premises you agreed to and what is still not known.</p>
+      <p data-reveal style="--i:3">The method Socrates uses in Plato’s dialogues. You say what you think something is; the assistant asks about one concrete case at a time until your own answers pull against your definition, or it has come through the tests. Often you end up stuck, in <i>aporia</i>, and that is a verdict, not a failure: you now know exactly which part you don’t know. It gives no advice during the dialogue, and it ends with a record of your definitions, the premises you agreed to and what is still not known.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-elenchus</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-elenchus</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -263,7 +263,7 @@
         <p class="try__label">Try this prompt</p>
         <pre><code>dia-negative "We have an open-door policy, so anyone in the company can raise a problem with management at any time."</code></pre>
       </div>
-      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia negative "We have an open-door policy, so anyone in the company can raise a problem with management at any time."'>Copy the prompt</button></p>
+      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia-negative "We have an open-door policy, so anyone in the company can raise a problem with management at any time."'>Copy the prompt</button></p>
     </div>
   </article>
 
@@ -291,7 +291,7 @@
         <p class="try__label">Try this prompt</p>
         <pre><code>dia-warrant Mr Park in purchasing ran a 12-week trial and wrote a memo (memo.md) proposing we switch all our packaging film from supplier A to supplier B from 4 January 2027: seal defects fell from 0.92% to 0.34%, and it saves about 55 million won a year. I have to sign and reply by Friday the 27th for the Q1 order to go in. Please look at it together with the trial data (trial_weekly.csv) and tell me whether I can sign as is, or what I should reply to purchasing.</code></pre>
       </div>
-      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia warrant Mr Park in purchasing ran a 12-week trial and wrote a memo (memo.md) proposing we switch all our packaging film from supplier A to supplier B from 4 January 2027: seal defects fell from 0.92% to 0.34%, and it saves about 55 million won a year. I have to sign and reply by Friday the 27th for the Q1 order to go in. Please look at it together with the trial data (trial_weekly.csv) and tell me whether I can sign as is, or what I should reply to purchasing.'>Copy the prompt</button></p>
+      <p class="plate__actions" data-reveal style="--i:6"><button class="button button--ink" type="button" data-copy='dia-warrant Mr Park in purchasing ran a 12-week trial and wrote a memo (memo.md) proposing we switch all our packaging film from supplier A to supplier B from 4 January 2027: seal defects fell from 0.92% to 0.34%, and it saves about 55 million won a year. I have to sign and reply by Friday the 27th for the Q1 order to go in. Please look at it together with the trial data (trial_weekly.csv) and tell me whether I can sign as is, or what I should reply to purchasing.'>Copy the prompt</button></p>
     </div>
   </article>
 
@@ -369,7 +369,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-emend</span></h3>
       <p class="lead" data-reveal style="--i:2">One careful review of an answer or a draft.</p>
-      <p data-reveal style="--i:3">A careful editor’s single pass: factual errors, logical leaps, missing requirements, repetition. It looks at the passages that seem right as well as those that seem wrong, changes only what has a confirmed basis, and leaves the rest as you wrote it. Where it believes something is wrong but could not check it, nothing changes silently: in a draft in the chat, its correction stands in the passage, marked there as suspected.</p>
+      <p data-reveal style="--i:3">A careful editor’s single pass: factual errors, logical leaps, missing requirements, repetition. It looks at the passages that seem right as well as those that seem wrong, changes only what has a confirmed basis, and leaves the rest as you wrote it. Where it believes something is wrong but could not check it, nothing changes silently: in a draft in the chat, its correction stands in the passage, marked there as suspected; a quotation, a name you chose or a figure of yours keeps its wording, with the doubt in the reply.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-emend</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-emend</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -397,7 +397,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-ratchet</span></h3>
       <p class="lead" data-reveal style="--i:2">Check and fix in rounds.</p>
-      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a search, a tool run or a source you supplied, never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so later rounds can’t undo it. It stops by itself on zero defects, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3). At the end you know which claims were checked, and what no check could settle is listed with what would settle it.</p>
+      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a primary source it opened or you supplied, a tool run, or what you say about your own system; never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so a later round can change it only on new outside evidence. It stops by itself when a round confirms no defect, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3). At the end you know which claims were checked, and what no check could settle is listed with what would settle it.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-ratchet</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-ratchet</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -453,7 +453,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-regula</span></h3>
       <p class="lead" data-reveal style="--i:2">Write text a model will follow.</p>
-      <p data-reveal style="--i:3">A style check for instructions you give an AI: a skill file, a prompt for an agent, a project’s agent file, a rules file. It holds the text to four rules. Each paragraph says what result it wants, with its conditions and fallback in the same sentence. A word that sets a limit is as narrow as you meant it. There are fewer instructions, each with its reason. Each thing has one name. Asked only for a review, it lists what breaks a rule, most serious first, and changes nothing until you pick.</p>
+      <p data-reveal style="--i:3">A style check for instructions you give an AI: a skill file, a prompt for an agent, a project’s agent file, a rules file. It holds the text to four rules. Each paragraph holds one rule: what result it wants, with its conditions and fallback in the same place. A word that sets a limit is as narrow as you meant it. There are fewer instructions, each with its reason. Each thing has one name. Asked only for a review, it lists what breaks a rule, most serious first, and changes nothing until you pick.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-regula</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-regula</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -502,7 +502,7 @@ Only touch files the task needs.
   <div class="wrap">
     <div class="install__intro">
       <h2 class="head mask" id="install-title" data-reveal><span>Install</span></h2>
-      <p data-reveal style="--i:1"><strong>Where you install decides where dia shows up.</strong> An install made on the web (claude.ai, chatgpt.com) is saved to your account and appears on the web and in the mobile app. An install made in a desktop app stays on that computer. To use dia everywhere, install it once on the web and once in each desktop app you use. All routes work on Windows; no Python or shell setup is needed.</p>
+      <p data-reveal style="--i:1"><strong>Where you install decides where dia shows up.</strong> An install made on the web (claude.ai, chatgpt.com) is saved to your account and appears on the web and in the mobile app. An install made in a desktop app stays on that computer. To use dia everywhere, install it once on the web and once in each desktop app you use (an install made on claude.ai reaches Claude Code by itself when you sign in with the same account). All routes work on Windows; no Python or shell setup is needed.</p>
     </div>
 
     <div class="stages" data-reveal style="--i:2">
@@ -543,7 +543,7 @@ Only touch files the task needs.
         <h3 class="stage__name"><button type="button" class="stage__btn" aria-expanded="true" aria-controls="stage-claude"><span>claude.ai and Claude desktop</span></button></h3>
         <div class="stage__body" id="stage-claude">
           <ol class="steps">
-            <li>Settings › Capabilities: turn on <strong>Code execution and file creation</strong>. Skills need it, even though no dia skill runs code.</li>
+            <li>Settings › Capabilities: turn on <strong>Code execution and file creation</strong>. Skills need it, even though the plugin ships no code of its own.</li>
             <li><strong>Add the marketplace.</strong> Customize › Plugins › Add › Add marketplace, and enter:
               <div class="code"><pre><code>ajitta/dialectic-skills</code></pre></div>
               Copy the name rather than typing it: a misspelling such as <code>dialectric</code> fails with “Repository not found”. The Git URL <code>https://<wbr>github.com/<wbr>ajitta/<wbr><span class="nobr">dialectic-skills.git</span></code> works too.</li>
@@ -618,7 +618,7 @@ Only touch files the task needs.
         <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">For <code>dia-techne</code>: keep to the thing asked for instead of working for the goal behind it</span><span class="rows__value"><code>--aim=request</code></span></li>
         <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">Round cap for <code>dia-ratchet</code>, three where none is given</span><span class="rows__value"><code>--max N</code></span></li>
         <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">For <code>dia-quaestio</code>: test the idea harder, or set the length of the dialogue</span><span class="rows__value"><code>stress</code> <code>quick</code> <code>deep</code></span></li>
-        <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">Criteria for <code>dia-emend</code> and <code>dia-ratchet</code>: anything after the name</span><span class="rows__value"><code>dia-emend for tone</code></span></li>
+        <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">Criteria for <code>dia-emend</code> and <code>dia-ratchet</code>: say them in the message</span><span class="rows__value"><code>dia-emend for tone</code></span></li>
       </ul>
     </div>
 
@@ -661,7 +661,7 @@ Only touch files the task needs.
       </details>
       <details class="tile" name="faq" data-reveal style="--i:8">
         <summary><span>It works on one device but not another</span></summary>
-        <div class="tile__body"><p>Desktop installs stay on that computer; web installs are saved to your account and reach the mobile app. Install on the web for the web and mobile, and in each desktop app you use.</p></div>
+        <div class="tile__body"><p>Desktop installs stay on that computer; web installs are saved to your account and reach the mobile app. Install on the web for the web and mobile, and in each desktop app you use; an install made on claude.ai reaches Claude Code by itself.</p></div>
       </details>
       <details class="tile" name="faq" data-reveal style="--i:9">
         <summary><span>Every skill appears twice</span></summary>

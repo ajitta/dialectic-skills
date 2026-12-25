@@ -189,7 +189,7 @@ A pale sky-and-sand ground carried by near-black ink, with the logo's amber as t
 - **Sand Tone** (sand-tone): the panel tone on sand fields.
 - **Ink** (ink): text, the sticky switch bar, the footer, the right circle of the hero pair, ink buttons.
 - **Paper** (paper): text on ink and on the dark stages. Never used as a page ground.
-- **Slate Muted** (muted): captions, secondary notes, inactive surface tabs, group labels (5.7:1 on sky, 5.9:1 on sand).
+- **Slate Muted** (muted): captions, secondary notes, group labels (5.7:1 on sky, 5.9:1 on sand).
 
 ### Named Rules
 **The Paired Field Rule.** A section's ground is sky or sand, and its panel tone and second circle follow from it: on sky the tone is sky-tone and the second circle is sand; on sand the tone is sand-tone and the second circle is sky. Change the field, and the pairing changes with it; never mix a sand tone onto a sky field.

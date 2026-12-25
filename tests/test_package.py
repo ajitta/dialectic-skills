@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import html
 import importlib.util
 import io
 import json
@@ -75,6 +76,7 @@ class TestSource(unittest.TestCase):
             oy = yaml.safe_load((s / "agents" / "openai.yaml").read_text(encoding="utf-8"))
             self.assertEqual(oy["policy"]["allow_implicit_invocation"], pkg.openai_policy(s), s.name)
             self.assertTrue(oy["interface"]["default_prompt"].startswith(f"Use $dia:{s.name} "))
+            self.assertEqual(oy["interface"]["display_name"], pkg.openai_field(s, "display_name"), s.name)
 
 
 class TestRules(unittest.TestCase):
@@ -210,6 +212,17 @@ class TestRules(unittest.TestCase):
             y.write_text("\n".join(x for x in good.split("\n") if "display_name" not in x), encoding="utf-8", newline="\n")
             self.assertTrue(any("display_name" in e for e in pkg.validate_skill(s)))
 
+    def test_a_link_to_a_file_that_is_not_there_is_refused_with_or_without_a_fragment(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = Path(d) / "dia-ratchet"
+            shutil.copytree(ROOT / "skills" / "dia-ratchet", s)
+            md = s / "SKILL.md"
+            good = md.read_text(encoding="utf-8")
+            there = "references/" + sorted(p.name for p in (s / "references").glob("*.md"))[0]
+            for link, broken in ((there, 0), (there + "#part", 0), ("#part", 0), ("references/gone.md", 1), ("references/gone.md#part", 1)):
+                md.write_text(good + f"\n[x]({link})\n", encoding="utf-8", newline="\n")
+                self.assertEqual(len([e for e in pkg.validate_skill(s) if "broken relative link" in e]), broken, link)
+
     def test_the_manifest_keeps_its_keywords_and_the_listing_its_named_prompts(self):
         self.assertEqual(pkg.validate_manifest(), [])
         data = json.loads(pkg.MANIFEST.read_text(encoding="utf-8"))
@@ -237,10 +250,9 @@ class TestRules(unittest.TestCase):
         self.assertTrue(bare.search("hand it to dia, which"))
         self.assertFalse(bare.search("Use only when the message starts with dia-emend, or `$dia:dia-emend`"))
         for s in pkg.skill_dirs():
-            text = (s / "SKILL.md").read_text(encoding="utf-8")
-            self.assertIsNone(self.PRODUCTS.search(text), s.name)
-            if s.name != pkg.CALLER:
-                self.assertIsNone(bare.search(text), f"{s.name} names dia")
+            self.assertIsNone(self.PRODUCTS.search((s / "SKILL.md").read_text(encoding="utf-8")), s.name)
+            for f in sorted(s.rglob("*.md")) if s.name != pkg.CALLER else []:
+                self.assertIsNone(bare.search(f.read_text(encoding="utf-8")), f"{f.relative_to(ROOT).as_posix()} names dia")
 
     def test_an_unknown_argument_builds_nothing(self):
         with unittest.mock.patch.object(pkg, "write_outputs") as write, contextlib.redirect_stdout(io.StringIO()) as out:
@@ -326,7 +338,7 @@ class TestRules(unittest.TestCase):
     def test_no_menu_numbers_in_skills(self):
         errs = pkg.selector_violations({"skills/dia-x/SKILL.md": "picked by `dia 11 \u2026` here".encode(), "skills/dia-y/SKILL.md": b"the form `dia <number> <request>`", "skills/dia-z/SKILL.md": b"send dia 10 --max 2 <draft>", "skills/dia-w/agents/openai.yaml": b"or dia 11 <reports>", "skills/dia/SKILL.md": "`dia 4 \u2026` runs it".encode()})
         self.assertEqual(len(errs), 5)
-        ok = {"skills/dia/SKILL.md": "a number (`3 reasons \u2026`) is a request".encode(), "skills/dia-skopos/SKILL.md": "as in `dia 1 thing I keep forgetting: \u2026`".encode(), "docs/probes.md": "`dia 4 \u2026`".encode()}
+        ok = {"skills/dia/SKILL.md": "a number (`3 reasons \u2026`) is a request".encode(), "skills/dia-skopos/SKILL.md": "as in `dia 1 thing I keep forgetting: \u2026` or `dia 11 reasons`".encode(), "docs/probes.md": "`dia 4 \u2026`".encode()}
         self.assertEqual(pkg.selector_violations(ok), [])
 
     def test_docs_name_only_working_forms(self):
@@ -543,7 +555,7 @@ class TestReadmeTranslations(unittest.TestCase):
             path = ROOT / f"README.{lang}.md"
             self.assertTrue(path.is_file(), path)
             text = path.read_text(encoding="utf-8")
-            self.assertNotIn("\r", text, path)
+            self.assertNotIn(b"\r", path.read_bytes(), path)
             heads, blocks, tables, links = self._parse(text)
             self.assertEqual(heads, en_heads, f"{path.name}: heading levels differ")
             self.assertEqual(len(blocks), len(en_blocks), f"{path.name}: code block count")
@@ -573,6 +585,20 @@ class TestHandoff(unittest.TestCase):
             "docs/handoff.md is %d bytes (limit %d). Replace a fact that changed and delete the line of an item "
             "that closed; a finished batch's account belongs in its REPORT.md outside the repository, not here."
             % (size, self.LIMIT))
+
+
+class TestSite(unittest.TestCase):
+    """site/index.html: what a reader copies starts the skill whose plate it stands on."""
+
+    def test_each_plate_copies_the_prompt_it_shows(self):
+        page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        plates = re.findall(r'<article class="plate[^>]*data-skill="([^"]+)">(.*?)</article>', page, re.S)
+        self.assertEqual(sorted(name for name, _ in plates), sorted({p.name for p in pkg.skill_dirs()} - {"dia"}))
+        for name, body in plates:
+            shown = html.unescape(re.search(r"<pre><code>(.*?)</code></pre>", body, re.S).group(1))
+            copied = html.unescape(re.search(r"""data-copy=(["'])(.*?)\1""", body, re.S).group(2))
+            self.assertEqual(shown, copied, name)
+            self.assertEqual(copied.split()[0], name)
 
 
 class TestUpstream(unittest.TestCase):

@@ -769,8 +769,15 @@ def _logon_spawn(account, password, argv, cwd, env, stdout, stderr, data=None, t
                 pass
 
 
+LOGON_MAX = 1024   # characters CreateProcessWithLogonW takes as a command line, by its documentation
+
+
 def spawn_as(run_as, argv, cwd, env, stdout, stderr, data=None, timeout=1800):
     account, password = run_as
+    line = len(subprocess.list2cmdline(argv))
+    if line >= LOGON_MAX:
+        raise Stop("run_as: the command line of %s is %d characters, and the logon call takes under 1,024: "
+                   "set DIA_EVALS_ROOT to a shorter path" % (os.path.basename(argv[0]), line))
     if os.name != "nt" and not fake_cli():
         raise Stop("run_as is written for Windows only")
     return _logon_spawn(account, password, argv, cwd, env, stdout, stderr, data, timeout)
@@ -1015,15 +1022,12 @@ def spawn(argv, cwd, env, stdout, stderr, data=None, timeout=1800):
         raise
 
 
-LONG = 16000   # characters past which a prompt goes on stdin: Windows caps a command line at 32,767
-
-
-def split_long(cmd):
-    """(argv, stdin bytes or None): a prompt longer than LONG leaves the command line for stdin."""
+def split_prompt(cmd):
+    """(argv, stdin bytes): the prompt after -p leaves the command line for stdin, whatever its length. Windows caps a
+    command line at 32,767 characters and CreateProcessWithLogonW's at LOGON_MAX, and cmd.exe, which runs an npm
+    install's claude.cmd, rewrites a prompt that holds % or a quote."""
     i = cmd.index("-p")
-    if i + 1 < len(cmd) and len(cmd[i + 1]) > LONG:
-        return cmd[:i + 1] + cmd[i + 2:], cmd[i + 1].encode("utf-8")
-    return list(cmd), None
+    return cmd[:i + 1] + cmd[i + 2:], cmd[i + 1].encode("utf-8")
 
 
 # ------------------------------------------------------------------------------------------------------- one call
@@ -1049,7 +1053,7 @@ def turn(cmd, root, env, stream_path, timeout=1800, run_as=None):
     Returns (exit code, seconds)."""
     started = time.time()
     err = stream_path[:-len(".jsonl")] + ".stderr.txt" if stream_path.endswith(".jsonl") else stream_path + ".stderr"
-    argv, data = split_long(cmd)
+    argv, data = split_prompt(cmd)
     with open(stream_path, "wb") as out, open(err, "wb") as errs:
         if run_as:
             code = spawn_as(run_as[:2], exe()[:-1] + [run_as[2]] + argv, os.path.join(root, "work"), env, out,
@@ -1066,8 +1070,8 @@ def ask(prompt, effort, base, tok, timeout=900):
     Returns (text, cost); ("", 0) when the call fails."""
     root = fresh_root(base)
     try:
-        argv, data = split_long(["-p", prompt, "--model", ENGINE["model"], "--effort", effort, "--tools", "",
-                                 "--max-turns", "2", "--output-format", "json"])
+        argv, data = split_prompt(["-p", prompt, "--model", ENGINE["model"], "--effort", effort, "--tools", "",
+                                   "--max-turns", "2", "--output-format", "json"])
         code, out, _ = spawn(exe() + argv, os.path.join(root, "work"), run_env(root, tok), subprocess.PIPE,
                              subprocess.PIPE, data, timeout)
         if code == "timeout" or not out:
@@ -1166,7 +1170,8 @@ def void_checks(turns, skill, version, expected_first, sent, no_skill=False, mar
     raw stream text). Returns [(check, passed, detail)]."""
     raw = "".join(t[2] for t in turns)
     inits = [i for t in turns for i in t[1]["inits"]]
-    main_skills = [skill_name(c) for t in turns for c in t[1]["calls"] if c["main"] and c["name"] == "Skill"]
+    skill_calls = [c for t in turns for c in t[1]["calls"] if c["name"] == "Skill"]
+    main_skills = [skill_name(c) for c in skill_calls if c["main"]]
     out = []
 
     def check(what, ok, detail=""):
@@ -1177,7 +1182,7 @@ def void_checks(turns, skill, version, expected_first, sent, no_skill=False, mar
     if no_skill:
         check("no plugin dia in any init", inits and not any(p.split()[0] == "dia" for ps in plugins for p in ps),
               str(plugins))
-        check("no skill called", not main_skills, str(main_skills))
+        check("no skill called", not skill_calls, str([skill_name(c) for c in skill_calls]))   # an agent's too
     else:
         check("skill %s loaded" % skill, skill in main_skills, str(main_skills))
         if mark:

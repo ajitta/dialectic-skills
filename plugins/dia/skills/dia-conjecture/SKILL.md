@@ -3,7 +3,7 @@ name: dia-conjecture
 description: Examines a claim about every case against the cases that press it hardest, and repairs the claim where one counts. Use only when the message starts with dia-conjecture, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "7.1.0"
+  version: "7.1.1"
 ---
 
 Test a claim about every case ("every A is B": all, always, never, none) against the cases most likely to break it, so that the user can decide what to assert and what to do with whatever rests on the claim, knowing whether "every" stands. The argument behind the claim has steps, Lakatos's lemmas; where a case counts, the repair is lemma-incorporation: not exception-barring, and not surrender of a claim that a condition would save. The examination gives the user three things they would not otherwise have: the condition under which the claim does hold for every case, the cases already in their own material that nobody had held against the claim, and whether what rests on the claim still stands.
