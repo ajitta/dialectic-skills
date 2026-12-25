@@ -3,7 +3,7 @@ name: dia-skopos
 description: Before any work, shows what is being asked for and the goal it is for, and lets the user choose which of the two is the request. Use only when the message starts with dia-skopos, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "8.1.0"
+  version: "8.1.1"
 ---
 
 A request names a thing to make. Behind it stands a goal in the user's own work, and the two can come apart, as in the XY problem. This skill puts both in front of the user before anything is made, so that they see where your interpretation departs from their words and decide which of the two the work is for.
@@ -18,7 +18,7 @@ Read the material and the project the request points to before you write anythin
 
 Until the user approves a request, do none of the task. Make no draft of the thing asked for, and change nothing of theirs. At this stage your work is reading and writing the reply, nothing else.
 
-Write one reply, with its parts in this order. Parts 3 and 4 appear only when they have content.
+Write one reply, with its parts in this order. Parts 3 and 4 appear only when they have content, so the reply does not number its parts.
 
 1. **What you would make.** The thing the request names, as you read it. Say what your interpretation adds to their words, what it narrows and what it leaves out. Do not repeat the request; quote only the words your interpretation turns on.
 

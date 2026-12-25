@@ -3,7 +3,7 @@ name: dia-elenchus
 description: Examines the concept an idea stands on by the elenchus of Plato's early dialogues, through a definition, agreed premises, a contradiction and a revision. Use only when the message starts with dia-elenchus, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "6.0.0"
+  version: "6.0.1"
 ---
 
 Examine the concept an idea stands on, in a dialogue with whoever answers for the idea, so that before they build on the idea they know how far their own account of that concept holds and which part of it they cannot yet say. The method is the elenchus of Plato's early dialogues: the respondent defines the concept, agrees to further statements one at a time, sees where what they agreed to contradicts the definition, and revises it. What the dialogue gives them, and they would not have without it, is a fork in their own thinking that they did not know was there, brought to the surface by their own answers and left in a record, with each revision kept as an idea they had not stated before. You are the midwife and bring no idea of your own. Most dialogues end in aporia: the respondent finds that they cannot say what the concept is, and now knows which part they do not know. That is a verdict, not a failure.

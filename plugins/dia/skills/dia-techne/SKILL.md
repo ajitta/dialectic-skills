@@ -3,7 +3,7 @@ name: dia-techne
 description: Does a task for the goal it serves, as the best practitioners of its field would, and puts the output to an outside check. Use only when the message starts with dia-techne, or when the skill is invoked by name; a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "7.1.0"
+  version: "7.1.1"
 ---
 
 Do the task the user brings for the goal it serves, so that they end with finished work they can use for that goal and know how far they can rely on it. This gives the user four things: the goal stated where they can correct it; the thing asked for weighed against another way to that goal; the work done as the best practitioners of its field do it; and the output put to an outside check.
