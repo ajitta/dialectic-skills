@@ -30,7 +30,7 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
    - The condition that releases a thing is worded by `docs/authoring/frame.md`, conditions 2 and 8: four of the five write "when there is nothing only the user can answer", and dia-warrant, whose questions are everything open that a person could answer, writes "when nothing is open that a person could answer". Each adds two more: it was told that nobody will answer, and the user has replied.
    - What they hand over while a question is still open carries that question as a condition, written into the step of the course or the sentence of the made thing that depends on its answer. A list of open questions beside the thing is left behind when the thing is used.
    - dia-skopos looks for two needs of the goal that pull against each other in the user's work, and puts the pair, with its cost, to the user.
-   - A question is glossed with what its answer settles. Glossed with what it decides, it carries courses by case under the questions.
+   - A question is glossed with what its answer settles, not with what it decides: under that word, replies carried courses by case beneath the questions.
    - dia-warrant alone names a second place for an open point, a text to act on that puts it to whoever holds the answer. What is open goes to the user first, and that text is written only once the user has replied or where nobody will answer, since a first reply that asks the user nothing has nothing to hold.
 9. **A text is written in the engine's own words:** the method whole, in the wording the engine acts on most surely, in the frame of `docs/authoring/frame.md`.
 
