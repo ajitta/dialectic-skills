@@ -16,7 +16,7 @@ Meanings are paraphrased from the sources at the end, read on 2026-12-20. "Here"
 | system prompt, role | system-level instructions that set role and behaviour | not used: a skill loads into the conversation, not the system prompt |
 | chain of thought | asking the model to reason before answering, where thinking is off | not used: runs use adaptive thinking at an effort level |
 | adaptive thinking, effort | the model decides when and how deeply to think; effort sets how much work the whole response gets | all on claude-opus-5-6: the engine, the graders and the reviewers at effort high, the simulated user at low (`runs.md`, with its exceptions) |
-| self-check | the model verifies its answer against stated criteria before finishing | only dia-elenchus and dia-emend have one, "Before it is returned"; where another skill checks its result, the check is an outside one (`vocabulary.md`) |
+| self-check | the model verifies its answer against stated criteria before finishing | only dia-emend has one, "Before it is returned"; where another skill checks its result, the check is an outside one (`vocabulary.md`) |
 | prompt chaining | a task split into sequential calls, each working on the last one's output | a dialogue continued with its record (spec §3 item 6) |
 
 ## Context

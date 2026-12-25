@@ -23,7 +23,7 @@ Where Anthropic's documentation names the same concept, its word is the term, an
 | target | what a skill examines or revises. Each skill names its kind: claim, position, argument, plan, draft, idea, text | | the skills' own word |
 | goal | what is to be different once a piece of work or a thing is used: for the task, in the user's work; for a draft or a plan, in its reader or the world | result, outcome, what the plan is for, what the target is for | Anthropic, "your goals" |
 | what rests on it | the decision, action, conclusion or thing built that will be based on a claim, a conclusion or a position, and can fall with it | what the conclusion has to carry, what the position is for, goal | dia-conjecture's phrase |
-| what the idea is for | the respondent's own reason for an idea, in any form, never supplied by you (dia-quaestio asks for it; dia-elenchus takes it only where it was said) | goal | the skills' own phrase |
+| what the idea is for | the respondent's own reason for an idea, in any form, asked for and not supplied (dia-quaestio) | goal | the skills' own phrase |
 | stated purpose | a purpose the target states for itself (dia-negative) | goal | the skill's own phrase |
 | reading | what you take the user to mean beyond their words, given as yours | interpretation, inference | plain English |
 | assumption | what is taken as true and not checked: for a plan, what it silently depends on | | Anthropic, "assumption" |
@@ -43,7 +43,6 @@ Where Anthropic's documentation names the same concept, its word is the term, an
 | open | not settled by the material, a check or the user; written as a condition into the step or the sentence it affects | wrong, false | plain English |
 | defect | a place where the draft is wrong or lacks something, confirmed or suspected (dia-emend) | fault, in the other texts | the skill's own word |
 | interpretation | what you take the user or the draft to mean beyond their words, given as yours (dia-emend) | reading, in the other texts | plain English |
-| verdict | the state in which the dialogue leaves the definition, one of a fixed four (dia-elenchus) | judgment | the skill's own word |
 | nobody will answer | the fact, told to a skill, that no reply can come; dia-elenchus then gives its first question alone | | Anthropic, "nobody is available to answer" (headless mode) |
 | course | a line of action: the plan's, the one its opposite assumptions give, or the one you would take | | the skills' own word |
 | the thing they need next | what the user needs in order to act on the judgment, handed over finished: the text as it should now stand, a figure, a file, a message to send. Each skill names its own; these documents say "the finished thing" | the plan or offer of it | the skills' own phrase |
@@ -78,7 +77,7 @@ A term of art is used where it names what the sentence means, with what the skil
 
 | Term | Where | What the skill does differently | Source |
 |---|---|---|---|
-| elenchus, aporia, the midwife (maieutic) | dia-elenchus | no irony; each revision is kept as an idea born; the respondent does the defining, the agreeing and the revising; the model offers no definition, advice or option while the dialogue runs | Plato, early dialogues; *Theaetetus* 149a-151d |
+| elenchus | dia-elenchus | the respondent does the defining, the agreeing and the revising; the model offers no definition, advice or option while the dialogue runs | Plato, early dialogues |
 | Socratic questioning (its six kinds are in the question bank) | dia-quaestio | every question is aimed at the assumption that would hurt most if it were wrong, and asks for what the respondent already knows | R. Paul and L. Elder, *The Art of Socratic Questioning* |
 | lemma-incorporation | dia-conjecture | the condition a breaking case lacks is built into the claim; a list of exceptions is no repair | I. Lakatos, *Proofs and Refutations* |
 | warrant | dia-warrant | usually unstated, so you say it out loud and ask in which cases it fails | S. Toulmin, *The Uses of Argument* |

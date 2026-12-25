@@ -1,6 +1,6 @@
 # Writing a skill text
 
-Read this before a skill text is written anew or edited. Every sentence a model reads is written in the wording that the engine (claude-opus-5-6) understands and acts on most surely, in the terms of `vocabulary.md`, and held against Anthropic's guides (`glossary.md`). A text written anew is written whole, not patched, and released by the rule "A rewrite" in `judging.md`. An edit keeps the conditions below and is released by its own kind there. The current texts are written this way, except dia-elenchus and dia-emend (`docs/spec.md` §3 item 11); read one beside this file.
+Read this before a skill text is written anew or edited. Every sentence a model reads is written in the wording that the engine (claude-opus-5-6) understands and acts on most surely, in the terms of `vocabulary.md`, and held against Anthropic's guides (`glossary.md`). A text written anew is written whole, not patched, and released by the rule "A rewrite" in `judging.md`. An edit keeps the conditions below and is released by its own kind there. The current texts are written this way, except dia-emend (`docs/spec.md` §3 item 11); read one beside this file.
 
 ## The rule
 
@@ -15,7 +15,7 @@ Read this before a skill text is written anew or edited. Every sentence a model 
 | What the user gets | The answer and the finished thing first, this skill's own finished thing named; what is still open as a condition in the step or the sentence it affects; plain words, and no account of the method unless the user asks |
 | How an answer changes the judgment | Where the skill judges or waits for the user's word: what moves it, and what does not |
 
-dia-quaestio has its stance and its record in place of the last two. The terms are in `vocabulary.md`: one word for each concept across the skills, and the terms of art the engine already knows. Use a term where it names the concept the sentence means, saying only what the skill does differently.
+A dialogue skill has its stance and its record in place of the last two. The terms are in `vocabulary.md`: one word for each concept across the skills, and the terms of art the engine already knows. Use a term where it names the concept the sentence means, saying only what the skill does differently.
 
 ## Conditions every rewrite keeps
 
