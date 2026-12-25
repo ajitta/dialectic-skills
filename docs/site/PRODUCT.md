@@ -29,8 +29,8 @@ web
 the one skill that calls them. Each of the thirteen
 turns an old way of thinking (Socratic questioning, proof by contradiction, internal critique,
 Toulmin's argument layout, Lakatos's proofs and refutations, Mason's dialectical inquiry, an editor's
-review pass) into something a user can ask for by name. The ten that work in one reply give the answer or
-the finished work first, in plain words, and explain the method only when asked. Success for the page is an
+review pass) into something a user can ask for by name. The ten that work in one reply use plain words and
+explain the method only when asked; most give the answer or the finished work first. Success for the page is an
 install on the visitor's surface and a first skill started. **(success definition inferred)**
 
 ## Positioning

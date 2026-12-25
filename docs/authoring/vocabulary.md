@@ -79,7 +79,7 @@ A term of art is used where it names what the sentence means, with what the skil
 |---|---|---|---|
 | elenchus | dia-elenchus | the respondent does the defining, the agreeing and the revising; the model offers no definition, advice or option while the dialogue runs | Plato, early dialogues |
 | Socratic questioning (its six kinds are in the question bank) | dia-quaestio | every question is aimed at the assumption that would hurt most if it were wrong, and asks for what the respondent already knows | R. Paul and L. Elder, *The Art of Socratic Questioning* |
-| lemma-incorporation | dia-conjecture | the condition a breaking case lacks is built into the claim; a list of exceptions is no repair | I. Lakatos, *Proofs and Refutations* |
+| lemma-incorporation | dia-conjecture | the condition needed by the step of the reasoning that fails is built into the claim; a list of exceptions is no repair | I. Lakatos, *Proofs and Refutations* |
 | warrant | dia-warrant | usually unstated, so you say it out loud and ask in which cases it fails | S. Toulmin, *The Uses of Argument* |
 
 ## 4. Person

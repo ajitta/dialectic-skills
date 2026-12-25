@@ -37,9 +37,9 @@ Owner: ajitta. Repository: `ajitta/dialectic-skills`.
    - dia-regula: what only the user knows gets a visible placeholder, never a value the model made up.
    - A fact from memory is said to be from memory (the six, and dia-techne).
 10. **A text is written in the engine's own words.** A method the engine knows is called by its name (the elenchus, Toulmin's warrant, Lakatos's lemma-incorporation) and not explained; the text says where to look and what this skill does differently. `docs/authoring/vocabulary.md` holds the words.
-11. **What a rewrite has to show, and the two exceptions.** A new text ships where readers chose it over the released one and at least as often as the reply to the plain request. Two of thirteen missed the second half, the mended ones too.
+11. **What the rewrite of 9.0.0 had to show, and the two exceptions.** A new text ships where two readers of different model families, not told which reply was which, chose it over the released one and at least as often as the reply to the plain request, with about as many points found. Two of thirteen missed the second half, the mended ones too.
    - dia-elenchus ships all the same, on the owner's word (2026-12-26): it was chosen over 8.2.0 in 23 of 32 readings, and it is behind the plain reply (10 of 32) mostly because that reply gives a verdict and finished wording at once, which the elenchus leaves to the respondent.
-   - dia-emend keeps its text of 8.2.0, on the owner's word: more statements in the replies of the new one were marked false (19 to 9). Items 1, 8 and 9 do not describe it: it names the defects, then gives the revision and a closing line, and it ends on a list of checks.
+   - dia-emend keeps its text of 8.2.0, on the owner's word: more statements in the replies of the new one were marked false (32 to 19 over twelve cases). Items 1, 8 and 9 do not describe it: it names the defects, then gives the revision and a closing line, and it ends on a list of checks.
 
 Names and forms:
 
