@@ -1,6 +1,6 @@
 interface:
   display_name: "Dia: Regula"
-  short_description: "Write or review text a model follows, by four rules"
+  short_description: "Make text a model follows do what its author means"
   default_prompt: "Use $dia:dia-regula to review this text a model will follow: "
 
 policy:

@@ -1,17 +1,19 @@
-# Verification method assignment
+# Outside checks by kind of content
 
-Which methods count as "external verification" for each type of content. One criterion governs: information or execution results that differ from what the model used while drafting.
+For when no check comes to mind. An outside check rests on something other than your memory or a second look at your own reasoning: a file, a record, the primary source, the run of a tool, a sum worked from the figures in those, or what the user says about their own affairs.
 
-| Content type | Accepted external method | When no method exists |
-|---|---|---|
-| Calculations, figures, totals, unit conversions | Recompute by running code | Unverifiable. Leave as drafted |
-| Code | Execution, tests, type checking, linter. Tests you write yourself share your blind spots: prefer existing or user-supplied tests, and say which kind ran | Unverifiable without a run environment |
-| Library APIs, versions, config keys | An official-documentation lookup tool, or a fetch of official docs | Unverifiable |
-| Facts, dates, a person's current position, recent events | Web search, then fetch a primary source | Unverifiable |
-| Quotations, citations, paper titles and authors | Fetch the original, or open a bibliographic record (publisher, DOI or library catalogue page) | Unverifiable. Exact titles and numbers in particular stay unverified however fluently they came to mind |
-| Statements about the user's system, code, or situation | Compare against files, logs, and user statements in the conversation | Unverifiable if there is nothing to compare against |
-| Missing requirements | Compare against the user's latest instructions | Rarely: the instructions are themselves external evidence |
-| Logical leaps | Build a counterexample as concrete input and check it by calculation or execution | Unverifiable. A counterexample you cannot run is not grounds for an edit; list the leap among the unverified items with the counterexample |
-| Style, concision, tone | Compare against criteria the user supplied | Unverifiable. Leave as drafted |
-| Human feedback: requirements, scope, tone, audience, facts about the user's own system, code, or situation that only they can know | Evidence in itself. If it conflicts with material in the conversation (pasted code, logs, docs), show the conflict before adopting it | - |
-| Human feedback: claims about the world ("I remember it was from 3.6") | Single source. Verify by the method for that content type above, then adopt. If a primary source contradicts it, that source settles the draft's claim like any other defect. If the user produces a different primary source, that is new evidence | Unverifiable. Keep the draft and note the user's claim alongside it among the unverified items |
+| Kind of content | What checks it |
+|---|---|
+| Calculations, figures, totals, unit conversions | Take the figures from the file, the record or the source and work the sum again, in code where you can run it. A sum that comes out is settled. A sum worked from figures you remember is not |
+| Code | A run, tests, type checking, a linter. Tests you write yourself share your blind spots: prefer existing or user-supplied tests, and say which kind ran |
+| Library APIs, versions, config keys | The official documentation, through a lookup tool or fetched |
+| Facts, dates, a person's current position, recent events | A web search, then the primary source it leads to |
+| Quotations, citations, paper titles and authors | The original, or a bibliographic record (publisher, DOI or library catalogue page). An exact title or number is not checked by how surely it comes to mind |
+| Statements about the user's system, code or situation | The files and logs, and what the user said in the conversation |
+| Missing requirements | The user's latest instructions |
+| Logical leaps | A counterexample built as concrete input and put to a calculation or a run. One you cannot run is no ground for a change: name the leap as open, with the counterexample |
+| Style, concision, tone | Criteria the user supplied. Without them it is a matter of taste, and stays as it stands |
+| What the user says about their own affairs: requirements, scope, audience, facts about their system or situation that only they can know | It is a check in itself. Where a file, a log or a document in the conversation says otherwise, show both |
+| What the user says about the world ("I remember it was from 3.6") | Not a check in itself: look it up as its kind of content asks. A primary source settles it, for the target or against it, and a different primary source from the user is new evidence |
+
+What none of these settles stays as it was and is named, with who or what would settle it.

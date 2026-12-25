@@ -1,52 +1,38 @@
-# dia-warrant: theory reference
+# Toulmin's warrant: theory reference
 
-Everything here is paraphrased from the sources at the end unless quoted. Bracketed numbers refer to the numbered sources at the end.
+SKILL.md says what the skill does; this file says where the method comes from and where the skill departs from it. Everything here is paraphrased from the sources at the end unless quoted. Bracketed numbers refer to the numbered sources at the end.
 
 ## 1. Toulmin's layout
 
 - **Source.** Stephen Toulmin, *The Uses of Argument* (1958; updated edition 2003), ch. III, "The Layout of Arguments" [3]. Toulmin's aim was to attack the assumption that any significant argument can be put in formal, deductive terms [1][4].
 - **The six elements** (claim, data, warrant, qualifier, backing, rebuttal) are used in Toulmin's sense [2][4]; page references below follow Verheij (2009) [4], which gives the 1958 page before the slash and the 2003 page after it. Warrants are "general, hypothetical statements, which can act as bridges" (98/91), often true only "generally"; a rebuttal gives "circumstances in which the general authority of the warrant would have to be set aside" (101/94).
 - **Wording.** Toulmin's own questions are "What have you got to go on?" and "How do you get there?". The backing question in the form "Why do you think that the warrant holds?" is Verheij's paraphrase, not Toulmin's [4].
-- **Known problems.** Several authors (Schellens, Johnson, Freeman) object that data and warrant cannot always be told apart, and warrants are general statements, which sits badly with singular data [2]. The layout describes an argument; it does not by itself tell good warrants from bad. That is why this skill adds critical questions.
+- **Known problems.** Several authors (Schellens, Johnson, Freeman) object that data and warrant cannot always be told apart, and warrants are general statements, which sits badly with singular data [2]. The layout describes an argument; it does not by itself tell good warrants from bad.
 
-## 2. Walton's argumentation schemes and critical questions
+## 2. What the skill takes from it
 
-- **Source.** Walton, Reed & Macagno, *Argumentation Schemes* (CUP 2008): defeasible forms of argument, sixty-five of them in the compendium, each assessed by its critical questions. An instance is acceptable if its premises are acceptable and its critical questions can be answered. Real arguments often fit several schemes, and the set of schemes is open-ended [12]. The skill therefore names kinds of step rather than fitting each argument to one scheme, and asks only the questions that bear on the step at hand.
-- **Why questions.** Critical questions ask rather than assert counter-facts. The critical-questions generation task was proposed because it needs no outside knowledge, which avoids invented counterarguments [13]; that suits a chat with no tools and is the basis of the skill's rule that the assistant's recall closes no question. LLMs are "reasonable" question generators with a wide margin for improvement; in the 2025 shared task the best accuracy was 67.6, and three of the top four teams used scheme annotations [13][14]. These are LLM-only evaluations, without users.
-- **The schemes' critical questions**, which the skill gives in a few words under the kind of step each scheme covers (from someone's word, from a like case, from before and after to a cause, from an action to its results, from a measure or a sign), come from these sources:
-  - *Expert opinion*: six questions (expertise, field, opinion, trustworthiness, consistency, backup evidence), Walton, Reed & Macagno 2008, p. 310, as tabulated in Wikipedia, "Argumentation scheme". An earlier five-question version (Walton 1996, p. 65) is quoted by Verheij [4].
-  - *Analogy*: three questions (differences between the cases, whether A is right in the source case, a counter-analogy), Walton, Reed & Macagno 2008, p. 315, as quoted by Walton (2014). The question whether the cited similarities bear on A turns the scheme's similarity premise into a question; it is this skill's addition, not one of the three.
-  - *Correlation to cause*, the scheme of the step from before and after to a cause (it runs from an observed change back to a cause, the opposite direction of argument from cause to effect): three questions (whether the correlation is real, whether it is more than a coincidence, whether some third factor causes both), Walton 2006, pp. 101–103, as quoted by Walton & Gordon (2009); a fuller list of seven is in Walton 1995, p. 142. The skill's "what else changed" is the third-factor question and "what would have happened anyway" the coincidence question, in this skill's words.
-  - *Consequences*: the positive and negative forms, Walton, Reed & Macagno 2008, p. 101 (Macagno, Walton & Reed 2017); three questions (likelihood, the evidence for it, opposite consequences), p. 102, as quoted by Fan (2019) (secondary source).
-  - *Sign*: two questions (strength of the correlation, other events that would account for the sign better), Walton 1996, p. 48, after Hastings (1962), as quoted by Blair (1998).
-  - The general question whether the reasons are true and how they are known turns each scheme's minor premise (whether X really occurs here, whether S is really present) into a question; it is this skill's addition.
-- **Why these schemes.** This skill uses argument from correlation to cause and not cause to effect, because its causal step reasons from an observed change, and argument from consequences and not practical reasoning: practical reasoning's questions (conflicting goals, alternative means, side effects, feasibility) examine a plan or decision. Argument from consequences covers the common "do X, because it brings Y" argument as an argument. The skill also names a step from some cases to most, with its own question (which cases, and how they were picked); no scheme source for it is cited here.
+- **The warrant and the rebuttal.** The layout does not by itself tell a good warrant from a bad one, so the skill says the warrant of a step out loud, asks in which cases it fails, and holds this case against those. Those cases are Toulmin's rebuttals.
+- **The qualifier** has no step of its own: how far the reasons carry the conclusion is what the skill judges.
+- **The backing** is not asked for.
 
-## 3. Why Toulmin and Walton are joined
+## 3. Departures and additions
 
-Verheij (2009) distinguishes four types of critical questions [4]: questions about the scheme's conclusion (other reasons for or against it), about the elements of its premises, about its exceptions ("Some critical questions are like Toulmin's notion of rebuttal"), and about its conditions of use. This skill's questions of any step follow the four: what reasons the argument left out (conclusion), whether the reasons are true and how they are known (premises), whether this case is an exception to the rule (exceptions), and the rule that carries the step and whether it holds here (conditions of use). Verheij sorts Walton's 1996 expert-opinion questions this way and adds a conditions-of-use question of his own.
+- **One step, not the whole layout.** The skill looks first at the step the decision leans on most, and does not set the argument out element by element.
+- **Who supplies the warrant.** In Toulmin's layout the arguer answers the challenges. Here the assistant usually supplies an unstated warrant. That is the method's main risk in a chat (an invented premise) and the reason for saying the warrant out loud: the user can see it, and a fault they show in it changes the judgment.
+- **What the argument passed over.** The case is held against everything the material holds, and not only against the reasons given.
+- **Two findings kept apart.** That the reasons do not carry the conclusion is one finding; that the evidence goes against it is another. The skill says which of the two it has.
+- **The judgment, and what follows from it:** the skill says how far the conclusion can be relied on and hands over what to do or send in its place, or the one check that would settle the matter. This is the skill's own.
 
-That is the basis for joining Toulmin and Walton here. The LLM work that operationalises Toulmin is not a basis for it: Gupta et al. operationalise Toulmin without critical questions [5], and Castagna et al. apply Toulmin-derived questions to the model's own reasoning on MT-Bench, not Walton's scheme questions to a user's argument [6].
+## 4. Neighbouring methods the skill does not follow
 
-## 4. What is taken from pragma-dialectics
+- **Walton's argumentation schemes** (Walton, Reed & Macagno, *Argumentation Schemes*, CUP 2008) are defeasible forms of argument, sixty-five of them in the compendium, each assessed by its critical questions; real arguments often fit several schemes, and the set is open-ended [12]. The skill neither sorts an argument into a scheme nor goes through a scheme's questions. The two are close all the same: Verheij distinguishes four types of critical question and says of one that "Some critical questions are like Toulmin's notion of rebuttal" [4].
+- **Pragma-dialectics** (van Eemeren and Grootendorst) models a critical discussion between two parties, in four stages, under ten rules [7][10]. One assistant examining an argument is no such discussion, and the skill takes none of the rules over.
+- **Walton and Krabbe's six dialogue types** are a taxonomy rather than a procedure.
 
-Van Eemeren and Grootendorst model a critical discussion between two parties, in four stages, under ten rules ("ten commandments", *A Systematic Theory of Argumentation*, 2004, p. 190) [7][10]; a violation of a rule is a fallacy [10]. Taken over:
+## 5. Evidence
 
-- **Standpoint rule (3):** "A party's attack on a standpoint must relate to the standpoint that has indeed been advanced by the other party" [10].
-- **Unexpressed premise rule (5):** "A party may not deny premise that he or she has left implicit or falsely present something as a premise that has been left unexpressed by the other party" [10]. This skill keeps the second half and departs from the first: when the user is the arguer and disowns a warrant the assistant supplied, it goes, because the assistant cannot tell whether its reconstruction is the premise the user left implicit, and the user's word is the only evidence of it. The step still needs a rule, so the assistant asks which rule the user does rely on, and until they name one the step has nothing carrying it. For a pasted text or an earlier answer the user is not the arguer, and a rejection moves the reading only as far as a defect it names holds.
-- **Usage rule (10):** "a party must interpret the other party's formulations as carefully and accurately as possible" [10].
-
-The skill's least general rule adapts the **validity rule (8)** to defeasible steps (it supplies the premise the step needs, not one that makes it deductively valid): arguments must be "logically valid or capable of being made logically valid by making explicit one or more unexpressed premises" [10].
-
-Not taken over: the freedom, burden-of-proof, relevance, starting-point, argument-scheme and closure rules, which govern a discussion that both parties have committed to. The argument-scheme rule (7) is close to what the critical questions do, but it is not adopted as a rule here. A one-sided audit of a two-party ideal is a reduced use of pragma-dialectics.
-
-## 5. Departures and additions
-
-- **Who supplies the warrant.** In Toulmin's layout the arguer answers the challenges. Here the assistant usually reconstructs an unstated warrant. That is the method's main risk in a chat (an invented premise) and the reason for saying it is the assistant's reading, keeping it least, and letting the user reject it when the user is the arguer.
-- **This skill's additions:** the strength check, the chained-step rule and the rule that the assistant's recall closes no question, the judgment, and the reply that leads with the judgment before the working. The judgment keeps weak support apart from evidence against the conclusion, names the weakest step and why it matters for what rests on the conclusion, and says whether the assistant would act on the conclusion as things stand. A disputed point gives way only as far as a defect the user names holds, and repetition moves nothing.
-- **Argument-mapping evidence.** Most of the argument-mapping evidence concerns learners who build maps themselves: about 0.8 of a standard deviation in intensive courses, a figure attributed to van Gelder, who co-wrote the chapter and developed the Rationale software [49]. Receiving a finished map is not what was measured.
-- **Human-AI evidence.** LMs prompted with Toulmin's model produce claim, reason and warrant triples judged by humans [5]; Toulmin-based critical questions improved LLM reasoning on MT-Bench [6]. Neither study measures whether a user reasons better.
-- **Not used:** Walton and Krabbe's six dialogue types, a taxonomy rather than a procedure.
+- **With models.** LMs prompted with Toulmin's model produce claim, reason and warrant triples judged by humans (Gupta et al. [5]); Toulmin-derived questions put to the model's own reasoning improved it on MT-Bench (Castagna et al. [6]). Neither study measures whether a user reasons better.
+- **With people.** Most of the argument-mapping evidence concerns learners who build maps themselves: about 0.8 of a standard deviation in intensive courses, a figure attributed to van Gelder, who co-wrote the chapter and developed the Rationale software [49]. Being handed a finished examination is not what was measured.
 
 ## Sources
 
@@ -59,12 +45,4 @@ Not taken over: the freedom, burden-of-proof, relevance, starting-point, argumen
 - [7] van Eemeren & Grootendorst (2004), *A Systematic Theory of Argumentation*, CUP preview (contents). https://api.pageplace.de/preview/DT0400.9780511162459_A23689806/preview-9780511162459_A23689806.pdf
 - [10] "Pragma-dialectics", Wikipedia (the ten rules). https://en.wikipedia.org/wiki/Pragma-dialectics
 - [12] L. Groarke (2009), review of Walton, Reed & Macagno, *Argumentation Schemes*, *Notre Dame Philosophical Reviews*. https://ndpr.nd.edu/reviews/argumentation-schemes
-- [13] Calvo Figueras & Agerri (CoNLL 2024), "Critical Questions Generation: Motivation and Challenges". https://doi.org/10.18653/v1/2024.conll-1.9
-- [14] Calvo Figueras et al. (ArgMining 2025), "Overview of the Critical Questions Generation Shared Task". https://aclanthology.org/2025.argmining-1.23
 - [49] Davies, Barnett, van Gelder, "Using Computer-Aided Argument Mapping to Teach Reasoning". https://ecampusontario.pressbooks.pub/criticalthinking1234/chapter/introduction
-- "Argumentation scheme", Wikipedia (expert-opinion questions from Walton, Reed & Macagno 2008, p. 310). https://en.wikipedia.org/wiki/Argumentation_scheme
-- D. Walton (2014), "Argumentation Schemes for Argument from Analogy", in H. J. Ribeiro (ed.), *Systematic Approaches to Argument from Analogy*. https://uwindsor.scholaris.ca/server/api/core/bitstreams/4aba3121-37eb-43ae-9d25-e1e024c77ec2/content
-- D. Walton, T. F. Gordon (2009), "Jumping to a Conclusion: Fallacies and Standards of Proof", *Informal Logic* 29(2) (correlation-to-cause questions from Walton 2006, pp. 101–103; seven in Walton 1995, p. 142). https://doi.org/10.22329/il.v29i2.1227
-- Y. Fan (2019), *The Effects of Critical Questions on Undergraduate Students' Argumentative Writing*, PhD dissertation, University of Delaware (consequences questions from Walton, Reed & Macagno 2008, p. 102). https://udspace.udel.edu/server/api/core/bitstreams/d3a41025-e0b2-4db4-bbce-00ac51e1c82a/content
-- F. Macagno, D. Walton, C. Reed (2017), "Argumentation Schemes. History, Classifications, and Computational Applications". https://philarchive.org/archive/MACASH-10
-- J. A. Blair (1998), "Walton's Argumentation Schemes for Presumptive Reasoning: A Critique and Development", ISSA Proceedings. https://rozenbergquarterly.com/issa-proceedings-1998-waltons-argumentation-schemes-for-presumptive-reasoning-a-critique-and-development/

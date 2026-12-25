@@ -41,7 +41,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 
 ## Rules
 
-- A skill text is written from the skill's purpose, in one order: what it is for, what it works from, what it does, what it returns (spec §3). It names no other dia skill; only `dia` names the others. It holds no protection of files, data or accounts, no limit on sending or installing, no paragraph for a particular caller.
+- A skill text is written from the skill's purpose, in the frame of `docs/authoring/frame.md`, and holds only what a run shows the engine does not do by itself or what the purpose needs (spec §3). It names no other dia skill; only `dia` names the others. It holds no protection of files, data or accounts, no limit on sending or installing, no paragraph for a particular caller.
 - A `SKILL.md` names no product and no other project. A reference names one only as the source of a claim or as what a measurement was made on.
 - `upstream/` is read-only provenance. Never edit a hashed item: a test recomputes the SHA-256 values in `upstream/README.md`. That README is not hashed, and is corrected only where it points at something that no longer exists. `upstream/` is never shipped, and it is not a baseline for current behaviour.
 - The shipped package (`plugins/dia/` and the OpenAI zip in `releases/`) is instructions only: Markdown, YAML, JSON and the listing images. No scripts, hooks, binaries, MCP or LSP config.
@@ -56,7 +56,7 @@ The tools use the standard library only; the tests use PyYAML when it is install
 ## Changing a skill
 
 - No trial and no change to a skill text without the owner's approval of a written plan. `docs/authoring/judging.md` says how a skill is judged and what each kind of change must show before it is released.
-- The engine of every trial, grader, reviewer and simulated user is claude-opus-5-6. A calibration reader the owner names is the one exception (`docs/authoring/judging.md`).
+- The engine of every trial, grader, reviewer and simulated user is claude-opus-5-6. The exceptions are a calibration reader the owner names and, where a rewrite is held against the plain request, the writer of the cases and the second reader (`docs/authoring/judging.md`).
 - Merging a new plugin version to `main` delivers it: every marketplace install takes it at its next refresh, and a zip upload does not (spec §7.6). Say so when asking for the merge. The tag is a separate step and only attaches the zip.
 
 ## Review findings

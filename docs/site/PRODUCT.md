@@ -29,7 +29,8 @@ web
 the one skill that calls them. Each of the thirteen
 turns an old way of thinking (Socratic questioning, proof by contradiction, internal critique,
 Toulmin's argument layout, Lakatos's proofs and refutations, Mason's dialectical inquiry, an editor's
-review pass) into a routine the assistant follows step by step. Success for the page is an
+review pass) into something a user can ask for by name. The ten that work in one reply give the answer or
+the finished work first, in plain words, and explain the method only when asked. Success for the page is an
 install on the visitor's surface and a first skill started. **(success definition inferred)**
 
 ## Positioning
@@ -52,7 +53,7 @@ install on the visitor's surface and a first skill started. **(success definitio
 - A skill starts on its full name as the first word of a message, or by explicit selection
   (`/dia:dia-<x>`, `$dia:dia-<x>` on Codex, `@dia-<x>` on ChatGPT). `dia` alone
   loads what each skill needs and returns; `dia` with a target has it criticised by
-  independent agents (the critics the user names, or three by default) and the reports judged by a
+  independent agents (the critics the user names, or up to three it chooses) and the reports judged by a
   separate one. A request in plain words starts no skill.
 
 ## Capabilities and Constraints

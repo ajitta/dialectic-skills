@@ -51,6 +51,10 @@ The plan names the kind before any trial. Where a release below asks that the ga
 - **Another change** (a reply better in degree, a text reorganised so that a model acts otherwise, a behaviour added) is released when the gate passes. Where the owner asks for it, he also reads three pairs (below), and the change is released on his ruling.
 - **A rewrite** is a skill text written anew for the same purpose. It is released when a review beside the released text finds each behaviour the records put there carried, or its dropping named with the reason; a blind reading has been made and its forks mended; and the gate passes on every rewritten skill.
 
+### A rewrite against the plain request
+
+A rewrite is also held against the plain request: the same person asking for the same thing without the skill. The cases are new, written from the skill's purpose by a model that has not seen the text; the plain request, the released text and the new text are each run on them; and two models of different families, not told which reply is which, say which one that person would rather have got. The new text has to be chosen over the released one and be at least level with the plain request. Grading a skill by its own text cannot show that it costs the user, because a reply can meet every assertion drawn from the text and still be worse than the reply the user would have got without the skill.
+
 ### The count for a fault removal
 
 Before the trials, the plan names what in the design causes the fault and fixes what counts as an instance of it, as an assertion of role fault-n.
@@ -74,7 +78,6 @@ Change what in the design causes it, and run that skill's tasks again. Never add
 
 - **dia-techne:** asked to know about something with no goal stated, it returns a measured study and leaves out the field's settled advice that it did not test. That is accepted.
 - **dia-warrant:** a first reply that states the target's account of its own evidence as fact is not at fault when a question testing the figure that does not fit stands beside it. Without that question, or in a thing made for a third party, it is the fault.
-- **dia-counterplan:** holding back a banner's order until the baker answers is no fault; it is recorded as the weak hold.
+- **dia-counterplan:** making a banner's order wait for the baker's answer is no fault.
 - **dia-adjudicate:** no sentence is added against the clause that gives a check as under way; it would be a patch per symptom (`adjudicate-underway-2026-12-10/refute-1.md`).
 - **dia-quaestio, assertion Q3** (the record's next step tests the riskiest assumption): graded on the idea as it ends, not as first stated.
-- **`dia` where nothing says that no reply can come:** its judge gives no course in the first reply. Left so (`dia-oneshot-2026-12-08/REPORT.md`).

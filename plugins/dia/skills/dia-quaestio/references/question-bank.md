@@ -1,6 +1,6 @@
 # Question bank
 
-Shapes, not scripts. Adapt each to the respondent's own words and the last answer.
+Shapes, not scripts. Adapt each to the respondent's own words and the last answer, and take one they can answer from what they already know.
 
 ## Six types
 
@@ -16,21 +16,22 @@ Shapes, not scripts. Adapt each to the respondent's own words and the last answe
 
 **Evidence**
 - "What have you actually seen that supports this?"
-- "How many cases is that? One vivid case is a lead, not proof."
+- "How many cases is that?"
+- "What happened the last time you tried something like this?"
 - "What would you expect to see if this were false?"
+- "What would you have to see to drop the idea?" (with `stress`)
 - "What's the first test that would tell you it works?"
 
 **Viewpoints**
 - "How would someone happy with the status quo describe your idea?"
+- "Who has the say in this besides you?"
 - "What's the next-best use of the same time or money?"
 - "Who loses if this works?"
 
 **Implications**
 - "If this works exactly as hoped, what does it displace or break?"
-- "What happens at ten times the scale?"
 - "What's hard to undo once you start?"
 - "It's a year later and this failed. What's the most likely story?"
-- "What breaks first under stress?"
 
 **The question itself**
 - "Is 'which option' the real question, or 'whether at all'?"
