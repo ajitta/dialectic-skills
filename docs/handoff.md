@@ -19,7 +19,6 @@ From the session records on his computer; count again before choosing a batch's 
 ## The owner's to decide
 
 - Whether `dia` with a target always runs critics and a judge, or one fitting skill unless he asks for them: in six cases read by one reader the panel was behind one skill (1 to 5) and the plain request (2 to 4), at about seven times the cost.
-- Whether the way 9.0.0 was held against the plain request becomes a rule of `docs/authoring/judging.md`, with the exception it needs in `runs.md` and AGENTS.md (another model family writes the cases and reads beside the engine). A pull request of its own holds the wording.
 - What line L4 should ask of dia-skopos (below), before it is counted again.
 - Whether the conditions of `docs/authoring/frame.md` go into dia-regula, as what it reviews a text against. The session recommends not, until a fault shows the need.
 
