@@ -6,7 +6,7 @@
 <meta name="google-site-verification" content="jMH7Vovuubz9O26rgOam803mKx9rvFa1m46VuDWj_Os">
 <!-- impeccable-disable cramped-padding: false positive. The static scan cannot resolve the clamp() padding on .intro and .invoke and their .wrap child; rendered URL scans measure 56px or more of inset and still check this rule. -->
 <title>Dialectic Skills (dia): reasoning-and-review skills for Claude, Codex and ChatGPT</title>
-<meta name="description" content="dia is one plugin of reasoning-and-review skills: the request set beside its goal, Socratic dialogue and brainstorm, proof by contradiction, internal critique, argument support, counterexamples, a counterplan, one review pass, revision rounds that move only on outside checks, rulings on reports about a text, rules for text a model follows, and a task done for its goal and checked. Instructions only; runs on Claude, Codex and ChatGPT, also in chats with no tools.">
+<meta name="description" content="dia is one plugin of reasoning-and-review skills: the request set beside its goal, Socratic dialogue and brainstorm, proof by contradiction, internal critique, argument support, counterexamples, a counterplan, one review pass, revision rounds that move only on outside checks, rulings on reports about a text, a check on text a model follows, and a task done for its goal and checked. Instructions only; runs on Claude, Codex and ChatGPT, also in chats with no tools.">
 <link rel="canonical" href="https://ajitta.github.io/dialectic-skills/">
 <meta name="theme-color" content="#cbe4f2">
 <meta property="og:type" content="website">
@@ -51,7 +51,7 @@
       <span class="line" aria-hidden="true"><span data-line style="--i:0">Dialectic</span></span>
       <span class="line" aria-hidden="true"><span data-line style="--i:1">skills</span></span>
     </h1>
-    <p class="lead hero__lead" data-load style="--d:420ms">Reasoning-and-review skills that make your assistant question an idea, test a claim, weigh a plan, review a draft or check a prompt, step by step. One plugin for Claude (web, desktop, mobile, Claude&nbsp;Code), Codex and ChatGPT.</p>
+    <p class="lead hero__lead" data-load style="--d:420ms">Reasoning-and-review skills that make your assistant question an idea, test a claim, weigh a plan, review a draft or check a prompt. One plugin for Claude (web, desktop, mobile, Claude&nbsp;Code), Codex and ChatGPT.</p>
     <p class="hero__actions" data-load style="--d:500ms">
       <a class="button" href="#install">Install dia</a>
       <a class="link link--plain" href="#skills">See the skills</a>
@@ -85,12 +85,12 @@
       <picture><source type="image/avif" srcset="assets/img/euclid-1482-w160.avif 160w, assets/img/euclid-1482-w480.avif 480w" sizes="42px"><source type="image/webp" srcset="assets/img/euclid-1482-w160.webp 160w, assets/img/euclid-1482-w480.webp 480w" sizes="42px"><img class="thumb" src="assets/img/euclid-1482.jpg" width="816" height="1000" alt="" loading="lazy" decoding="async" style="object-position:84% 46%"></picture>,
       the critique on its own terms
       <picture><source type="image/avif" srcset="assets/img/diogenes-lantern-w160.avif 160w, assets/img/diogenes-lantern-w480.avif 480w" sizes="42px"><source type="image/webp" srcset="assets/img/diogenes-lantern-w160.webp 160w, assets/img/diogenes-lantern-w480.webp 480w" sizes="42px"><img class="thumb" src="assets/img/diogenes-lantern.jpg" width="818" height="1000" alt="" loading="lazy" decoding="async" style="object-position:48% 36%"></picture>:
-      old ways of thinking, turned into routines your assistant follows step by step.
+      old ways of thinking you can call by name.
     </p>
     <div class="facts">
       <p class="fact" data-reveal style="--i:1"><strong class="fact__title">Instructions only.</strong> The package is Markdown, YAML and JSON, with no scripts. The skills use the tools your session already has. You need no background in philosophy to use it.</p>
       <p class="fact" data-reveal style="--i:2"><strong class="fact__title">Each skill is a function.</strong> One purpose, worked from what you hand it, one thing returned. A skill starts only when its name starts your message or you select it by name, and none of the thirteen knows the others.</p>
-      <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to the critics you name, or to three it picks, and has a separate agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
+      <p class="fact" data-reveal style="--i:3"><strong class="fact__title">One skill calls the rest.</strong> In a session that supports independent agents, <code>dia</code> gives the target to the critics you name, or to up to three it picks, and has a separate agent judge their reports. The plugin installs on Claude (web, desktop, mobile, Claude Code), Codex and ChatGPT. Free under the MIT License.</p>
     </div>
   </div>
 </section>
@@ -99,7 +99,7 @@
   <div class="wrap skills__head">
     <div class="skills__intro">
       <h2 class="head mask" id="skills-title" data-reveal><span>The skills</span></h2>
-      <p data-reveal style="--i:1">Each is a way of thinking people have used for a long time, turned into a routine the assistant follows. Each is a function: it has one purpose, works from what you hand it and returns one thing. Pick one by what you want to do.</p>
+      <p data-reveal style="--i:1">Each is a way of thinking people have used for a long time, turned into a function: it has one purpose, works from what you hand it and returns one thing. Three of them hold a dialogue. The other ten work in one reply, and nearly all of them give the answer or the finished work first. The method is explained only when you ask. Pick one by what you want to do.</p>
     </div>
     <ul class="wants" aria-label="Pick a skill by what you want to do">
       <li data-reveal style="--i:0"><a href="#dia-skopos"><span class="dot"></span><span class="wants__goal">See what you asked for and the goal it is for, then choose between them</span><code>dia-skopos</code></a></li>
@@ -145,7 +145,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-skopos</span></h3>
       <p class="lead" data-reveal style="--i:2">See the request and its goal before work starts.</p>
-      <p data-reveal style="--i:3">Like a good contractor walking you through the job: here is what I would make from your words, here is the goal I think it is for, here is what I found and what I assume, here is what only you can decide. Then you choose: the thing you asked for, made as the field’s best would make it, or the goal itself as the request, with that thing as one way to it. It does none of the work until you approve.</p>
+      <p data-reveal style="--i:3">Like a good contractor before the job: here is what I would make from your words, here is the goal I think it is for, and here are the few things only you can tell me, each with the answer I will go by if you don’t say. Then you choose: the thing as you asked for it, or the goal as the request, in which case the thing may change shape. It is one short message, and nothing is made until you have answered it. A go-ahead starts the work, and so does a correction of what I took you to mean.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-skopos</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-skopos</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -173,7 +173,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-elenchus</span></h3>
       <p class="lead" data-reveal style="--i:2">Find out what you really mean.</p>
-      <p data-reveal style="--i:3">The method Socrates uses in Plato’s dialogues. You say what you think something is; the assistant asks about one concrete case at a time until your own answers pull against your definition, or it has come through the tests. Often you end up stuck, in <i>aporia</i>, and that is a verdict, not a failure: you now know exactly which part you don’t know. It gives no advice during the dialogue, and it ends with a record of your definitions, the premises you agreed to and what is still not known.</p>
+      <p data-reveal style="--i:3">The method Socrates uses in Plato’s early dialogues. You say what you think something is; the assistant asks one short question at a time, about cases from your own life and work, until something you agreed to contradicts your definition, and you say which of the two gives way. Often you end up stuck, in <i>aporia</i>, and that is a result, not a failure: you now know which part you cannot yet say. It offers no definition and no advice during the dialogue, and it ends with a short record: your definition at the start and now, the statements that could not both stand, and what follows from them for what you were about to do.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-elenchus</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-elenchus</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -201,7 +201,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-quaestio</span></h3>
       <p class="lead" data-reveal style="--i:2">Grow a rough idea, then decide.</p>
-      <p data-reveal style="--i:3">A questioning partner, not an advisor: it asks one question at a time until you see your idea clearly. Then you list options, it adds up to three of its own, you choose what matters, and it ends with a verdict and a record: what you can decide now, what has to be settled first, and one next step. It never builds the thing.</p>
+      <p data-reveal style="--i:3">A questioning partner, not an adviser: it asks one question at a time, aimed at the assumption that would hurt most if it were wrong. Then you give your options, and it sets a few beside them, marked as its own: the cheapest version, doing nothing, and at most two of another kind. It ends with a record: the assumption that threatens your idea most, what you can decide now, what has to be found out first, and one next step that tests that assumption.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-quaestio</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-quaestio</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -229,7 +229,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-reductio</span></h3>
       <p class="lead" data-reveal style="--i:2">Check whether a claim holds together.</p>
-      <p data-reveal style="--i:3">Reductio ad absurdum, or proof by contradiction: take a position at its word, list everything it relies on, and see whether all of it can be true together. The assistant marks each premise it added itself, and a contradiction counts only when it is strict: a statement and its exact denial. Then it tests each way out the same way, says what each costs, and says which it would take.</p>
+      <p data-reveal style="--i:3">Reductio ad absurdum, or proof by contradiction: take a position at its word, look for what it relies on and does not say and for what its holder has said or promised elsewhere, and see whether all of it can be true together. A consequence that is only unwelcome does not count. Where the statements cannot all be true, you get the steps or the sum that shows it, what each way out would cost, which one the assistant would take, and the position as it would now word it. If they can all be true, that is the answer.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-reductio</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-reductio</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -257,7 +257,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-negative</span></h3>
       <p class="lead" data-reveal style="--i:2">Hold a claim to its own standard.</p>
-      <p data-reveal style="--i:3">Judge a claim by its own words, not by your values: take what it promises and look for real cases where it doesn’t deliver, then ask what it actually does, as a guess you could check. Named after Adorno’s “negative dialectics”. His immanent critique also draws on norms a practice implies without stating them; this skill does the narrower part, called internal critique: it holds a claim to the standard the claim itself states.</p>
+      <p data-reveal style="--i:3">Judge a claim by its own words, not by your values: take what it promises and look, in the cases that matter most to it, for one where it doesn’t deliver. Then ask what it leaves out and what it does in effect. You get the wording that would be true, or the change that would make the present wording true. Named after Adorno’s “negative dialectics”. His immanent critique also draws on norms a practice implies without stating them; this skill does the narrower part, called internal critique: it holds a claim to the standard the claim itself states.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-negative</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-negative</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -285,7 +285,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-warrant</span></h3>
       <p class="lead" data-reveal style="--i:2">See how well the reasons support a conclusion.</p>
-      <p data-reveal style="--i:3">Most everyday arguments make a conclusion likely rather than prove it: a trial went well, an expert said so, it worked for someone else. Reasons reach a conclusion only through a rule, usually unsaid, which Stephen Toulmin called the warrant. The assistant lays out the steps, states the rule each one runs on (marked as its own interpretation where you left it unsaid), and asks what that kind of step is open to. A question is closed only by evidence (the argument’s words, your files, your answers, a cited source), never by the assistant’s memory. Then it judges: what the reasons support, which step is weakest, and whether it would act on the conclusion as things stand. Weak support is kept apart from false.</p>
+      <p data-reveal style="--i:3">Most everyday arguments make a conclusion likely rather than prove it: a trial went well, an expert said so, it worked for someone else. Reasons reach a conclusion only through a rule, usually unsaid, which Stephen Toulmin called the warrant. The assistant takes the step your decision leans on most, says its rule out loud, asks in which cases that rule fails, and holds your case against those, with everything your material holds, also what the argument passed over. You get how far the conclusion can be relied on, and what to do or send in its place. That the reasons do not carry a conclusion is kept apart from evidence against it.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-warrant</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-warrant</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -313,7 +313,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-conjecture</span></h3>
       <p class="lead" data-reveal style="--i:2">Test an “always” rule against counterexamples.</p>
-      <p data-reveal style="--i:3">A rule with “always”, “every” or “never” in it can be knocked down by one case that doesn’t fit. Following Imre Lakatos’s <i>Proofs and Refutations</i>, the assistant sets out why the rule is held as numbered steps, then brings the cases most likely to count, from your own records first, each with its check. Whether a case counts is the assistant’s to say wherever the check settles it. A repair builds the missing condition into the rule instead of listing an exception, and is put to the cases again. Then it judges whether “every” stands, what can be said in its place, and what becomes of the decision that rested on it.</p>
+      <p data-reveal style="--i:3">A rule with “always”, “every” or “never” in it can be knocked down by one case that doesn’t fit. Following Imre Lakatos’s <i>Proofs and Refutations</i>, the assistant holds it against the cases that press it hardest: first the ones already in your own records, then the kinds of case it has not met yet. Where one breaks the rule, it finds the step in the reasoning behind the rule that fails there, and builds the condition that step needed into the rule instead of listing an exception, so that what is left holds for every case it covers. You get the rule as it can be stated, and whether the decision that rested on it still stands.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-conjecture</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-conjecture</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -341,7 +341,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-counterplan</span></h3>
       <p class="lead" data-reveal style="--i:2">Hear the case for a different plan.</p>
-      <p data-reveal style="--i:3">Dialectical inquiry, a planning method from management research (Richard Mason, 1969). The assistant lists what your plan needs to be true, keeps the few the decision turns on, gives each a contrary that could well be true, and names the cheapest observation that would show which is true. It settles what your data and answers settle, builds the course the remaining contraries call for, and says which course it would take now and what would change its mind. It says openly that it wrote both sides, so this is not an independent test of your plan.</p>
+      <p data-reveal style="--i:3">Dialectical inquiry, a planning method from management research (Richard Mason, 1969). The assistant finds the few things your plan silently depends on that would call for another course if they were otherwise, supposes a definite opposite for each, and looks in your material for what already settles it. Under the opposites that still stand it works out the other course in as much detail as your plan has, and sets the two side by side. You get the course it would take, with its steps and figures, and what would make it take the other one. The same assistant writes both sides, so this is not an independent test of your plan.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-counterplan</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-counterplan</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -397,7 +397,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-ratchet</span></h3>
       <p class="lead" data-reveal style="--i:2">Check and fix in rounds.</p>
-      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count as evidence: a primary source it opened or you supplied, a tool run, or what you say about your own system; never the assistant’s own re-derivation. What passes is locked, as in a ratchet, so a later round can change it only on new outside evidence. It stops by itself when a round confirms no defect, when a round makes things worse, when nothing changes any more, when it can’t verify anything more, or at the round limit (<code>--max N</code>, default 3). At the end you know which claims were checked, and what no check could settle is listed with what would settle it.</p>
+      <p data-reveal style="--i:3">Like <code>dia-emend</code>, but in rounds, and only outside checks count: a file, a record, the primary source, a tool run, a sum worked from the figures in those, or what you say about your own affairs; never the assistant’s memory or a second look at its own reasoning. What a source upheld is changed only for new evidence, as in a ratchet. The rounds go on until one finds nothing more that a source can settle, or for as many as <code>--max N</code> allows. You get the corrected text, each change with the source that decided it, what was checked and found right, and what no source could settle, with who or what would settle it.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-ratchet</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-ratchet</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -425,7 +425,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-adjudicate</span></h3>
       <p class="lead" data-reveal style="--i:2">Decide which criticisms hold.</p>
-      <p data-reveal style="--i:3">A referee for criticism. You give it a target (a text, a claim, a plan) and one or more reports on it (reviews, critiques, checks), written by people or by other assistants. It first lists what the target itself claims that can be checked, then rules on each point the reports make, once, against the source: holds, holds in part, overstated, wrong, or cannot be verified. How many reports make a point, and who wrote them, count for nothing. Then it says what is left of the target’s conclusion and what no report raised, says where its own ruling is likeliest to be wrong, and ends with its questions to you or with the course to take.</p>
+      <p data-reveal style="--i:3">A referee for criticism. You give it a target (a text, a claim, a plan) and one or more reports on it (reviews, critiques, checks), written by people or by other assistants. It reads the target and the sources for itself before it weighs the reports, then settles each point by what the source says or the sum gives. How many reports make a point, and who wrote them, count for nothing; a point it could not check is open, not wrong. You get how much of the target’s conclusion is left, what no report raised, where its own ruling is likeliest to be wrong, and the target as it should now stand, with the reply to whoever is waiting for it.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-adjudicate</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-adjudicate</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -453,7 +453,7 @@
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-regula</span></h3>
       <p class="lead" data-reveal style="--i:2">Write text a model will follow.</p>
-      <p data-reveal style="--i:3">A style check for instructions you give an AI: a skill file, a prompt for an agent, a project’s agent file, a rules file. It holds the text to four rules. Each paragraph holds one rule: what result it wants, with its conditions and fallback in the same place. A word that sets a limit is as narrow as you meant it. There are fewer instructions, each with its reason. Each thing has one name. Asked only for a review, it lists what breaks a rule, most serious first, and changes nothing until you pick.</p>
+      <p data-reveal style="--i:3">For the instructions you give an AI: a skill file, a prompt for an agent, a project’s agent file, a rules file. The assistant reads the text as the model that will follow it, and finds where that model would do something other than you mean. Four things go wrong most: a condition stands apart from the action it belongs to; a word that grants something can be read wider than you meant; there are more instructions than the job needs, or one without its reason; one thing goes by two names, or two passages cannot both be followed. You get what the text would make a model do wrong, the worst first, and the corrected text, unless you ask for a review only. What only you know stands in it as a marked placeholder.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-regula</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-regula</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -487,7 +487,7 @@ Only touch files the task needs.
     <div class="plate__text">
       <h3 class="head plate__name mask" data-reveal style="--i:1"><span>dia-techne</span></h3>
       <p class="lead" data-reveal style="--i:2">Do a task for its goal, the way the field’s best would.</p>
-      <p data-reveal style="--i:3">Named after <i lang="grc-Latn">technē</i>, the Greek word for craft. A request is often narrower than the goal it serves. The assistant first states the goal, where you can correct it, then treats the thing you asked for as one way to that goal: it sets it beside at least one other way, compares them by the goal’s own measure, and takes the one that comes out best. It does the work as a top practitioner of the field would and puts the output to an outside check with the tools and sources available in the session. Where it could not check, it says what you should check and how.</p>
+      <p data-reveal style="--i:3">Named after <i lang="grc-Latn">technē</i>, the Greek word for craft. A request is often narrower than the goal it serves. The assistant works out that goal, sets the thing you asked for beside at least one other way to it, and takes the way that brings most of it within the facts and limits you gave. It does the work as a top practitioner of the field would, finishes whatever can be made now, and puts the result to an outside check with the tools and sources available in the session. The finished work comes first. After it: the goal it worked for, where that is its own reading, why this way and not the other, and what was checked and what was not.</p>
       <p class="start" data-reveal style="--i:4"><span class="start__how">Starts when <code>dia-techne</code> is the first word of the message.</span> <span class="start__line">Start it with <code class="start__code">/dia:dia-techne</code></span> <span class="start__note"></span></p>
       <div class="try" data-reveal style="--i:5">
         <p class="try__label">Try this prompt</p>
@@ -600,9 +600,9 @@ Only touch files the task needs.
 
       <h3 class="rows__group" data-reveal>With dia, the skill that calls the others</h3>
       <ul class="rows">
-        <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">What each skill needs and returns, and the rules for handing work to an agent</span><span class="rows__value"><code>dia</code></span></li>
+        <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">The thirteen in a line each; from then on, what each needs and returns, and the rules for handing work to an agent</span><span class="rows__value"><code>dia</code></span></li>
         <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">A request for work that one skill’s row describes: it runs that skill and says which</span><span class="rows__value"><code>dia &lt;request&gt;</code></span></li>
-        <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">With independent agents available: give a target to three critics it picks and a separate agent for judgment</span><span class="rows__value"><code>dia docs/plan.md</code></span></li>
+        <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">With independent agents available: give a target to up to three critics it picks and a separate agent for judgment</span><span class="rows__value"><code>dia docs/plan.md</code></span></li>
         <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">The same, with the critics you name</span><span class="rows__value"><code>dia docs/plan.md with dia-counterplan, dia-warrant and a security reviewer</code></span></li>
       </ul>
 
@@ -616,7 +616,7 @@ Only touch files the task needs.
       <h3 class="rows__group" data-reveal>Options, as flags or plain words</h3>
       <ul class="rows">
         <li data-reveal style="--i:0"><span class="dot"></span><span class="rows__name">For <code>dia-techne</code>: keep to the thing asked for instead of working for the goal behind it</span><span class="rows__value"><code>--aim=request</code></span></li>
-        <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">Round cap for <code>dia-ratchet</code>, three where none is given</span><span class="rows__value"><code>--max N</code></span></li>
+        <li data-reveal style="--i:1"><span class="dot"></span><span class="rows__name">The most rounds for <code>dia-ratchet</code>; without it, they go on until one finds nothing more that a source can settle</span><span class="rows__value"><code>--max N</code></span></li>
         <li data-reveal style="--i:2"><span class="dot"></span><span class="rows__name">For <code>dia-quaestio</code>: test the idea harder, or set the length of the dialogue</span><span class="rows__value"><code>stress</code> <code>quick</code> <code>deep</code></span></li>
         <li data-reveal style="--i:3"><span class="dot"></span><span class="rows__name">Criteria for <code>dia-emend</code> and <code>dia-ratchet</code>: say them in the message</span><span class="rows__value"><code>dia-emend for tone</code></span></li>
       </ul>
@@ -645,7 +645,7 @@ Only touch files the task needs.
     <div class="faq__list">
       <details class="tile" name="faq" data-reveal style="--i:0">
         <summary><span>What does <code>dia</code> with a target do?</span></summary>
-        <div class="tile__body"><p>In a session that supports independent agents, the assistant gathers the target, the sources it points to and what you said about it. It takes the critics you name, or picks three by the kinds of fault the target could have, and starts each as an independent agent. The reports that come back then go whole to <code>dia-adjudicate</code> in an agent of its own, and you get the judge’s reply as the judge gave it. Where a critic returns no report, or agents cannot be started, it says so.</p></div>
+        <div class="tile__body"><p>In a session that supports independent agents, the assistant gathers the target, the sources it points to and what you said about it. It takes the critics you name, or picks up to three, one for each kind of fault that would matter most in this target, and starts each as an independent agent. The reports that come back then go whole to <code>dia-adjudicate</code> in an agent of its own. You get the judge’s reply whole, then a line or two on who looked for what; the critics’ reports are there if you ask. Where a critic returns no report, or agents cannot be started, it says so.</p></div>
       </details>
       <details class="tile" name="faq" data-reveal style="--i:5">
         <summary><span>“Repository not found” when I add the marketplace</span></summary>

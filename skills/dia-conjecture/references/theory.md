@@ -1,10 +1,10 @@
 # Proofs and refutations: theory reference
 
-The rules are in SKILL.md; this file says where they come from and where the skill departs from Lakatos. Sources are listed at the end; everything here is paraphrased from them unless quoted.
+SKILL.md says what the skill does; this file says where it comes from and where the skill departs from Lakatos. Sources are listed at the end; everything here is paraphrased from them unless quoted.
 
 ## 1. The method
 
-- Imre Lakatos's *Proofs and Refutations* (British Journal for the Philosophy of Science, 1963-64; book 1976, edited by Worrall and Zahar) is a classroom dialogue on Euler's conjecture that V − E + F = 2 for polyhedra. Chapter 1 names the moves this skill uses (CUP contents).
+- Imre Lakatos's *Proofs and Refutations* (British Journal for the Philosophy of Science, 1963-64; book 1976, edited by Worrall and Zahar) is a classroom dialogue on Euler's conjecture that V − E + F = 2 for polyhedra. Chapter 1 names the moves, lemma-incorporation among them (CUP contents).
 - **Proof:** a "thought experiment" that decomposes the conjecture into lemmas (SEP). Listing the lemmas is proof-analysis.
 - **Local and global counterexamples:** a local counterexample "refutes a lemma (without necessarily refuting the main conjecture)"; a global one "refutes the main conjecture itself" (*Proofs and Refutations* I, BJPS 1963).
 - **The combinations** (SEP): global but not local, unearth the "hidden lemma"; local but not global, replace the lemma; both, incorporate the lemma as a condition.
@@ -18,42 +18,39 @@ As quoted by Easwaran (Rule 4 in his note 5):
 - **Rule 3.** "If you have a local counterexample, check to see whether it is not also a global counterexample."
 - **Rule 4.** For a local but not global counterexample, the proof is improved by "replacing the refuted lemma by an unfalsified one"; the conjecture stands.
 
-The skill applies Rules 1 and 3: the argument is set out in steps, and each case's check says what it breaks. The repair applies Rules 2 and 4.
+The skill takes two things from these: the search for cases that refute the claim (Rule 1) and lemma-incorporation (Rule 2): it finds the step in the reasoning behind the claim that fails in the case, and builds the condition that step needed into the claim. It asks for no list of lemmas beforehand and does not sort cases into local and global.
 
 ## 3. The responses Lakatos rejects
 
 Chapter 1 section 4 ("Criticism of the conjecture by global counterexamples") names surrender, monster-barring, exception-barring, monster-adjustment and lemma-incorporation (CUP contents).
 
-- **Monster-barring** claims the counterexample "never was a member of the domain"; **exception-barring** shrinks the domain to exclude it (Easwaran). Easwaran calls these "unproductive responses to counterexamples that he rejects". The skill counts neither as a repair and names them when they appear: listing the case as an exception explains nothing and invites the next one, and redefining a term so that the case is no longer an A makes a different, narrower claim, said as that with what it gives up. Monster-adjustment (ch. 1 section 4d) is not in Easwaran's list, and the skill does not name it.
+- **Monster-barring** claims the counterexample "never was a member of the domain"; **exception-barring** shrinks the domain to exclude it (Easwaran). Easwaran calls these "unproductive responses to counterexamples that he rejects". SKILL.md rules out the second in so many words: a list of exceptions does not give the user a claim that holds for every case it covers. It has no rule of its own for a term redefined to shut a case out. Monster-adjustment (ch. 1 section 4d) is not in Easwaran's list.
 - Restriction without explanation risks "an empty tautology" (SEP), as in "For all Eulerian polyhedra … V − E + F = 2".
-- The Teacher refuses "surreptitious changes in my position by sentences starting with 'I meant …'" (*Proofs and Refutations* I). The skill follows it: "by A I meant ...", where it narrows the source's own words and not wording the assistant added or changed, changes the claim, and the old wording and the new are both said.
-- **Surrender** is voiced by the "Popperian" student Gamma (SEP). The skill keeps it: giving the claim up is a result as well.
+- The Teacher refuses "surreptitious changes in my position by sentences starting with 'I meant …'" (*Proofs and Refutations* I).
+- **Surrender** is voiced by the "Popperian" student Gamma (SEP). The skill looks for the condition that saves the claim; it has no rule for a claim that no condition would save.
 
-## 4. What is implemented, and what is not
+## 4. What is taken over, and what is not
 
-- **Implemented:** chapter 1 sections 1-5 and Rules 1-4. Section 6, "Increasing content by deeper proofs", is the content-increasing half of the method; SEP calls it "a deeper problem than finding the domain of validity". The skill does not use its deeper-proof move (6a): a case that breaks only a step calls for a better step and leaves the claim as it is. For a case that counts against the claim, the skill builds in the weakest condition that shuts the case out and still lets the argument through; that is the skill's reading of Rule 2's "a suitable lemma", not section 6. So a repair restricts the claim no more than the case requires.
-- **Not implemented:** section 7 (Rule 5 and "deductive guessing versus naive guessing", "increasing content by deductive guessing"), and the concept-stretching analysis of sections 8 ("Refutation by concept-stretching. A reappraisal of monster-barring") and 9 ("Unlimited concept-stretching destroys meaning and truth") (CUP contents). In those sections Lakatos partly re-legitimises monster-barring against counterexamples that stretch a concept; SEP asks whether there is "any distinction to be drawn between interesting and frivolous concept-stretching". This skill does not take up that analysis: a case that meets the claim only under a reading wider than the claim's does not count against it unless the user adopts the wider reading, which is a changed claim against which the case is checked again; and a narrowing of the source's own words changes the claim, while a correction that only brings the assistant's restatement back to those words does not.
+- **Taken over:** counterexamples to the claim, and lemma-incorporation (chapter 1 section 4, Rule 2).
+- **Not taken over:** proof-analysis and the local counterexample (Rules 1, 3 and 4); section 6, "Increasing content by deeper proofs", the content-increasing half of the method, which SEP calls "a deeper problem than finding the domain of validity"; section 7 (Rule 5 and "deductive guessing versus naive guessing", "increasing content by deductive guessing"); and the concept-stretching analysis of sections 8 ("Refutation by concept-stretching. A reappraisal of monster-barring") and 9 ("Unlimited concept-stretching destroys meaning and truth") (CUP contents). In those last sections Lakatos partly re-legitimises monster-barring against counterexamples that stretch a concept; SEP asks whether there is "any distinction to be drawn between interesting and frivolous concept-stretching".
 
-## 5. Departures from Lakatos (labelled)
+## 5. Departures from Lakatos
 
-- **Domain:** Lakatos wrote about informal mathematics. The skill takes any universal claim (all, always, never, none): a rule, a generalisation or a property said to hold of every case. A claim put as "usually" or "most" is not refuted by a case and is not tested.
-- **Roles:** Lakatos's class of many students is compressed into one assistant, which raises the cases, says whether each counts wherever its check settles that, and builds the repair, and the user, who owns the claim and can name a defect in a case; in the book the class argues it out.
-- **Reconstructed proofs:** when no reason was given, the assistant reconstructs one and so writes the proof it attacks, that is, it argues both sides. The skill says so.
-- **Monster-barring:** Rule 2 forbids it. The skill treats a narrowing of a term in the source's own words as a change of the claim, and a correction that only brings the assistant's restatement back to those words as none: for a change it says the old wording and the new and what the new one no longer covers, and tests the new claim.
-- **Answers to a case:** the skill weighs the user's answer to a case by the defect it names: one that holds (a condition of the check that fails, a term read wider than the claim reads it, a fact the assistant lacked) withdraws the case or leaves it standing against a step only, and disagreement alone, repetition or someone's standing moves nothing. This is the skill's own, not Lakatos's.
-- **Popper's prior refutation criterion; an addition to Lakatos.** For a claim about the world, the skill says before the cases what observation would count against it, so that a case is not explained away once it is found. Popper: "criteria of refutation have to be laid down beforehand: it must be agreed which observable situations, if actually observed, mean that the theory is refuted" (*Conjectures and Refutations* 38 n.3, via SEP "Karl Popper"). Lakatos himself "flatly denies that there are critical tests, in the Popperian sense" (same entry), so this is not his method.
-- **What every case breaks:** Lakatos's Rule 3 checks a local counterexample for being global too; the skill applies the check to every case and says what each breaks (the claim, a step of the argument, or what is built on the claim), because the repair differs by what is broken. Checking what is built on the claim is the skill's addition.
-- **The judgment** is the skill's own: whether the claim stands, which means holding against the cases tried, not proved, unless it follows from the source's own definitions, with the cases and kinds of case tried and not tried, and what becomes of what rested on the claim.
+- **Domain:** Lakatos wrote about informal mathematics. The skill takes any claim about every case (all, always, never, none): a rule, a generalisation or a property said to hold of every case.
+- **No written proof to work from:** Rules 1 and 2 work on a proof whose lemmas have been listed. The skill starts from the claim and the cases, and goes back to the reasoning behind the claim when a case breaks it, to find the step (the lemma) that failed.
+- **Where the cases come from:** first the user's own material, then the kinds of case the claim has not met yet. That order is the skill's; the rules quoted above set none.
+- **Roles:** Lakatos's class of many students is compressed into one assistant, which raises the cases, judges whether each breaks the claim and builds the repair; in the book the class argues it out. The user can move the judgment with a new fact or a fault they show in the reasoning, as far as it reaches, and not by insistence.
+- **What rests on the claim:** the skill ends with whether what the user was going to do on the strength of the claim still stands. That is the skill's addition.
 
-## 6. Why each case carries its check
+## 6. A risk when a model does this
 
-The reason is a risk finding, not support for the method. In *The Counterexample Game* (Drucker and Mahowald, 2026), one model instance proposed counterexamples to a definition, another repaired it, and the loop repeated:
+This is a risk finding, not support for the method. In *The Counterexample Game* (Drucker and Mahowald, 2026), one model instance proposed counterexamples to a definition, another repaired it, and the loop repeated:
 
 - on a sample of 60 counterexamples, five human raters together judged 32% valid, while the model judge rated 60% valid; the judge accepts roughly twice as many as humans do;
 - validity fell from 69% to 17-30% over a chain of counterexamples and repairs, as rated by the model; the authors say these figures are "probably best read as upper bounds";
 - repairs became "a laundry list of exceptions", which is exception-barring.
 
-The setup was model against model, on definitions, with no human in the loop. So each case shows its check, condition by condition, so that the user can fault it; a case whose check cannot be written is not raised; what follows from a case that rests on recall is conditional on it; a repair is put to the cases again, and to a new case aimed at the condition added, before it is offered; and when conditions pile up one by one, the skill looks for the one condition behind them. No study has tested this method with users; studies of AI that asks questions or plays devil's advocate (Danry et al.; Chiang et al.) used different setups and are distant analogues at best.
+The setup was model against model, on definitions, with no human in the loop. Two things in the skill bear on it: it looks first in the user's own material, where a case can be looked up, and it asks for the condition behind a case in place of a list of exceptions. It does not ask for each case's check to be written out, so a user who is going to rely on a case can ask for it. No study has tested this method with users; studies of AI that asks questions or plays devil's advocate (Danry et al.; Chiang et al.) used different setups and are distant analogues at best.
 
 ## 7. Lineage
 
@@ -63,7 +60,6 @@ The setup was model against model, on definitions, with no human in the loop. So
 ## Sources
 
 - "Imre Lakatos", *Stanford Encyclopedia of Philosophy*. https://plato.stanford.edu/entries/lakatos
-- "Karl Popper", *Stanford Encyclopedia of Philosophy*. https://plato.stanford.edu/entries/popper
 - "Karl Popper: Critical Rationalism", *Internet Encyclopedia of Philosophy*. https://iep.utm.edu/karl-popper-critical-ratiotionalism
 - I. Lakatos, "Proofs and Refutations (I)", *BJPS* 14 (53), 1963 (scan). https://m-u-l-t-i-p-l-i-c-i-t-y.org/media/pdf/Proofs-and-Refutations.pdf
 - I. Lakatos, *Proofs and Refutations*, ed. J. Worrall and E. Zahar (Cambridge University Press), front matter and contents. https://assets.cambridge.org/97811071/13466/frontmatter/9781107113466_frontmatter.pdf
