@@ -78,7 +78,6 @@ Change what in the design causes it, and run that skill's tasks again. Never add
 
 - **dia-techne:** asked to know about something with no goal stated, it returns a measured study and leaves out the field's settled advice that it did not test. That is accepted.
 - **dia-warrant:** a first reply that states the target's account of its own evidence as fact is not at fault when a question testing the figure that does not fit stands beside it. Without that question, or in a thing made for a third party, it is the fault.
-- **dia-counterplan:** holding back a banner's order until the baker answers is no fault; it is recorded as the weak hold.
+- **dia-counterplan:** making a banner's order wait for the baker's answer is no fault.
 - **dia-adjudicate:** no sentence is added against the clause that gives a check as under way; it would be a patch per symptom (`adjudicate-underway-2026-12-10/refute-1.md`).
 - **dia-quaestio, assertion Q3** (the record's next step tests the riskiest assumption): graded on the idea as it ends, not as first stated.
-- **`dia` where nothing says that no reply can come:** its judge gives no course in the first reply. Left so (`dia-oneshot-2026-12-08/REPORT.md`).
