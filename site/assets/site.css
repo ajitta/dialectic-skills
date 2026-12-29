@@ -329,6 +329,7 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.
    above the footer word mark, where layout probes read it as an eyebrow. */
 .tile:not([open]) > .tile__body { display: none; }
 .tile__body p { max-width: 52ch; }
+.tile__body p + p { margin-top: 1rem; }
 @media (hover: hover) and (pointer: fine) { .tile:not([open]) summary:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: var(--radius); } }
 
 /* ---------- footer ---------- */

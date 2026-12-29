@@ -26,7 +26,7 @@ Thirteen reasoning-and-review skills in one plugin, and `dia`, the one skill tha
 
 - [Install](#install)
 - [Starting a skill](#starting-a-skill)
-- [`dia`: a target criticised and judged](#dia-a-target-criticised-and-judged)
+- [`dia`: the skill that fits, or a panel](#dia-the-skill-that-fits-or-a-panel)
 - [Handing a skill to an agent](#handing-a-skill-to-an-agent)
 - [Troubleshooting](#troubleshooting)
 - [Repository layout](#repository-layout)
@@ -94,16 +94,16 @@ What follows the name is what the skill works from: the claim, the plan, the dra
 - **What is still open does not hold the rest back.** It stands as a condition in the step or the sentence it affects ("if she has paid since, leave her out"), as a marked placeholder in a text a model will follow, or by name as something for you to confirm. The reply does not end on a list of questions.
 - **The method is explained only when you ask.** What a change rests on and what was checked stay in the reply of `dia-techne`, `dia-emend` and `dia-ratchet`, because you rely on it.
 
-## `dia`: a target criticised and judged
+## `dia`: the skill that fits, or a panel
 
 `dia` is the skill that calls the others.
 
 - **`dia` alone** lists the thirteen skills in a line each. For the rest of the conversation, the table above and the rules for handing work to an agent hold.
 - **`dia` with a skill's name, or with a request for work that one skill's row describes,** runs that skill and says in a line which and why.
-- **`dia` with a target and no skill asked for** (`dia docs/plan.md`, or `dia` and a pasted claim) has the target criticised by independent agents and their reports judged by a separate one. The session gathers the target, the sources it points to and everything you said about it; takes the critics you name or picks up to three, one for each kind of fault that would matter most in this target (a dia skill where one fits, or an agent briefed for the occasion); starts them apart from each other; then hands the target, the sources, your words and the reports that came back, whole, to `dia-adjudicate` in its own agent. You get the judge's reply whole, and after it a line or two on who looked for what; the critics' reports are there if you ask for them. What you answer goes back to the judge in your words, and its next reply comes to you whole.
-- **You may name the critics:** `dia docs/plan.md with dia-counterplan, dia-warrant and a security reviewer`. If you name critics and nothing in the conversation gives a target, `dia` asks for it.
+- **`dia` with a target** (`dia docs/plan.md`, or `dia` and a pasted claim) runs the one skill that fits what you want to know of the target and the fault that would matter most in it, and says in a line which and why. Unless you asked for a change, your file stays as it is and the corrections stand in the reply.
+- **`dia` with a target and critics you name, or with a request for independent critics** (`dia docs/plan.md with dia-counterplan, dia-warrant and a security reviewer`), has the target criticised by independent agents and their reports judged by a separate one. The session gathers the target, the sources it points to and everything you said about it; takes the critics you name or, where you name none, picks up to three, one for each kind of fault that would matter most in this target (a dia skill where one fits, or an agent briefed for the occasion); starts them apart from each other; then hands the target, the sources, your words and the reports that came back, whole, to `dia-adjudicate` in its own agent. You get the judge's reply whole, and after it a line or two on who looked for what; the critics' reports are there if you ask for them. What you answer goes back to the judge in your words, and its next reply comes to you whole.
 
-Where agents cannot be started, `dia` says so and gives the criticism as its own: criticisms made inside one conversation are not independent of each other. Where a critic returns no report even on a second try, the judge rules on the reports that came back, and the reply says which critic is missing and what kind of fault nobody looked for.
+Ask for a panel where you want critics who saw neither each other's work nor your conversation, and a judge who wrote none of the criticism. On twelve requests it took about five times the time and the cost of one skill and found about as much. If you name critics and nothing in the conversation gives a target, `dia` asks for it. Where agents cannot be started, it says so and gives the criticism as its own: criticisms made inside one conversation are not independent of each other. Where a critic returns no report even on a second try, the judge rules on the reports that came back, and the reply says which critic is missing and what kind of fault nobody looked for.
 
 ## Handing a skill to an agent
 
@@ -119,7 +119,7 @@ An agent sees nothing of your conversation. What it is not handed it fills with 
 ## Troubleshooting
 
 - **A skill did not start.** A request in plain words starts no dia skill. Start the message with the skill's full name.
-- **`dia` followed by a text did something unexpected.** `dia` with a target and no skill asked for has the target criticised by several agents and judged by another. To run one skill, start the message with that skill's name.
+- **`dia` followed by a text did something unexpected.** `dia` with a target runs the one skill it finds fitting. To choose the skill, start the message with that skill's name; to have the target criticised by several agents and judged by another, ask for independent critics.
 - **`Repository not found` when adding the marketplace.** Check the spelling: `ajitta/dialectic-skills`.
 - **Every skill appears twice.** The plugin is installed through two routes (an upload and a marketplace, for example). Remove one.
 - **dia works on one device but not on another.** Desktop installs stay on that computer; web installs are saved to your account and reach the mobile app.
