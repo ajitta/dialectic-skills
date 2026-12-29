@@ -52,9 +52,9 @@ install on the visitor's surface and a first skill started. **(success definitio
   installs stay on that computer.
 - A skill starts on its full name as the first word of a message, or by explicit selection
   (`/dia:dia-<x>`, `$dia:dia-<x>` on Codex, `@dia-<x>` on ChatGPT). `dia` alone
-  loads what each skill needs and returns; `dia` with a target has it criticised by
-  independent agents (the critics the user names, or up to three it chooses) and the reports judged by a
-  separate one. A request in plain words starts no skill.
+  loads what each skill needs and returns; `dia` with a target runs the one skill that
+  fits; where the user names critics or asks for independent ones, the target is criticised by independent
+  agents (those named, or up to three it chooses) and the reports are judged by a separate one. A request in plain words starts no skill.
 
 ## Capabilities and Constraints
 

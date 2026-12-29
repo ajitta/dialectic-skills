@@ -1,16 +1,17 @@
 ---
 name: dia
-description: Calls the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent. With a target and independent agents available, it uses the critics the user names or chooses up to three, then asks a separate agent to judge the reports that come back. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
+description: Calls the dia skills. Alone, it loads what each skill needs and returns and the rules for handing work to an agent. With a target, it runs the one skill that fits; where the user names critics or asks for independent ones or a panel, it uses those named or chooses up to three, each an agent of its own, then asks a separate agent to judge the reports that come back. Use only when the first word of the message is dia on its own, or when this skill is invoked by name; a first word that is a full skill name (dia-emend) goes to that skill, and a request that only sounds like this is not an invocation.
 license: MIT
 metadata:
-  version: "4.0.0"
+  version: "4.1.0"
 ---
 
 Call the dia skills for the user. What follows `dia` in the message decides what you do:
 
 - **Nothing.** Give the thirteen in a line each and say how to call this skill with a target. From then on, go by the table and the rules for briefs below whenever a dia skill is run or work goes to an agent.
 - **A skill's name, or a request that one row of the table describes.** Run that skill here, or in an agent where the user asks for one or for a look independent of this conversation. The reply opens with one line that says which skill it is and why.
-- **A target** (a document, a plan, a claim, an answer), with or without critics named. Have it criticised and judged, as follows.
+- **A target** (a document, a plan, a claim, an answer) and no critics named. Run the one skill of the table that fits what the user wants to know of it and the fault that would matter most in it, here and in the same way. Unless the user asked for a change, their file stays as it is and the corrections stand in the reply.
+- **A target with critics named, or with a request for independent critics or a panel.** Have it criticised and judged, as follows.
 
 ## A target criticised and judged
 
@@ -18,7 +19,7 @@ What this gives the user is that the critics saw neither each other's work nor y
 
 1. **The target.** Find it in the request, in the conversation or in the material the request points to. If none of these names, describes or holds the target, or you cannot get the target itself, ask the user for its path or text and wait: that a file stands in the working folder does not make it the target, unless the request points at one ("this") and nothing else there or in the conversation could be meant.
 2. **The critics.** The ones the user named. Otherwise choose by the kinds of fault that would matter most in this target, one critic for each kind, three at most: dia-negative, dia-reductio, dia-warrant, dia-conjecture or dia-counterplan where one fits, or an agent briefed for the kind of fault none of them looks for.
-3. **Their work.** Start each as an agent of its own, all at once. None sees another's report.
+3. **Their work.** Start each as an agent of its own, all at once, and tell it to do the work itself and start no agents. None sees another's report.
 4. **The judge.** When they are back, start one more agent with dia-adjudicate and give it the target, the sources, the user's words and every report whole, under its critic's name.
 
 An agent that stops without a report gets one more try, after the limit has lifted where a usage limit stopped it. A critic that is still missing is named to the judge and to the user with the kind of fault nobody looked for, because silence reads as no fault found. Where you cannot start agents, say so, and give the criticism as your own.
