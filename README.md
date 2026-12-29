@@ -120,6 +120,7 @@ An agent sees nothing of your conversation. What it is not handed it fills with 
 
 - **A skill did not start.** A request in plain words starts no dia skill. Start the message with the skill's full name.
 - **`dia` followed by a text did something unexpected.** `dia` with a target runs the one skill it finds fitting. To choose the skill, start the message with that skill's name; to have the target criticised by several agents and judged by another, ask for independent critics.
+- **A message that began with `dia` was answered without the skill.** A Korean title right after `dia` (teacher, coach) can make the word read as a person's name. Write the request first and the rest after it, or select the skill itself: `/dia:dia` on Claude.
 - **`Repository not found` when adding the marketplace.** Check the spelling: `ajitta/dialectic-skills`.
 - **Every skill appears twice.** The plugin is installed through two routes (an upload and a marketplace, for example). Remove one.
 - **dia works on one device but not on another.** Desktop installs stay on that computer; web installs are saved to your account and reach the mobile app.
