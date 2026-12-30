@@ -41,12 +41,10 @@ Where Anthropic's documentation names the same concept, its word is the term, an
 | outside check | a check that rests on evidence and not on your own reading or recall: a tool run, a source read, a sum worked from the figures in it, or what the user supplies (a requirement, a fact about their own system, a primary source) | checked outside the model, judged by the model | the skills' own phrase |
 | evidence | what settles a question: an outside check, or a fact the user supplied | | plain English |
 | open | not settled by the material, a check or the user; written as a condition into the step or the sentence it affects | wrong, false | plain English |
-| defect | a place where the draft is wrong or lacks something, confirmed or suspected (dia-emend) | fault, in the other texts | the skill's own word |
-| interpretation | what you take the user or the draft to mean beyond their words, given as yours (dia-emend) | reading, in the other texts | plain English |
 | nobody will answer | the fact, told to a skill, that no reply can come; dia-elenchus then gives its first question alone | | Anthropic, "nobody is available to answer" (headless mode) |
 | course | a line of action: the plan's, the one its opposite assumptions give, or the one you would take | | the skills' own word |
 | the thing they need next | what the user needs in order to act on the judgment, handed over finished: the text as it should now stand, a figure, a file, a message to send. Each skill names its own; these documents say "the finished thing" | the plan or offer of it | the skills' own phrase |
-| placeholder | a visible mark where only the user can supply the content; a skill always says it is visible, because Anthropic's prompting guides use the word for stub or made-up content the model must not leave | | plain English |
+| placeholder | a visible mark where only the user can supply the content; a skill always says it is visible, because Anthropic's prompting guides use the word for stub or made-up content the model must not leave. dia-emend says "a gap they cannot miss", which also covers a choice between wordings that is the user's | | plain English |
 
 ## 2. Terms of `dia` and of these documents
 
